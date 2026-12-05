@@ -25,18 +25,18 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           run-id: ${{ github.event.workflow_run.id }}
-          name: TikLBot-release-${{ github.event.workflow_run.head_sha }}
+          name: TikTokReader-release-${{ github.event.workflow_run.head_sha }}
           path: release-assets
 
       - name: Validate release payload
         shell: bash
         run: |
           set -euo pipefail
-          test -s release-assets/TikLBot-latest.apk
-          test -s release-assets/TikLBot-latest.apk.sha256
+          test -s release-assets/TikTokReader-latest.apk
+          test -s release-assets/TikTokReader-latest.apk.sha256
           test -s release-assets/release-info.txt
           cd release-assets
-          sha256sum --check TikLBot-latest.apk.sha256
+          sha256sum --check TikTokReader-latest.apk.sha256
 
       - name: Publish or replace the single latest Release
         uses: softprops/action-gh-release@v2
@@ -46,8 +46,8 @@ jobs:
           target_commitish: ${{ github.event.workflow_run.head_sha }}
           body_path: release-assets/release-info.txt
           files: |
-            release-assets/TikLBot-latest.apk
-            release-assets/TikLBot-latest.apk.sha256
+            release-assets/TikTokReader-latest.apk
+            release-assets/TikTokReader-latest.apk.sha256
           overwrite_files: true
           make_latest: true
           draft: false

@@ -53,4 +53,13 @@ class AppUpdateManagerTest {
     fun rejectsOverflowingVersionCode() {
         assertNull(parsePublishedVersionCode("VersionCode: 999999999999999999999999"))
     }
+
+    @Test
+    fun acceptsOnlyOfficialTikTokReaderReleaseAssetUrls() {
+        assertTrue(isOfficialReleaseAssetUrl("https://github.com/pagadbner/Tik-Tok-Reader/releases/download/latest/TikTokReader-latest.apk"))
+        assertTrue(isOfficialReleaseAssetUrl("https://github.com/pagadbner/Tik-Tok-Reader/releases/download/latest/TikTokReader-latest.apk.sha256"))
+        assertFalse(isOfficialReleaseAssetUrl("https://github.com/pagadbner/TikLBot/releases/download/latest/TikTokReader-latest.apk"))
+        assertFalse(isOfficialReleaseAssetUrl("https://example.com/TikTokReader-Windows-Setup.exe"))
+        assertFalse(isOfficialReleaseAssetUrl("https://github.com/attacker/Tik-Tok-Reader/releases/download/latest/app.apk"))
+    }
 }
