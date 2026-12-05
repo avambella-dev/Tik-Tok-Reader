@@ -10,7 +10,7 @@
         android:allowBackup="false"
         android:label="Tik Tok Reader"
         android:icon="@mipmap/ic_launcher"
-        android:roundIcon="@mipmap/ic_launcher_round"
+        android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/Theme.TikLBot.Starting"
         android:usesCleartextTraffic="false">
         <activity
