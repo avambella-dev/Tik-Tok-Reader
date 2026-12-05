@@ -1,7 +1,7 @@
 # TikLBot — Contexto general del proyecto
 
 > Documento de referencia del proyecto. Última actualización: 12 de noviembre de 2026.
-> Repositorio: https://github.com/pagadbner/TikLBot
+> Repositorio: https://github.com/avambella-dev/Tik-Tok-Reader
 
 ## Objetivo
 TikLBot es una aplicación Android nativa para leer comentarios públicos de TikTok LIVE mediante voz Piper en español mexicano. La interfaz, el servicio, el transporte Android, los filtros, la cola, Piper y el puente local están dentro de la misma APK. No requiere Render ni un servidor de aplicación externo.

@@ -43,7 +43,7 @@ jobs:
         with:
           tag_name: latest
           name: Tik Tok Reader — Última versión
-          repository: pagadbner/TikTokReader-Releases
+          repository: avambella-dev/TikTokReader-Releases
           token: ${{ secrets.RELEASES_REPO_TOKEN }}
           target_commitish: main
           body_path: release-assets/release-info.txt

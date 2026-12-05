@@ -56,9 +56,9 @@ class AppUpdateManagerTest {
 
     @Test
     fun acceptsOnlyOfficialTikTokReaderReleaseAssetUrls() {
-        assertTrue(isOfficialReleaseAssetUrl("https://github.com/pagadbner/TikTokReader-Releases/releases/download/latest/TikTokReader-latest.apk"))
-        assertTrue(isOfficialReleaseAssetUrl("https://github.com/pagadbner/TikTokReader-Releases/releases/download/latest/TikTokReader-latest.apk.sha256"))
-        assertFalse(isOfficialReleaseAssetUrl("https://github.com/pagadbner/Tik-Tok-Reader/releases/download/latest/TikTokReader-latest.apk"))
+        assertTrue(isOfficialReleaseAssetUrl("https://github.com/avambella-dev/TikTokReader-Releases/releases/download/latest/TikTokReader-latest.apk"))
+        assertTrue(isOfficialReleaseAssetUrl("https://github.com/avambella-dev/TikTokReader-Releases/releases/download/latest/TikTokReader-latest.apk.sha256"))
+        assertFalse(isOfficialReleaseAssetUrl("https://github.com/avambella-dev/Tik-Tok-Reader/releases/download/latest/TikTokReader-latest.apk"))
         assertFalse(isOfficialReleaseAssetUrl("https://example.com/TikTokReader-Windows-Setup.exe"))
         assertFalse(isOfficialReleaseAssetUrl("https://github.com/attacker/TikTokReader-Releases/releases/download/latest/app.apk"))
     }

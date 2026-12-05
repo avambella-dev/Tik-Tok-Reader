@@ -4,7 +4,7 @@ La APK de producción se firma con un keystore privado permanente. No subas el a
 
 ## Secretos requeridos en GitHub
 
-En el repositorio pagadbner/TikLBot, abre Settings → Secrets and variables → Actions → New repository secret y crea estos cuatro secretos:
+En el repositorio avambella-dev/Tik-Tok-Reader, abre Settings → Secrets and variables → Actions → New repository secret y crea estos cuatro secretos:
 
 | Nombre | Valor |
 |---|---|
