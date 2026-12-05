@@ -25,13 +25,16 @@ internal data class AppUpdateInfo(
 internal fun isNewerAppVersion(installedVersionCode: Long, publishedVersionCode: Long): Boolean =
     publishedVersionCode > installedVersionCode
 
+internal fun isOfficialReleaseAssetUrl(url: String): Boolean =
+    url.startsWith("https://github.com/pagadbner/Tik-Tok-Reader/releases/download/")
+
 internal fun parsePublishedVersionCode(releaseBody: String): Long? =
     Regex("(?im)^\\s*VersionCode\\s*[:=]\\s*(\\d+)\\s*$")
         .find(releaseBody)?.groupValues?.get(1)?.toLongOrNull()
 
 internal object AppUpdateManager {
-    private const val RELEASE_API = "https://api.github.com/repos/pagadbner/TikLBot/releases/latest"
-    private const val RELEASE_ASSET_PREFIX = "https://github.com/pagadbner/TikLBot/releases/download/"
+    private const val RELEASE_API = "https://api.github.com/repos/pagadbner/Tik-Tok-Reader/releases/latest"
+    private const val RELEASE_ASSET_PREFIX = "https://github.com/pagadbner/Tik-Tok-Reader/releases/download/"
     private const val APK_ASSET_NAME = "TikLBot-latest.apk"
     private const val CHECKSUM_ASSET_NAME = "TikLBot-latest.apk.sha256"
     private const val MAX_APK_BYTES = 250L * 1024L * 1024L
@@ -49,7 +52,7 @@ internal object AppUpdateManager {
             .url(RELEASE_API)
             .header("Accept", "application/vnd.github+json")
             .header("X-GitHub-Api-Version", "2022-11-28")
-            .header("User-Agent", "TikLBot-Android-Updater")
+            .header("User-Agent", "TikTokReader-Android-Updater")
             .get()
             .build()
 
@@ -101,9 +104,9 @@ internal object AppUpdateManager {
             error("El tamaño de la APK publicada no es válido.")
         }
 
-        val verifiedApkUrl = apkUrl?.takeIf { it.startsWith(RELEASE_ASSET_PREFIX) }
+        val verifiedApkUrl = apkUrl?.takeIf(::isOfficialReleaseAssetUrl)
             ?: error("No se encontró la APK oficial publicada.")
-        val verifiedChecksumUrl = checksumUrl?.takeIf { it.startsWith(RELEASE_ASSET_PREFIX) }
+        val verifiedChecksumUrl = checksumUrl?.takeIf(::isOfficialReleaseAssetUrl)
             ?: error("No se encontró el archivo SHA-256 oficial.")
 
         return AppUpdateInfo(code, name, verifiedApkUrl, verifiedChecksumUrl, body)
@@ -120,7 +123,7 @@ internal object AppUpdateManager {
         try {
             val apkRequest = Request.Builder()
                 .url(update.apkUrl)
-                .header("User-Agent", "TikLBot-Android-Updater")
+                .header("User-Agent", "TikTokReader-Android-Updater")
                 .get()
                 .build()
             client.newCall(apkRequest).execute().use { response ->
@@ -152,7 +155,7 @@ internal object AppUpdateManager {
 
             val checksumRequest = Request.Builder()
                 .url(update.checksumUrl)
-                .header("User-Agent", "TikLBot-Android-Updater")
+                .header("User-Agent", "TikTokReader-Android-Updater")
                 .get()
                 .build()
             val expected = client.newCall(checksumRequest).execute().use { response ->
@@ -173,7 +176,7 @@ internal object AppUpdateManager {
                     archiveInfo.versionCode.toLong()
                 }
             if (archiveInfo.packageName != context.packageName) {
-                error("La APK no pertenece a TikLBot. Instalación cancelada.")
+                error("La APK no pertenece a Tik Tok Reader. Instalación cancelada.")
             }
             if (archiveVersion != update.versionCode) {
                 error("La versión de la APK no coincide con la publicación. Instalación cancelada.")
