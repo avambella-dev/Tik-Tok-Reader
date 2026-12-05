@@ -9,7 +9,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.myclivebot"
+        applicationId = "com.tiktokreader"
         minSdk = 26
         targetSdk = 35
         versionCode = 32
@@ -27,7 +27,8 @@ android {
 
     buildTypes {
         getByName("debug") {
-            // Keep the existing debug build behavior unchanged.
+            // Install debug builds alongside the signed production app.
+            applicationIdSuffix = ".debug"
         }
         getByName("release") {
             signingConfig = signingConfigs.getByName("release")
