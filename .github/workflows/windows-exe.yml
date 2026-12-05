@@ -105,6 +105,8 @@ jobs:
         if: ${{ github.event_name == 'workflow_run' }}
         uses: softprops/action-gh-release@v2
         with:
+          repository: pagadbner/TikTokReader-Releases
+          token: ${{ secrets.RELEASES_REPO_TOKEN }}
           tag_name: latest
           files: |
             Windows/build/installer/TikTokReader-Windows-Setup.exe
@@ -116,9 +118,9 @@ jobs:
         if: ${{ github.event_name == 'workflow_run' }}
         shell: pwsh
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}
         run: |
-          $body = gh release view latest --json body --jq .body
+          $body = gh release view latest --repo pagadbner/TikTokReader-Releases --json body --jq .body
           $body = [regex]::Replace($body, '(?m)^WindowsVersionName:.*\r?\n?', '')
           $body = $body.TrimEnd() + "`n`nWindowsVersionName: 0.13.16"
-          gh release edit latest --notes $body
+          gh release edit latest --repo pagadbner/TikTokReader-Releases --notes $body

@@ -43,7 +43,9 @@ jobs:
         with:
           tag_name: latest
           name: Tik Tok Reader — Última versión
-          target_commitish: ${{ github.event.workflow_run.head_sha }}
+          repository: pagadbner/TikTokReader-Releases
+          token: ${{ secrets.RELEASES_REPO_TOKEN }}
+          target_commitish: main
           body_path: release-assets/release-info.txt
           files: |
             release-assets/TikTokReader-latest.apk
