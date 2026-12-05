@@ -34,7 +34,6 @@ internal fun parsePublishedVersionCode(releaseBody: String): Long? =
 
 internal object AppUpdateManager {
     private const val RELEASE_API = "https://api.github.com/repos/pagadbner/Tik-Tok-Reader/releases/latest"
-    private const val RELEASE_ASSET_PREFIX = "https://github.com/pagadbner/Tik-Tok-Reader/releases/download/"
     private const val APK_ASSET_NAME = "TikLBot-latest.apk"
     private const val CHECKSUM_ASSET_NAME = "TikLBot-latest.apk.sha256"
     private const val MAX_APK_BYTES = 250L * 1024L * 1024L
