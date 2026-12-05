@@ -1615,15 +1615,16 @@ private fun FloatingBottomNavigationBar(
     onDjMusicClick: () -> Unit,
     onSettingsClick: () -> Unit
 ) {
+    val appTheme = LocalAppThemeColors.current
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 12.dp)
             .shadow(14.dp, CircleShape)
-            .border(1.dp, Color(0xFF3E4044), CircleShape),
+            .border(1.dp, appTheme.glassBorder, CircleShape),
         shape = CircleShape,
-        color = Color(0xFF212224),
+        color = appTheme.panel,
         tonalElevation = 0.dp,
         shadowElevation = 0.dp
     ) {
@@ -1637,6 +1638,9 @@ private fun FloatingBottomNavigationBar(
             FloatingBottomNavigationItem(
                 modifier = Modifier.weight(1f),
                 selected = selectedHome,
+                selectedColor = appTheme.secondary,
+                inactiveColor = appTheme.muted,
+                indicatorColor = appTheme.primary,
                 label = "Home",
                 icon = { Icon(Icons.Default.Home, contentDescription = null, modifier = Modifier.size(22.dp)) },
                 onClick = onHomeClick
@@ -1644,6 +1648,9 @@ private fun FloatingBottomNavigationBar(
             FloatingBottomNavigationItem(
                 modifier = Modifier.weight(1f),
                 selected = selectedDjMusic,
+                selectedColor = appTheme.secondary,
+                inactiveColor = appTheme.muted,
+                indicatorColor = appTheme.primary,
                 label = "DJ Music",
                 icon = { Icon(Icons.Default.Headphones, contentDescription = null, modifier = Modifier.size(22.dp)) },
                 onClick = onDjMusicClick
@@ -1651,6 +1658,9 @@ private fun FloatingBottomNavigationBar(
             FloatingBottomNavigationItem(
                 modifier = Modifier.weight(1f),
                 selected = selectedSettings,
+                selectedColor = appTheme.secondary,
+                inactiveColor = appTheme.muted,
+                indicatorColor = appTheme.primary,
                 label = "Settings",
                 icon = { Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(22.dp)) },
                 onClick = onSettingsClick
@@ -1663,11 +1673,14 @@ private fun FloatingBottomNavigationBar(
 private fun FloatingBottomNavigationItem(
     modifier: Modifier = Modifier,
     selected: Boolean,
+    selectedColor: Color,
+    inactiveColor: Color,
+    indicatorColor: Color,
     label: String,
     icon: @Composable () -> Unit,
     onClick: () -> Unit
 ) {
-    val itemColor = if (selected) Color(0xFFFFFFFF) else Color(0xFF8E9196)
+    val itemColor = if (selected) selectedColor else inactiveColor
     Column(
         modifier = modifier
             .fillMaxHeight()
@@ -1691,7 +1704,7 @@ private fun FloatingBottomNavigationItem(
                 .padding(top = 3.dp)
                 .size(width = 16.dp, height = 2.5.dp)
                 .clip(CircleShape)
-                .background(if (selected) Color.White else Color.Transparent)
+                .background(if (selected) indicatorColor else Color.Transparent)
         )
     }
 }
