@@ -34,8 +34,8 @@ internal fun parsePublishedVersionCode(releaseBody: String): Long? =
 
 internal object AppUpdateManager {
     private const val RELEASE_API = "https://api.github.com/repos/pagadbner/Tik-Tok-Reader/releases/latest"
-    private const val APK_ASSET_NAME = "TikLBot-latest.apk"
-    private const val CHECKSUM_ASSET_NAME = "TikLBot-latest.apk.sha256"
+    private const val APK_ASSET_NAME = "TikTokReader-latest.apk"
+    private const val CHECKSUM_ASSET_NAME = "TikTokReader-latest.apk.sha256"
     private const val MAX_APK_BYTES = 250L * 1024L * 1024L
 
     private val client = OkHttpClient.Builder()
@@ -115,8 +115,8 @@ internal object AppUpdateManager {
         val folder = File(context.cacheDir, "updates").apply {
             if (!exists() && !mkdirs()) error("No se pudo preparar la carpeta de actualización.")
         }
-        val apk = File(folder, "TikLBot-update-${update.versionCode}.apk")
-        val temporaryApk = File(folder, "TikLBot-update-${update.versionCode}.apk.part")
+        val apk = File(folder, "TikTokReader-update-${update.versionCode}.apk")
+        val temporaryApk = File(folder, "TikTokReader-update-${update.versionCode}.apk.part")
         val digest = MessageDigest.getInstance("SHA-256")
 
         try {
