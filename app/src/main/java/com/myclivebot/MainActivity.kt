@@ -23,9 +23,11 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
@@ -775,26 +777,14 @@ private fun BotApp(
                     )
                 },
                 bottomBar = {
-                    NavigationBar(containerColor = appTheme.panel.copy(alpha = .94f), contentColor = Color(0xFFF0F1F3), tonalElevation = 0.dp) {
-                        NavigationBarItem(
-                            selected = !showSettings && !showDjMusic,
-                            onClick = { showSettings = false; showDjMusic = false },
-                            icon = { Icon(Icons.Default.Home, contentDescription = null) },
-                            label = { Text("Home") }
-                        )
-                        NavigationBarItem(
-                            selected = showSettings,
-                            onClick = { showSettings = true; showDjMusic = false },
-                            icon = { Icon(Icons.Default.Settings, contentDescription = null) },
-                            label = { Text("Settings") }
-                        )
-                        NavigationBarItem(
-                            selected = showDjMusic,
-                            onClick = { showSettings = false; showDjMusic = true },
-                            icon = { Icon(Icons.Default.MusicNote, contentDescription = null) },
-                            label = { Text("DJ Music") }
-                        )
-                    }
+                    FloatingBottomNavigationBar(
+                        selectedHome = !showSettings && !showDjMusic,
+                        selectedDjMusic = showDjMusic,
+                        selectedSettings = showSettings,
+                        onHomeClick = { showSettings = false; showDjMusic = false },
+                        onDjMusicClick = { showSettings = false; showDjMusic = true },
+                        onSettingsClick = { showSettings = true; showDjMusic = false }
+                    )
                 }
             ) { padding ->
                 Box(Modifier.padding(padding).fillMaxSize()) {
@@ -1615,6 +1605,109 @@ private fun LiveChatPanel(
         }
     }
     }
+
+@Composable
+private fun FloatingBottomNavigationBar(
+    selectedHome: Boolean,
+    selectedDjMusic: Boolean,
+    selectedSettings: Boolean,
+    onHomeClick: () -> Unit,
+    onDjMusicClick: () -> Unit,
+    onSettingsClick: () -> Unit
+) {
+    val appTheme = LocalAppThemeColors.current
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .shadow(14.dp, CircleShape)
+            .border(1.dp, appTheme.glassBorder, CircleShape),
+        shape = CircleShape,
+        color = appTheme.panel,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(64.dp)
+                .padding(horizontal = 8.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            FloatingBottomNavigationItem(
+                modifier = Modifier.weight(1f),
+                selected = selectedHome,
+                selectedColor = appTheme.secondary,
+                inactiveColor = appTheme.muted,
+                indicatorColor = appTheme.primary,
+                label = "Home",
+                icon = { Icon(Icons.Default.Home, contentDescription = null, modifier = Modifier.size(22.dp)) },
+                onClick = onHomeClick
+            )
+            FloatingBottomNavigationItem(
+                modifier = Modifier.weight(1f),
+                selected = selectedDjMusic,
+                selectedColor = appTheme.secondary,
+                inactiveColor = appTheme.muted,
+                indicatorColor = appTheme.primary,
+                label = "DJ Music",
+                icon = { Icon(Icons.Default.Headphones, contentDescription = null, modifier = Modifier.size(22.dp)) },
+                onClick = onDjMusicClick
+            )
+            FloatingBottomNavigationItem(
+                modifier = Modifier.weight(1f),
+                selected = selectedSettings,
+                selectedColor = appTheme.secondary,
+                inactiveColor = appTheme.muted,
+                indicatorColor = appTheme.primary,
+                label = "Settings",
+                icon = { Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(22.dp)) },
+                onClick = onSettingsClick
+            )
+        }
+    }
+}
+
+@Composable
+private fun FloatingBottomNavigationItem(
+    modifier: Modifier = Modifier,
+    selected: Boolean,
+    selectedColor: Color,
+    inactiveColor: Color,
+    indicatorColor: Color,
+    label: String,
+    icon: @Composable () -> Unit,
+    onClick: () -> Unit
+) {
+    val itemColor = if (selected) selectedColor else inactiveColor
+    Column(
+        modifier = modifier
+            .fillMaxHeight()
+            .clip(CircleShape)
+            .clickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        CompositionLocalProvider(LocalContentColor provides itemColor) {
+            icon()
+        }
+        Text(
+            text = label,
+            color = itemColor,
+            fontSize = 11.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            lineHeight = 13.sp
+        )
+        Box(
+            modifier = Modifier
+                .padding(top = 3.dp)
+                .size(width = 16.dp, height = 2.5.dp)
+                .clip(CircleShape)
+                .background(if (selected) indicatorColor else Color.Transparent)
+        )
+    }
+}
 
 @Composable
 private fun GlassCard(content: @Composable ColumnScope.() -> Unit) {
