@@ -124,7 +124,7 @@ jobs:
         if: ${{ !(github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/in-app-updater-signing-release'))) }}
         uses: actions/upload-artifact@v4
         with:
-          name: TikLBot-debug-${{ github.sha }}
+          name: TikTokReader-debug-${{ github.sha }}
           path: |
             app/build/outputs/apk/debug/app-debug.apk
             app/build/outputs/apk/debug/app-debug.apk.sha256
@@ -158,20 +158,20 @@ jobs:
           APK="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           mkdir -p release-assets
-          cp "$APK" release-assets/TikLBot-latest.apk
-          (cd release-assets && sha256sum TikLBot-latest.apk > TikLBot-latest.apk.sha256)
+          cp "$APK" release-assets/TikTokReader-latest.apk
+          (cd release-assets && sha256sum TikTokReader-latest.apk > TikTokReader-latest.apk.sha256)
           VERSION_NAME="$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts | head -n 1)"
           VERSION_CODE="$(sed -n 's/.*versionCode = \([0-9][0-9]*\).*/\1/p' app/build.gradle.kts | head -n 1)"
           test -n "$VERSION_NAME" && test -n "$VERSION_CODE"
-          printf 'VersionName: %s\nVersionCode: %s\n\nActualización oficial de TikLBot.\n' "$VERSION_NAME" "$VERSION_CODE" > release-assets/release-info.txt
+          printf 'VersionName: %s\nVersionCode: %s\n\nActualización oficial de Tik Tok Reader.\n' "$VERSION_NAME" "$VERSION_CODE" > release-assets/release-info.txt
           ls -lh release-assets
-          sha256sum release-assets/TikLBot-latest.apk
+          sha256sum release-assets/TikTokReader-latest.apk
 
       - name: Upload signed release APK artifact
         if: (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/in-app-updater-signing-release')) || github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
-          name: TikLBot-release-${{ github.sha }}
+          name: TikTokReader-release-${{ github.sha }}
           path: release-assets/*
           if-no-files-found: error
           retention-days: 30
