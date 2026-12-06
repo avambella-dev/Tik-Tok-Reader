@@ -104,7 +104,7 @@ object TikTokProfileLookup {
     internal fun extractAvatarUrl(html: String): String? {
         val raw = listOf("avatarLarger", "avatarMedium", "avatarThumb")
             .firstNotNullOfOrNull { field ->
-                Regex(""" "$field"\s*:\s*"([^"]+)"""".trim())
+                Regex("\"$field\"\\s*:\\s*\"([^\"]+)\"")
                     .find(html)?.groupValues?.getOrNull(1)
             } ?: return null
         val url = raw
