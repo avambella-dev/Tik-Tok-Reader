@@ -1,13 +1,13 @@
 name: DiscordAvisosUpdates
 
 on:
-  # Envío automático: solo después de que la publicación oficial termine bien en main.
+  # Envío automático: espera a que Windows termine y adjunte el instalador a Official.
   workflow_run:
     workflows:
-      - Publish latest Tik Tok Reader release
+      - Tik Tok Reader para Windows
     types: [completed]
     branches: [main]
-  # Envío manual: permite reenviar la Release Official sin depender de otro workflow.
+  # Envío manual: permite reenviar la Release Official cuando lo necesites.
   workflow_dispatch:
 
 permissions:
@@ -20,7 +20,7 @@ concurrency:
 jobs:
   notify:
     name: Enviar aviso oficial a Discord
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main') }}
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event == 'workflow_run') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
