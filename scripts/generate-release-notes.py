@@ -26,7 +26,7 @@ replacements = {
 }
 for marker, value in replacements.items():
     if content.count(marker) != 4:
-        sys.exit(f"El marcador {marker} debe aparecer exactamente dos veces en la plantilla.")
+        sys.exit(f"El marcador {marker} debe aparecer exactamente cuatro veces en la plantilla (tarjetas, compatibilidad, Important y guía de instalación).")
     content = content.replace(marker, value)
 
 if "{{" in content or "}}" in content:
