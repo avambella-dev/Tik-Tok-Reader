@@ -41,8 +41,8 @@ jobs:
       - name: Publish or replace the single latest Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: latest
-          name: Tik Tok Reader — Última versión
+          tag_name: Official
+          name: Tik Tok Reader — Updates
           repository: avambella-dev/TikTokReader-Releases
           token: ${{ secrets.RELEASES_REPO_TOKEN }}
           target_commitish: main
