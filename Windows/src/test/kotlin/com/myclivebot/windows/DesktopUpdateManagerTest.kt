@@ -21,7 +21,7 @@ class DesktopUpdateManagerTest {
     @Test
     fun detectsNewerWindowsReleaseFromSharedReleaseMetadata() {
         val update = parseDesktopUpdateInfo(
-            "AndroidVersionName: 0.13.15\nWindowsVersionName: 0.13.17",
+            "<strong>Windows Desktop</strong><br /><code>WindowsVersionName: 0.13.17</code>",
             assets(),
             "0.13.16"
         )
