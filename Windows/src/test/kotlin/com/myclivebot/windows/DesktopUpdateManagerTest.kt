@@ -32,13 +32,13 @@ class DesktopUpdateManagerTest {
 
     @Test
     fun ignoresSameOrOlderWindowsVersion() {
-        assertNull(parseDesktopUpdateInfo("WindowsVersionName: 0.13.16", assets(), "0.13.16"))
-        assertNull(parseDesktopUpdateInfo("WindowsVersionName: 0.13.15", assets(), "0.13.16"))
+        assertNull(parseDesktopUpdateInfo("<strong>Windows Desktop</strong><br /><code>WindowsVersionName: 0.13.16</code>", assets(), "0.13.16"))
+        assertNull(parseDesktopUpdateInfo("<strong>Windows Desktop</strong><br /><code>WindowsVersionName: 0.13.15</code>", assets(), "0.13.16"))
     }
 
     @Test
     fun requiresBothInstallerAndChecksumAssets() {
-        assertNull(parseDesktopUpdateInfo("WindowsVersionName: 0.13.17", assets(false), "0.13.16"))
+        assertNull(parseDesktopUpdateInfo("<strong>Windows Desktop</strong><br /><code>WindowsVersionName: 0.13.17</code>", assets(false), "0.13.16"))
     }
 
     @Test
