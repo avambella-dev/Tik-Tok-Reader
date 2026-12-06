@@ -48,6 +48,30 @@ class AppUpdateManagerTest {
         assertEquals(33L, parsed?.versionCode)
     }
 
+
+    @Test
+    fun parsesAndroidCardWhenSameIndicatorsAreRepeatedInImportantAndInstallGuide() {
+        val simulatedReleaseBody = """
+            <strong>Android Mobile</strong><br />
+            <code>v0.13.17</code> · <code>VersionCode: 34</code>
+            <strong>Windows Desktop</strong><br />
+            <code>WindowsVersionName: 0.13.17</code>
+            <!--
+            VersionName: 0.13.17
+            VersionCode: 34
+            WindowsVersionName: 0.13.17
+            -->
+            **Actualización oficial (Android v0.13.17 · VersionCode: 34 | Windows v0.13.17).**
+            Android (v0.13.17 · VersionCode: 34)
+            Windows (WindowsVersionName: 0.13.17)
+        """.trimIndent()
+
+        val parsed = parsePublishedAndroidVersion(simulatedReleaseBody)
+        assertEquals(PublishedAndroidVersion("0.13.17", 34L), parsed)
+        assertTrue(isNewerAppVersion("0.13.16", 33L, parsed!!.versionName, parsed.versionCode))
+        assertFalse(isNewerAppVersion("0.13.17", 34L, parsed.versionName, parsed.versionCode))
+    }
+
     @Test
     fun rejectsMissingOrMalformedAndroidCard() {
         assertNull(parsePublishedAndroidVersion("<strong>Windows Desktop</strong><code>WindowsVersionName: 0.13.17</code>"))
