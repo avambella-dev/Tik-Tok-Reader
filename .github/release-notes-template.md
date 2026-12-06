@@ -1,7 +1,7 @@
 <div align="center">
 
   <!-- ICONO PRINCIPAL (Puedes reemplazar esta URL por la ruta raw de tu propio SVG en el repo) -->
-  <img src="https://raw.githubusercontent.com/avambella-dev/Tik-Tok-Reader/refs/heads/main/icon/1000559989.png" alt="TikTokReader Official Icon" width="200" height="230" />
+  <img src="https://raw.githubusercontent.com/avambella-dev/TikTokReader-Releases/refs/heads/main/icon/1000559989.png" alt="TikTokReader Official Icon" width="200" height="230" />
 
   <h1>Tik Tok Reader — Mobile &amp; Windows</h1>
   <p><strong>TikTokReader· Centro de Control y Síntesis Neural Local para TikTok LIVE en Android y PC</strong></p>
