@@ -160,10 +160,7 @@ jobs:
           mkdir -p release-assets
           cp "$APK" release-assets/TikTokReader-latest.apk
           (cd release-assets && sha256sum TikTokReader-latest.apk > TikTokReader-latest.apk.sha256)
-          VERSION_NAME="$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts | head -n 1)"
-          VERSION_CODE="$(sed -n 's/.*versionCode = \([0-9][0-9]*\).*/\1/p' app/build.gradle.kts | head -n 1)"
-          test -n "$VERSION_NAME" && test -n "$VERSION_CODE"
-          printf 'VersionName: %s\nVersionCode: %s\n\nActualización oficial de Tik Tok Reader.\n' "$VERSION_NAME" "$VERSION_CODE" > release-assets/release-info.txt
+          python3 scripts/generate-release-notes.py
           ls -lh release-assets
           sha256sum release-assets/TikTokReader-latest.apk
 
