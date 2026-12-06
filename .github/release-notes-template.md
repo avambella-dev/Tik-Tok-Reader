@@ -144,7 +144,7 @@ Desarrollado por **A. Vambella Dev**. Proyecto independiente enfocado en herrami
     <tr>
       <td><img src="https://cdn.simpleicons.org/discord/5865F2" alt="" width="16" height="16" /> <strong>Comunidad Discord</strong></td>
       <td>
-        <a href="https://discord.gg/TU_INVITACION">Unirse al servidor oficial de Discord (Soporte, actualizaciones y reportes)</a>
+        <a href="https://discord.gg/79T2SRCsU7">Unirse al servidor oficial de Discord (Soporte, actualizaciones y reportes)</a>
       </td>
     </tr>
     <tr>
