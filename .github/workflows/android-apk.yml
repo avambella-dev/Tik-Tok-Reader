@@ -24,6 +24,10 @@ jobs:
       - name: Checkout app
         uses: actions/checkout@v4
 
+      - name: Validate official release notes template
+        shell: bash
+        run: python3 scripts/generate-release-notes.py
+
       - name: Checkout Piper Kotlin engine and native submodules
         uses: actions/checkout@v4
         with:
@@ -160,7 +164,6 @@ jobs:
           mkdir -p release-assets
           cp "$APK" release-assets/TikTokReader-latest.apk
           (cd release-assets && sha256sum TikTokReader-latest.apk > TikTokReader-latest.apk.sha256)
-          python3 scripts/generate-release-notes.py
           ls -lh release-assets
           sha256sum release-assets/TikTokReader-latest.apk
 
