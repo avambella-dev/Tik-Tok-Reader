@@ -126,7 +126,7 @@ internal fun parseDesktopUpdateInfo(
     assets: JSONArray,
     currentVersion: String
 ): DesktopUpdateInfo? {
-    val version = Regex("(?m)^WindowsVersionName:\\s*(\\S+)").find(releaseBody)
+    val version = Regex("(?i)WindowsVersionName:\\s*([^<\\s]+)").find(releaseBody)
         ?.groupValues?.get(1) ?: return null
     if (DesktopUpdateManager.compareVersions(version, currentVersion) <= 0) return null
 
