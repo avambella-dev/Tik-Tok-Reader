@@ -44,6 +44,12 @@
     </tr>
   </table>
 
+  <!--
+  VersionName: {{ANDROID_VERSION}}
+  VersionCode: {{ANDROID_VERSION_CODE}}
+  WindowsVersionName: {{WINDOWS_VERSION}}
+  -->
+
 </div>
 
 ---
