@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
@@ -268,8 +269,8 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                         Box(Modifier.weight(1f).height(1.dp).background(Brush.horizontalGradient(listOf(palette.secondary.copy(alpha = .5f), Color.Transparent))))
                         Text("LIVE", color = palette.muted, style = MaterialTheme.typography.labelSmall)
                     }
-                    DJShortcutLine(command = "!play", description = "Busca y agrega la primera canción que coincida", palette = palette)
-                    DJShortcutLine(command = "!skip", description = "Pasa a la siguiente canción · solo moderadores", palette = palette)
+                    DJShortcutLine(command = "!play", description = "Busca y agrega la primera canción que coincida")
+                    DJShortcutLine(command = "!skip", description = "Pasa a la siguiente canción · solo moderadores")
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -844,7 +845,8 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
 
 
 @Composable
-private fun DJShortcutLine(command: String, description: String, palette: AppThemeColors) {
+private fun DJShortcutLine(command: String, description: String) {
+    val palette = LocalAppThemeColors.current
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
