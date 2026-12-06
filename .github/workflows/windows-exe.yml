@@ -101,27 +101,13 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Attach Windows installer to the existing latest Release
+      - name: Attach Windows installer to the Official Release
         if: ${{ github.event_name == 'workflow_run' }}
         uses: softprops/action-gh-release@v2
         with:
           repository: avambella-dev/TikTokReader-Releases
           token: ${{ secrets.RELEASES_REPO_TOKEN }}
           tag_name: Official
-          files: |
-            Windows/build/installer/TikTokReader-Windows-Setup.exe
-            Windows/build/installer/TikTokReader-Windows-Setup.exe.sha256
-          overwrite_files: true
-          fail_on_unmatched_files: true
-
-      # Keep the Windows installer available from the legacy tag for existing installations.
-      - name: Attach Windows installer to legacy latest tag
-        if: ${{ github.event_name == 'workflow_run' }}
-        uses: softprops/action-gh-release@v2
-        with:
-          repository: avambella-dev/TikTokReader-Releases
-          token: ${{ secrets.RELEASES_REPO_TOKEN }}
-          tag_name: latest
           files: |
             Windows/build/installer/TikTokReader-Windows-Setup.exe
             Windows/build/installer/TikTokReader-Windows-Setup.exe.sha256
