@@ -25,8 +25,8 @@ replacements = {
     "{{WINDOWS_VERSION}}": windows_version.group(1),
 }
 for marker, value in replacements.items():
-    if content.count(marker) != 1:
-        sys.exit(f"El marcador {marker} debe aparecer exactamente una vez en la plantilla.")
+    if content.count(marker) != 2:
+        sys.exit(f"El marcador {marker} debe aparecer exactamente dos veces en la plantilla.")
     content = content.replace(marker, value)
 
 if "{{" in content or "}}" in content:
