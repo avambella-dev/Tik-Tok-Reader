@@ -25,4 +25,17 @@ class TikTokProfileLookupTest {
         assertNull(TikTokProfileLookup.extractAvatarUrl("<html>profile unavailable</html>"))
     }
 
+    
+    @Test
+    fun fallsBackToMediumAndThumbAvatarFields() {
+        assertEquals(
+            "https://p16-sign.tiktokcdn-us.com/medium.jpeg",
+            TikTokProfileLookup.extractAvatarUrl("""{"user":{"avatarMedium":"https://p16-sign.tiktokcdn-us.com/medium.jpeg","avatarThumb":"https://p16-sign.tiktokcdn-us.com/thumb.jpeg"}}""")
+        )
+        assertEquals(
+            "https://p16-sign.tiktokcdn-us.com/thumb.jpeg",
+            TikTokProfileLookup.extractAvatarUrl("""{"user":{"avatarThumb":"https://p16-sign.tiktokcdn-us.com/thumb.jpeg"}}""")
+        )
+    }
+
 }
