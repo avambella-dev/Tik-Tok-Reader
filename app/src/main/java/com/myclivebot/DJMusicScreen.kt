@@ -12,6 +12,11 @@ import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.rememberScrollState
@@ -182,7 +187,15 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
         modifier = modifier.verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Surface(color = palette.panel.copy(alpha = .88f), shape = RoundedCornerShape(26.dp), shadowElevation = 18.dp, border = BorderStroke(1.dp, palette.glassBorder.copy(alpha = .9f))) {
+        Surface(
+            modifier = Modifier.fillMaxWidth()
+                .shadow(22.dp, RoundedCornerShape(28.dp))
+                .border(1.dp, Brush.linearGradient(listOf(palette.secondary.copy(alpha = .52f), Color.White.copy(alpha = .10f), palette.primary.copy(alpha = .32f))), RoundedCornerShape(28.dp)),
+            color = Color(0xFF10131B),
+            shape = RoundedCornerShape(28.dp),
+            shadowElevation = 0.dp,
+            border = BorderStroke(1.dp, palette.glassBorder.copy(alpha = .28f))
+        ) {
             Column(
                 Modifier.fillMaxWidth().padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -217,8 +230,18 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                                 shape = RoundedCornerShape(14.dp),
                                 border = BorderStroke(1.dp, palette.glassBorder)
                             ) {
-                                TextButton(onClick = { accessMenu = true }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) {
-                                    Text(when { state.moderatorsOnly -> "Moderadores"; state.followersOnly -> "Seguidores"; else -> "Todos" }, style = MaterialTheme.typography.labelSmall)
+                                TextButton(
+                                    onClick = { accessMenu = true },
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
+                                    colors = ButtonDefaults.textButtonColors(contentColor = palette.secondary)
+                                ) {
+                                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text("ACCESO", style = MaterialTheme.typography.labelSmall, color = palette.muted)
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Text(when { state.moderatorsOnly -> "Moderadores"; state.followersOnly -> "Seguidores"; else -> "Todos" }, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                            Icon(Icons.Default.PlayArrow, contentDescription = "Cambiar acceso", modifier = Modifier.size(15.dp))
+                                        }
+                                    }
                                 }
                             }
                             DropdownMenu(expanded = accessMenu, onDismissRequest = { accessMenu = false }) {
@@ -239,24 +262,39 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                     }
                 }
 
-                Surface(color = palette.primary.copy(alpha = .10f), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, palette.glassBorder.copy(alpha = .85f))) {
-                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("ATAJOS PARA TU LIVE", color = palette.secondary, style = MaterialTheme.typography.labelMedium)
-                        Text("!play nombre de la canción  ·  busca y agrega la primera coincidencia", color = Color.White, style = MaterialTheme.typography.bodySmall)
-                        Text("!skip  ·  siguiente canción (solo moderadores)", color = Color.White, style = MaterialTheme.typography.bodySmall)
+                Column(Modifier.fillMaxWidth().padding(top = 3.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("COMANDOS RÁPIDOS", color = palette.secondary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        Box(Modifier.weight(1f).height(1.dp).background(Brush.horizontalGradient(listOf(palette.secondary.copy(alpha = .5f), Color.Transparent))))
+                        Text("LIVE", color = palette.muted, style = MaterialTheme.typography.labelSmall)
                     }
+                    DJShortcutLine(command = "!play", description = "Busca y agrega la primera canción que coincida", palette = palette)
+                    DJShortcutLine(command = "!skip", description = "Pasa a la siguiente canción · solo moderadores", palette = palette)
                 }
 
-                Text("ENCUENTRA TU SIGUIENTE CANCIÓN", color = palette.secondary, style = MaterialTheme.typography.labelMedium)
-                OutlinedTextField(
-                    value = searchText,
-                    onValueChange = { searchText = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    label = { Text("Canción, artista o enlace de YouTube") },
-                    placeholder = { Text("José José - Volcán") }
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Default.MusicNote, contentDescription = null, tint = palette.secondary, modifier = Modifier.size(18.dp))
+                        Text("BUSCAR EN YOUTUBE", color = palette.secondary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    }
+                    OutlinedTextField(
+                        value = searchText,
+                        onValueChange = { searchText = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        shape = RoundedCornerShape(20.dp),
+                        leadingIcon = { Icon(Icons.Default.MusicNote, contentDescription = null, tint = palette.secondary) },
+                        label = { Text("¿Qué quieres escuchar?") },
+                        placeholder = { Text("Artista, canción o enlace de YouTube") },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = palette.secondary,
+                            unfocusedBorderColor = palette.glassBorder,
+                            focusedContainerColor = Color.White.copy(alpha = .045f),
+                            unfocusedContainerColor = Color.White.copy(alpha = .025f),
+                            cursorColor = palette.secondary
+                        )
+                    )
+                }
                 Button(
                     onClick = {
                         val query = searchText.trim()
@@ -266,11 +304,12 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                         }
                     },
                     enabled = searchText.isNotBlank() && !searching,
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
-                    shape = RoundedCornerShape(16.dp)
+                    modifier = Modifier.fillMaxWidth().height(58.dp).shadow(12.dp, RoundedCornerShape(19.dp)),
+                    shape = RoundedCornerShape(19.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.primary, contentColor = Color.White)
                 ) {
-                    Icon(Icons.Default.PlayArrow, null)
-                    Text(if (searching) "  BUSCANDO EN YOUTUBE…" else "  BUSCAR CANCIONES")
+                    Icon(Icons.Default.PlayCircle, null, modifier = Modifier.size(21.dp))
+                    Text(if (searching) "BUSCANDO…" else "BUSCAR CANCIONES", fontWeight = FontWeight.Bold, letterSpacing = .35.sp)
                 }
                 Surface(
                     color = palette.surfaceVariant.copy(alpha = .42f),
@@ -288,22 +327,39 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
 
         Surface(color = palette.panel.copy(alpha = .88f), shape = RoundedCornerShape(26.dp), shadowElevation = 18.dp, border = BorderStroke(1.dp, palette.glassBorder.copy(alpha = .9f))) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("DESCUBRIR MÚSICA", color = palette.secondary, style = MaterialTheme.typography.labelMedium)
-                    Text("Resultados de búsqueda", style = MaterialTheme.typography.titleMedium)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("BIBLIOTECA DE YOUTUBE", color = palette.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                        Text("Descubre canciones", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        Text("Elige una pista y llévala a tu cabina", color = palette.muted, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Surface(color = palette.secondary.copy(alpha = .10f), shape = RoundedCornerShape(18.dp), border = BorderStroke(1.dp, palette.secondary.copy(alpha = .24f))) {
+                        Icon(Icons.Default.MusicNote, contentDescription = null, tint = palette.secondary, modifier = Modifier.padding(13.dp).size(24.dp))
+                    }
                 }
                 if (searching) {
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                     Text("Buscando canciones, miniaturas y perfiles de artistas…", color = palette.muted, style = MaterialTheme.typography.bodySmall)
                 }
                 if (searchResults.isEmpty() && !searching) {
-                    Text("Escribe el nombre de una canción o artista para ver coincidencias y elegir una.", color = palette.muted, style = MaterialTheme.typography.bodySmall)
+                    Column(
+                        Modifier.fillMaxWidth().padding(vertical = 18.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Surface(color = palette.secondary.copy(alpha = .08f), shape = RoundedCornerShape(28.dp), modifier = Modifier.size(76.dp)) {}
+                            Icon(Icons.Default.MusicNote, contentDescription = null, tint = palette.secondary.copy(alpha = .8f), modifier = Modifier.size(34.dp))
+                        }
+                        Text("Tu próxima canción empieza aquí", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text("Busca por título, artista o pega un enlace de YouTube.", color = palette.muted, style = MaterialTheme.typography.bodySmall)
+                    }
                 }
                 searchResults.forEachIndexed { index, track ->
                     Surface(
-                        color = palette.panel.copy(alpha = .72f),
-                        shape = RoundedCornerShape(18.dp),
-                        border = BorderStroke(1.dp, palette.glassBorder.copy(alpha = .8f))
+                        color = Color.White.copy(alpha = .035f),
+                        shape = RoundedCornerShape(20.dp),
+                        border = BorderStroke(1.dp, palette.glassBorder.copy(alpha = .72f))
                     ) {
                         Column(Modifier.fillMaxWidth().padding(9.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -366,9 +422,9 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
         Surface(color = palette.panel.copy(alpha = .88f), shape = RoundedCornerShape(26.dp), shadowElevation = 18.dp, border = BorderStroke(1.dp, palette.glassBorder.copy(alpha = .9f))) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("AHORA EN CABINA", color = palette.secondary, style = MaterialTheme.typography.labelMedium)
-                        Text("Reproducción actual", style = MaterialTheme.typography.titleMedium)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("EN TU CABINA", color = palette.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                        Text("Reproducción actual", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     }
                     Surface(color = palette.primary.copy(alpha = .12f), shape = RoundedCornerShape(50), border = BorderStroke(1.dp, palette.glassBorder)) {
                         Text(if (playerPlaying) "EN VIVO" else "EN ESPERA", color = palette.secondary, modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp), style = MaterialTheme.typography.labelSmall)
@@ -376,17 +432,29 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                 }
                 val current = state.currentTrack
                 if (current == null) {
-                    Text("Todavía no hay una canción en reproducción.", color = palette.muted, style = MaterialTheme.typography.bodySmall)
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = Color.White.copy(alpha = .025f),
+                        shape = RoundedCornerShape(22.dp),
+                        border = BorderStroke(1.dp, palette.glassBorder.copy(alpha = .55f))
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(vertical = 24.dp, horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Default.PlayCircle, contentDescription = null, tint = palette.secondary.copy(alpha = .8f), modifier = Modifier.size(38.dp))
+                            Text("La cabina está en silencio", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text("Cuando elijas una canción, aparecerá aquí.", color = palette.muted, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         AsyncImage(
                             model = current.thumbnailUrl.ifBlank { "https://i.ytimg.com/vi/${current.videoId}/hqdefault.jpg" },
                             contentDescription = "Carátula de ${current.title}",
-                            modifier = Modifier.size(88.dp).clip(RoundedCornerShape(14.dp))
+                            modifier = Modifier.size(112.dp, 78.dp).clip(RoundedCornerShape(17.dp)).border(1.dp, palette.glassBorder, RoundedCornerShape(17.dp))
                         )
-                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                            Text(current.title, style = MaterialTheme.typography.titleSmall, maxLines = 2)
-                            Text("Solicitada por ${current.requestedBy}", color = palette.muted, style = MaterialTheme.typography.bodySmall)
+                        Column(Modifier.weight(1f).padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text("REPRODUCIENDO AHORA", color = palette.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                            Text(current.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, fontWeight = FontWeight.Bold)
+                            Text("Añadida por ${current.requestedBy}", color = palette.muted, style = MaterialTheme.typography.bodySmall)
                         }
                         IconButton(onClick = { DjMusicController.skip() }) {
                             Icon(Icons.Default.SkipNext, contentDescription = "Siguiente canción", tint = palette.secondary)
@@ -551,9 +619,10 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
         Surface(color = palette.panel.copy(alpha = .88f), shape = RoundedCornerShape(26.dp), shadowElevation = 18.dp, border = BorderStroke(1.dp, palette.glassBorder.copy(alpha = .9f))) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("SIGUIENTE EN LA LISTA", color = palette.secondary, style = MaterialTheme.typography.labelMedium)
-                        Text("Cola de reproducción", style = MaterialTheme.typography.titleMedium)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("GESTIÓN DE CABINA", color = palette.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                        Text("Tu lista de espera", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        Text("Organiza el orden de las próximas canciones", color = palette.muted, style = MaterialTheme.typography.bodySmall)
                     }
                     Surface(color = palette.primary.copy(alpha = .12f), shape = RoundedCornerShape(50), border = BorderStroke(1.dp, palette.glassBorder)) {
                         Text("${state.queue.size} temas", color = palette.secondary, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.labelSmall)
@@ -561,7 +630,11 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                     TextButton(onClick = { DjMusicController.clearQueue() }, enabled = state.queue.isNotEmpty()) { Text("Vaciar") }
                 }
                 if (state.queue.isEmpty()) {
-                    Text("La cola está vacía.", color = palette.muted, style = MaterialTheme.typography.bodySmall)
+                    Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                        Icon(Icons.Default.QueueMusic, contentDescription = null, tint = palette.muted, modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.width(9.dp))
+                        Text("Aún no hay canciones en la lista", color = palette.muted, style = MaterialTheme.typography.bodySmall)
+                    }
                 } else {
                     state.queue.forEachIndexed { index, track ->
                         Row(
@@ -588,7 +661,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                             AsyncImage(
                                 model = track.thumbnailUrl.ifBlank { "https://i.ytimg.com/vi/${track.videoId}/hqdefault.jpg" },
                                 contentDescription = null,
-                                modifier = Modifier.size(48.dp, 38.dp).clip(RoundedCornerShape(8.dp))
+                                modifier = Modifier.size(58.dp, 44.dp).clip(RoundedCornerShape(11.dp)).border(1.dp, palette.glassBorder, RoundedCornerShape(11.dp))
                             )
                             Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
                                 Text("${index + 1}. ${track.title}", maxLines = 1, style = MaterialTheme.typography.bodySmall)
@@ -767,4 +840,29 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
         },
         update = { searchView = it }
     )
+}
+
+
+@Composable
+private fun DJShortcutLine(command: String, description: String, palette: AppThemeColors) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(11.dp)
+    ) {
+        Surface(
+            color = palette.secondary.copy(alpha = .12f),
+            shape = RoundedCornerShape(10.dp),
+            border = BorderStroke(1.dp, palette.secondary.copy(alpha = .26f))
+        ) {
+            Text(
+                command,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                color = palette.secondary,
+                fontWeight = FontWeight.ExtraBold,
+                style = MaterialTheme.typography.labelLarge
+            )
+        }
+        Text(description, color = Color.White.copy(alpha = .88f), style = MaterialTheme.typography.bodySmall)
+    }
 }
