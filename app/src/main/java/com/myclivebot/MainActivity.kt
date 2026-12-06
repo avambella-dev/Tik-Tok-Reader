@@ -4,6 +4,16 @@ import android.Manifest
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.app.ActivityManager
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.PowerManager
+import android.provider.Settings
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import android.content.IntentFilter
 import android.os.Build
 import android.os.Bundle
@@ -428,6 +438,11 @@ private fun BotApp(
 ) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("tiklbot_preferences", Context.MODE_PRIVATE) }
+    var showInitialSetup by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(1250)
+        if (!prefs.getBoolean("initial_setup_completed", false)) showInitialSetup = true
+    }
     var selectedThemeId by remember { mutableStateOf(prefs.getString("appearance_theme", "obsidian") ?: "obsidian") }
     val appTheme = AppThemePresets.byId(selectedThemeId)
 
@@ -1485,6 +1500,14 @@ private fun BotApp(
                 }
             }
         }
+            if (showInitialSetup) {
+                InitialSetupDialog(
+                    onFinish = {
+                        prefs.edit().putBoolean("initial_setup_completed", true).apply()
+                        showInitialSetup = false
+                    }
+                )
+            }
             if (showAppUpdateDialog && appUpdate != null) {
                 AlertDialog(
                     onDismissRequest = { showAppUpdateDialog = false },
@@ -1937,3 +1960,195 @@ private fun SettingSwitch(title: String, checked: Boolean, onChecked: (Boolean) 
         Switch(checked = checked, onCheckedChange = onChecked)
     }
 }
+
+@Composable
+private fun InitialSetupDialog(onFinish: () -> Unit) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var notificationsGranted by remember {
+        mutableStateOf(
+            Build.VERSION.SDK_INT < 33 ||
+                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+    var batteryUnrestricted by remember {
+        mutableStateOf(
+            Build.VERSION.SDK_INT < 23 ||
+                (context.getSystemService(Context.POWER_SERVICE) as? PowerManager)
+                    ?.isIgnoringBatteryOptimizations(context.packageName) == true
+        )
+    }
+    var backgroundAllowed by remember {
+        mutableStateOf(
+            Build.VERSION.SDK_INT < 28 ||
+                !(context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)
+                    ?.isBackgroundRestricted.orFalse()
+        )
+    }
+    fun refreshPermissionStates() {
+        notificationsGranted = Build.VERSION.SDK_INT < 33 ||
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        batteryUnrestricted = Build.VERSION.SDK_INT < 23 ||
+            (context.getSystemService(Context.POWER_SERVICE) as? PowerManager)
+                ?.isIgnoringBatteryOptimizations(context.packageName) == true
+        backgroundAllowed = Build.VERSION.SDK_INT < 28 ||
+            !(context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)
+                ?.isBackgroundRestricted.orFalse()
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) refreshPermissionStates()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    Dialog(
+        onDismissRequest = onFinish,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).widthIn(max = 430.dp)
+                .heightIn(max = 690.dp),
+            shape = RoundedCornerShape(28.dp),
+            color = Color(0xFF10151D),
+            border = androidx.compose.foundation.BorderStroke(
+                1.dp,
+                Brush.linearGradient(listOf(Color(0xFF64D9C5).copy(alpha = .65f), Color.White.copy(alpha = .12f), Color(0xFF75A9FF).copy(alpha = .35f)))
+            ),
+            shadowElevation = 24.dp
+        ) {
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(22.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    AsyncImage(
+                        model = "https://avatars.githubusercontent.com/u/319782514?v=4",
+                        contentDescription = "Avatar de GitHub avambella-dev",
+                        modifier = Modifier.size(82.dp).clip(CircleShape)
+                            .border(2.dp, Brush.linearGradient(listOf(Color(0xFF64D9C5), Color(0xFF75A9FF))), CircleShape),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                    )
+                }
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("¡Hola, avambella-dev!", color = Color.White, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.headlineSmall)
+                    Text("Bienvenido a Tik Tok Reader", color = Color(0xFF8DE5D5), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        "Vamos a preparar tu teléfono para mantener la lectura LIVE estable, incluso cuando la pantalla esté apagada.",
+                        color = Color(0xFFADB8C7), style = MaterialTheme.typography.bodySmall,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                }
+                HorizontalDivider(color = Color.White.copy(alpha = .10f))
+                Text("CONFIGURACIÓN INICIAL", color = Color(0xFF8DE5D5), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium, letterSpacing = 1.1.sp)
+                InitialSetupRow(
+                    icon = Icons.Default.Notifications,
+                    title = "Notificaciones",
+                    description = "Permite ver el estado del servicio mientras Tik Tok Reader funciona.",
+                    status = if (notificationsGranted) "Configurado" else "Pendiente",
+                    complete = notificationsGranted,
+                    actionLabel = "ABRIR",
+                    onClick = { openInitialSetupSettings(context, Settings.ACTION_APP_NOTIFICATION_SETTINGS) }
+                )
+                InitialSetupRow(
+                    icon = Icons.Default.BatteryChargingFull,
+                    title = "Optimización de batería",
+                    description = "Selecciona Tik Tok Reader y permite que no se optimice para evitar pausas en segundo plano.",
+                    status = if (batteryUnrestricted) "Sin optimización" else "Revisar",
+                    complete = batteryUnrestricted,
+                    actionLabel = "CONFIGURAR",
+                    onClick = { openInitialSetupSettings(context, Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS) }
+                )
+                InitialSetupRow(
+                    icon = Icons.Default.Settings,
+                    title = "Actividad en segundo plano",
+                    description = "En la información de la app, permite la actividad en segundo plano o el uso de batería sin restricciones si tu Android lo ofrece.",
+                    status = if (backgroundAllowed) "Sin restricción del sistema" else "Restringida",
+                    complete = backgroundAllowed,
+                    actionLabel = "ABRIR AJUSTES",
+                    onClick = { openInitialSetupSettings(context, Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }
+                )
+                Surface(color = Color.White.copy(alpha = .045f), shape = RoundedCornerShape(16.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+                        Icon(Icons.Default.Info, contentDescription = null, tint = Color(0xFF8DE5D5), modifier = Modifier.size(19.dp))
+                        Text(
+                            "Después, vuelve a Home, selecciona tu perfil de TikTok y pulsa Iniciar LIVE. En algunos teléfonos también existe un ajuste de inicio automático del fabricante.",
+                            color = Color(0xFFADB8C7), style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+                Button(
+                    onClick = onFinish,
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    shape = RoundedCornerShape(15.dp)
+                ) {
+                    Text("LISTO, CONTINUAR", fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(8.dp))
+                    Icon(Icons.Default.ArrowForward, contentDescription = null)
+                }
+                TextButton(onClick = onFinish, modifier = Modifier.fillMaxWidth()) {
+                    Text("CONFIGURAR MÁS TARDE", color = Color(0xFFADB8C7))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun InitialSetupRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    description: String,
+    status: String,
+    complete: Boolean,
+    actionLabel: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        color = Color.White.copy(alpha = .045f),
+        shape = RoundedCornerShape(17.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, if (complete) Color(0xFF64D9C5).copy(alpha = .28f) else Color.White.copy(alpha = .08f))
+    ) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                Icon(icon, contentDescription = null, tint = Color(0xFF8DE5D5), modifier = Modifier.size(20.dp))
+                Text(title, modifier = Modifier.weight(1f), color = Color.White, fontWeight = FontWeight.SemiBold)
+                Icon(
+                    if (complete) Icons.Default.CheckCircle else Icons.Default.Info,
+                    contentDescription = status,
+                    tint = if (complete) Color(0xFF64D9C5) else Color(0xFFFFC66D),
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Text(description, color = Color(0xFFADB8C7), style = MaterialTheme.typography.bodySmall)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(status, modifier = Modifier.weight(1f), color = if (complete) Color(0xFF64D9C5) else Color(0xFFFFC66D), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                FilledTonalButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 13.dp, vertical = 5.dp)) {
+                    Text(actionLabel, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+private fun openInitialSetupSettings(context: Context, action: String) {
+    val target = Intent(action).apply {
+        when (action) {
+            Settings.ACTION_APP_NOTIFICATION_SETTINGS -> putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS -> data = Uri.parse("package:${context.packageName}")
+        }
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    try {
+        context.startActivity(target)
+    } catch (_: Exception) {
+        try {
+            context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: Exception) {
+            context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
+}
+
+private fun Boolean?.orFalse(): Boolean = this ?: false
+
