@@ -25,15 +25,38 @@ object TikTokProfileLookup {
         } ?: return@withContext null
 
         runCatching {
-            val request = Request.Builder()
+            val userAgent = "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/130.0 Mobile Safari/537.36"
+            val profileRequest = Request.Builder()
                 .url("https://www.tiktok.com/@$clean")
-                .header("User-Agent", "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/130.0 Mobile Safari/537.36")
+                .header("User-Agent", userAgent)
                 .header("Accept", "text/html,application/xhtml+xml")
                 .header("Accept-Language", "es-MX,es;q=0.9,en;q=0.7")
                 .build()
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return@use null
-                response.body?.string()?.let(::extractAvatarUrl)
+            val profileAvatar = client.newCall(profileRequest).execute().use { response ->
+                if (!response.isSuccessful) null else response.body?.string()?.let(::extractAvatarUrl)
+            }
+            if (!profileAvatar.isNullOrBlank()) return@runCatching profileAvatar
+
+            // TikTok may omit avatarLarger from the public profile HTML.
+            // The public user-detail endpoint can still expose avatarMedium/avatarThumb.
+            val detailUrl = okhttp3.HttpUrl.Builder()
+                .scheme("https")
+                .host("www.tiktok.com")
+                .addPathSegments("api/user/detail/")
+                .addQueryParameter("aid", "1988")
+                .addQueryParameter("app_name", "tiktok_web")
+                .addQueryParameter("device_platform", "web_pc")
+                .addQueryParameter("uniqueId", clean)
+                .build()
+            val detailRequest = Request.Builder()
+                .url(detailUrl)
+                .header("User-Agent", userAgent)
+                .header("Accept", "application/json")
+                .header("Accept-Language", "es-MX,es;q=0.9,en;q=0.8")
+                .header("Referer", "https://www.tiktok.com/@$clean")
+                .build()
+            client.newCall(detailRequest).execute().use { response ->
+                if (!response.isSuccessful) null else response.body?.string()?.let(::extractAvatarUrl)
             }
         }.getOrNull()
     }
@@ -79,26 +102,33 @@ object TikTokProfileLookup {
     }.getOrNull()
 
     internal fun extractAvatarUrl(html: String): String? {
-        val raw = Regex("\"avatarLarger\"\\s*:\\s*\"([^\"]+)\"")
-            .find(html)?.groupValues?.getOrNull(1) ?: return null
-        val url = raw
-            .replace("\\\\u002F", "/")
-            .replace("\\u002F", "/")
-            .replace("\\\\u0026", "&")
-            .replace("\\u0026", "&")
-            .replace("\\\\u003D", "=")
-            .replace("\\u003D", "=")
-            .replace("\\\\u003F", "?")
-            .replace("\\u003F", "?")
-            .replace("\\\\/", "/")
-            .replace("\\/", "/")
-            .replace("\\", "")
-        val parsed = runCatching { URI(url) }.getOrNull() ?: return null
-        val host = parsed.host.orEmpty().lowercase()
-        return url.takeIf {
-            parsed.scheme == "https" &&
-                (host.endsWith("tiktokcdn.com") || host.endsWith("tiktokcdn-us.com") ||
-                    host.endsWith("byteoversea.com") || host.endsWith("ibytedtos.com"))
+        val candidates = listOf("avatarLarger", "avatarMedium", "avatarThumb")
+            .mapNotNull { field ->
+                Regex("\"$field\"\\s*:\\s*\"([^\"]+)\"")
+                    .find(html)?.groupValues?.getOrNull(1)
+            }
+        return candidates.firstNotNullOfOrNull { raw ->
+            val url = raw
+                .replace("\\\\u002F", "/")
+                .replace("\\u002F", "/")
+                .replace("\\\\u0026", "&")
+                .replace("\\u0026", "&")
+                .replace("\\\\u003D", "=")
+                .replace("\\u003D", "=")
+                .replace("\\\\u003F", "?")
+                .replace("\\u003F", "?")
+                .replace("\\\\/", "/")
+                .replace("\\/", "/")
+                .replace("&amp;", "&")
+                .replace("\\", "")
+            val parsed = runCatching { URI(url) }.getOrNull() ?: return@firstNotNullOfOrNull null
+            val host = parsed.host.orEmpty().lowercase()
+            url.takeIf {
+                parsed.scheme == "https" &&
+                    (host.endsWith("tiktokcdn.com") || host.endsWith("tiktokcdn-us.com") ||
+                        host.endsWith("byteoversea.com") || host.endsWith("ibytedtos.com") ||
+                        host.endsWith("byteimg.com"))
+            }
         }
     }
 }
