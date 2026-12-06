@@ -9,13 +9,34 @@ version = "0.13.16"
 
 kotlin { jvmToolchain(17) }
 
+val generatedVersionResources = layout.buildDirectory.dir("generated/version-resources")
+val generateVersionMetadata by tasks.registering {
+    val versionFile = generatedVersionResources.map { it.file("tiktokreader-version.txt") }
+    outputs.file(versionFile)
+    doLast {
+        val output = versionFile.get().asFile
+        output.parentFile.mkdirs()
+        output.writeText(project.version.toString(), Charsets.UTF_8)
+    }
+}
+
+sourceSets {
+    named("main") {
+        resources.srcDir(generatedVersionResources)
+    }
+}
+
+tasks.processResources {
+    dependsOn(generateVersionMetadata)
+}
+
 compose.desktop {
     application {
         mainClass = "com.myclivebot.windows.MainKt"
         nativeDistributions {
             targetFormats(org.jetbrains.compose.desktop.application.dsl.TargetFormat.Msi)
             packageName = "Tik Tok Reader"
-            packageVersion = "0.13.16"
+            packageVersion = project.version.toString()
             description = "Tik Tok Reader — lector de TikTok LIVE"
             vendor = "Tik Tok Reader"
             appResourcesRootDir.set(project.layout.projectDirectory.dir("src/main/resources"))
