@@ -62,11 +62,11 @@ jobs:
 
           body = release.get("body") or ""
           android = re.search(
-              r"Android\\s+v([0-9][0-9A-Za-z.+-]*)\\s*[·|]\\s*VersionCode:\\s*(\\d+)",
+              r"Android\s+v([0-9][0-9A-Za-z.+-]*)\s*[·|]\s*VersionCode:\s*(\\d+)",
               body,
               re.IGNORECASE,
           )
-          windows = re.search(r"Windows\\s+v([0-9][0-9A-Za-z.+-]*)", body, re.IGNORECASE)
+          windows = re.search(r"Windows\s+v([0-9][0-9A-Za-z.+-]*)", body, re.IGNORECASE)
 
           if not android or not windows:
               raise SystemExit(
@@ -91,7 +91,7 @@ jobs:
           fields = [
               {
                   "name": "📱 Android Mobile",
-                  "value": f"**v{android.group(1)}**\\nVersionCode: `{android.group(2)}`",
+                  "value": f"**v{android.group(1)}**\nVersionCode: `{android.group(2)}`",
                   "inline": True,
               },
               {
@@ -116,7 +116,7 @@ jobs:
 
           fields.append({
               "name": "⬇️ Descargas oficiales",
-              "value": "\\n".join(download_links),
+              "value": "\n".join(download_links),
               "inline": False,
           })
           fields.append({
