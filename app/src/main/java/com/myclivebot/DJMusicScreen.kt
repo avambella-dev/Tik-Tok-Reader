@@ -11,6 +11,11 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.shadow
@@ -33,6 +38,7 @@ import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
@@ -85,6 +91,11 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
     var accessMenu by remember { mutableStateOf(false) }
     var playerPlaying by remember { mutableStateOf(false) }
     var playerReady by remember { mutableStateOf(false) }
+    val studioGlow by rememberInfiniteTransition().animateFloat(
+        initialValue = .12f,
+        targetValue = .28f,
+        animationSpec = infiniteRepeatable(animation = tween(2200), repeatMode = RepeatMode.Reverse)
+    )
 
     fun sendPlaybackServiceAction(action: String, title: String = "", playing: Boolean = false) {
         val intent = Intent(context, DjMusicPlaybackService::class.java)
@@ -212,7 +223,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Surface(
-                            color = palette.primary.copy(alpha = .16f),
+                            color = palette.primary.copy(alpha = studioGlow),
                             shape = RoundedCornerShape(17.dp),
                             border = BorderStroke(1.dp, palette.glassBorder)
                         ) {
@@ -240,7 +251,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                                         Text("ACCESO", style = MaterialTheme.typography.labelSmall, color = palette.muted)
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                             Text(when { state.moderatorsOnly -> "Moderadores"; state.followersOnly -> "Seguidores"; else -> "Todos" }, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                                            Icon(Icons.Default.PlayArrow, contentDescription = "Cambiar acceso", modifier = Modifier.size(15.dp))
+                                            Icon(Icons.Default.ExpandMore, contentDescription = "Cambiar acceso", modifier = Modifier.size(18.dp))
                                         }
                                     }
                                 }
@@ -632,7 +643,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                 }
                 if (state.queue.isEmpty()) {
                     Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                        Icon(Icons.Default.QueueMusic, contentDescription = null, tint = palette.muted, modifier = Modifier.size(22.dp))
+                        Icon(Icons.Default.MusicNote, contentDescription = null, tint = palette.muted, modifier = Modifier.size(22.dp))
                         Spacer(Modifier.width(9.dp))
                         Text("Aún no hay canciones en la lista", color = palette.muted, style = MaterialTheme.typography.bodySmall)
                     }
