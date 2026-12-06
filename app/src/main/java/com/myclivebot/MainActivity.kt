@@ -2158,7 +2158,7 @@ private fun isBackgroundActivityUnrestricted(context: Context): Boolean {
     val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager
         ?: return false
     val backgroundMode = appOps.checkOpNoThrow(
-        AppOpsManager.OPSTR_RUN_IN_BACKGROUND,
+        "android:run_in_background",
         android.os.Process.myUid(),
         context.packageName
     )
