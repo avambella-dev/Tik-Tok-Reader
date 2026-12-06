@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.app.ActivityManager
+import android.app.AppOpsManager
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
@@ -15,6 +16,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import android.content.IntentFilter
 import android.os.Build
+import android.os.PowerManager
 import android.os.Bundle
 import android.widget.ImageView
 import androidx.activity.ComponentActivity
@@ -996,8 +998,19 @@ private fun BotApp(
                 )
                                             Text(when { profileLookupBusy -> "Buscando perfil…"; profileIsLive == true -> "● EN LIVE AHORA"; profileIsLive == false -> "FUERA DE LIVE"; else -> "Perfil listo para agregar" }, color = if (profileIsLive == true) Color(0xFFFF5555) else appTheme.muted, style = MaterialTheme.typography.labelSmall)
                                         }
-                                        FilledTonalButton(onClick = { saveRecentProfile(normalizedProfileUsername, profileAvatarUrl) }, enabled = !profileLookupBusy && !recentUsernames.any { it.equals(normalizedProfileUsername, true) } && recentUsernames.size < 8, shape = RoundedCornerShape(13.dp)) {
-                                            Icon(Icons.Default.Add, null); Text(" AGREGAR")
+                                        FilledTonalIconButton(
+                                            onClick = { saveRecentProfile(normalizedProfileUsername, profileAvatarUrl) },
+                                            enabled = !profileLookupBusy && !recentUsernames.any { it.equals(normalizedProfileUsername, true) } && recentUsernames.size < 8,
+                                            modifier = Modifier.size(42.dp),
+                                            shape = RoundedCornerShape(13.dp),
+                                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                                containerColor = Color(0xFF64D9C5),
+                                                contentColor = Color(0xFF10201F),
+                                                disabledContainerColor = Color.White.copy(alpha = .07f),
+                                                disabledContentColor = appTheme.muted
+                                            )
+                                        ) {
+                                            Icon(Icons.Default.Add, contentDescription = "Agregar perfil")
                                         }
                                     }
                                 }
@@ -1978,18 +1991,12 @@ private fun InitialSetupDialog(onFinish: () -> Unit) {
         )
     }
     var backgroundAllowed by remember {
-        mutableStateOf(
-            Build.VERSION.SDK_INT < 28 ||
-                !(context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)
-                    ?.isBackgroundRestricted.orFalse()
-        )
+        mutableStateOf(isBackgroundActivityUnrestricted(context))
     }
     fun refreshPermissionStates() {
         notificationsGranted = Build.VERSION.SDK_INT < 33 ||
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        backgroundAllowed = Build.VERSION.SDK_INT < 28 ||
-            !(context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)
-                ?.isBackgroundRestricted.orFalse()
+        backgroundAllowed = isBackgroundActivityUnrestricted(context)
     }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -2027,7 +2034,7 @@ private fun InitialSetupDialog(onFinish: () -> Unit) {
                     )
                 }
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("¡Hola, avambella-dev!", color = Color.White, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.headlineSmall)
+                    Text("Hola Soy A. Vambella Dev", color = Color.White, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.headlineSmall)
                     Text("Bienvenido a Tik Tok Reader", color = Color(0xFF8DE5D5), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall)
                     Text(
                         "Vamos a preparar tu teléfono para mantener la lectura LIVE estable, incluso cuando la pantalla esté apagada.",
@@ -2049,8 +2056,8 @@ private fun InitialSetupDialog(onFinish: () -> Unit) {
                 InitialSetupRow(
                     icon = Icons.Default.Settings,
                     title = "Actividad en segundo plano",
-                    description = "En la información de la app, permite la actividad en segundo plano o el uso de batería sin restricciones si tu Android lo ofrece.",
-                    status = if (backgroundAllowed) "Sin restricción del sistema" else "Restringida",
+                    description = "Revisa los ajustes de batería y selecciona 'Sin restricciones' o permite la actividad en segundo plano. El modo Ahorro/Optimizado no se marca como permiso activo.",
+                    status = if (backgroundAllowed) "Sin restricciones" else "Ahorro o restricción activa",
                     complete = backgroundAllowed,
                     actionLabel = "ABRIR AJUSTES",
                     onClick = { openInitialSetupSettings(context, Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }
@@ -2137,5 +2144,27 @@ private fun openInitialSetupSettings(context: Context, action: String) {
     }
 }
 
-private fun Boolean?.orFalse(): Boolean = this ?: false
+private fun isBackgroundActivityUnrestricted(context: Context): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true
+
+    val powerManager = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        ?: return false
+    val ignoresBatteryOptimizations = powerManager.isIgnoringBatteryOptimizations(context.packageName)
+
+    val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+    val backgroundRestricted = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+        activityManager?.isBackgroundRestricted == true
+
+    val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager
+        ?: return false
+    val backgroundMode = appOps.checkOpNoThrow(
+        AppOpsManager.OPSTR_RUN_IN_BACKGROUND,
+        android.os.Process.myUid(),
+        context.packageName
+    )
+    val appOpsAllowsBackground = backgroundMode != AppOpsManager.MODE_IGNORED &&
+        backgroundMode != AppOpsManager.MODE_ERRORED
+
+    return ignoresBatteryOptimizations && !backgroundRestricted && appOpsAllowsBackground
+}
 
