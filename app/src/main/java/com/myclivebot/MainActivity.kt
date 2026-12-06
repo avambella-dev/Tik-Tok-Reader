@@ -34,6 +34,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import coil.compose.AsyncImage
+import coil.imageLoader
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -432,7 +433,7 @@ private fun BotApp(
 
     var username by remember { mutableStateOf(prefs.getString("last_username", "").orEmpty()) }
     var recentUsernames by remember {
-        mutableStateOf(prefs.getStringSet("recent_usernames", mutableSetOf<String>()).orEmpty().toList().take(8))
+        mutableStateOf((prefs.getString("recent_usernames_order", null)?.split("|")?.filter { it.isNotBlank() } ?: prefs.getStringSet("recent_usernames", mutableSetOf<String>()).orEmpty().toList()).take(8))
     }
     var recentAvatarUrls by remember {
         mutableStateOf(
@@ -492,19 +493,22 @@ private fun BotApp(
         username = ""
         prefs.edit()
             .putStringSet("recent_usernames", recentUsernames.toSet())
+            .putString("recent_usernames_order", recentUsernames.joinToString("|"))
             .putStringSet("recent_user_avatars", recentAvatarUrls.map { (name, url) -> "$name\t$url" }.toSet())
             .putString("selected_profile", cleanUsername)
             .putString("last_username", cleanUsername)
             .apply()
     }
     fun removeRecentProfile(cleanUsername: String) {
-        recentUsernames = recentUsernames.filterNot { !it.equals(cleanUsername, true) }
+        recentUsernames = recentUsernames.filterNot { it.equals(cleanUsername, true) }
+        recentAvatarUrls[cleanUsername]?.let { context.imageLoader.diskCache?.remove(it) }
         recentAvatarUrls = recentAvatarUrls.filterKeys { !it.equals(cleanUsername, true) }
         recentLiveStatuses.remove(cleanUsername)
         val nextSelected = if (selectedProfileUsername.equals(cleanUsername, true)) recentUsernames.firstOrNull().orEmpty() else selectedProfileUsername
         selectedProfileUsername = nextSelected
         prefs.edit()
             .putStringSet("recent_usernames", recentUsernames.toSet())
+            .putString("recent_usernames_order", recentUsernames.joinToString("|"))
             .putStringSet("recent_user_avatars", recentAvatarUrls.map { (name, url) -> "$name\t$url" }.toSet())
             .putString("selected_profile", nextSelected)
             .apply()
@@ -675,7 +679,7 @@ private fun BotApp(
     }
 
     LaunchedEffect(externalStatus) { status = externalStatus }
-    LaunchedEffect(username) { prefs.edit().putString("last_username", username).apply() }
+    LaunchedEffect(selectedProfileUsername) { prefs.edit().putString("last_username", selectedProfileUsername).apply() }
     LaunchedEffect(voiceMuted) { prefs.edit().putBoolean("voice_muted", voiceMuted).apply() }
     LaunchedEffect(externalMuted) { voiceMuted = externalMuted }
     LaunchedEffect(readUsername, readAccountUsername, onlyUsername, ignoreEmojis, ignoreSymbols, followerOnlyChat, readFollows, readGifts, readShares, shareFollowerOnly, readJoins, joinFollowerOnly, readLikes, randomVoices, maxQueue, blockedWords, ignoredUsers, volume, speed, voiceId, speechProvider, apiVoiceId, apiRandomVoice, tikFinityChannelId, edgeVoiceId, tikTokVoiceId) {
