@@ -2033,8 +2033,49 @@ private fun InitialSetupDialog(onFinish: () -> Unit) {
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop
                     )
                 }
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Hola Soy A. Vambella Dev", color = Color.White, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.headlineSmall)
+                var greetingVisible by remember { mutableStateOf(false) }
+                var soyVisible by remember { mutableStateOf(false) }
+                var nameVisibleChars by remember { mutableStateOf(0) }
+                val welcomeName = "A. Vambella Dev"
+                LaunchedEffect(Unit) {
+                    delay(70)
+                    greetingVisible = true
+                    delay(320)
+                    soyVisible = true
+                    for (index in 1..welcomeName.length) {
+                        nameVisibleChars = index
+                        delay(65)
+                    }
+                }
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(
+                        text = if (greetingVisible) "Hola," else " ",
+                        color = Color(0xFF8DE5D5),
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleLarge,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (soyVisible) {
+                            Text(
+                                "Soy ",
+                                color = Color.White,
+                                fontWeight = FontWeight.SemiBold,
+                                style = MaterialTheme.typography.headlineSmall
+                            )
+                            Text(
+                                welcomeName.take(nameVisibleChars),
+                                color = Color.White,
+                                fontWeight = FontWeight.ExtraBold,
+                                style = MaterialTheme.typography.headlineSmall,
+                                maxLines = 1
+                            )
+                        }
+                    }
                     Text("Bienvenido a Tik Tok Reader", color = Color(0xFF8DE5D5), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall)
                     Text(
                         "Vamos a preparar tu teléfono para mantener la lectura LIVE estable, incluso cuando la pantalla esté apagada.",
