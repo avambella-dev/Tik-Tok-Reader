@@ -599,6 +599,8 @@ private fun BotApp(
     var showDeleteVoiceDialog by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showDjMusic by remember { mutableStateOf(false) }
+    var showComingSoonDialog by remember { mutableStateOf(false) }
+    var comingSoonSection by remember { mutableStateOf("") }
     var appUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
     var appUpdateStatus by remember { mutableStateOf("Buscando actualizaciones oficiales…") }
     var appUpdateBusy by remember { mutableStateOf(false) }
@@ -920,11 +922,34 @@ private fun BotApp(
                         selectedSettings = showSettings,
                         onHomeClick = { showSettings = false; showDjMusic = false },
                         onDjMusicClick = { showSettings = false; showDjMusic = true },
-                        onSettingsClick = { showSettings = true; showDjMusic = false }
+                        onSettingsClick = { showSettings = true; showDjMusic = false },
+                        onPanelClick = {
+                            comingSoonSection = "Panel"
+                            showComingSoonDialog = true
+                        },
+                        onSoundEffectsClick = {
+                            comingSoonSection = "Sound Effects"
+                            showComingSoonDialog = true
+                        }
                     )
                 }
             ) { padding ->
                 Box(Modifier.padding(padding).fillMaxSize()) {
+                    if (showComingSoonDialog) {
+                        AlertDialog(
+                            onDismissRequest = { showComingSoonDialog = false },
+                            title = { Text("Próximamente") },
+                            text = { Text("La sección $comingSoonSection estará disponible en una próxima actualización.") },
+                            confirmButton = {
+                                TextButton(onClick = { showComingSoonDialog = false }) {
+                                    Text("ENTENDIDO")
+                                }
+                            },
+                            containerColor = appTheme.panel,
+                            titleContentColor = Color.White,
+                            textContentColor = appTheme.muted
+                        )
+                    }
                     // Keep the DJ screen and both WebViews alive while other tabs are displayed.
                     // The normal page is drawn above it whenever DJ Music is not selected.
                     DJMusicScreen(
@@ -1853,7 +1878,9 @@ private fun FloatingBottomNavigationBar(
     selectedSettings: Boolean,
     onHomeClick: () -> Unit,
     onDjMusicClick: () -> Unit,
-    onSettingsClick: () -> Unit
+    onSettingsClick: () -> Unit,
+    onPanelClick: () -> Unit,
+    onSoundEffectsClick: () -> Unit
 ) {
     val appTheme = LocalAppThemeColors.current
     Surface(
@@ -1905,6 +1932,26 @@ private fun FloatingBottomNavigationBar(
                 icon = { Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(22.dp)) },
                 onClick = onSettingsClick
             )
+            FloatingBottomNavigationItem(
+                modifier = Modifier.weight(1f),
+                selected = false,
+                selectedColor = appTheme.secondary,
+                inactiveColor = appTheme.muted,
+                indicatorColor = appTheme.primary,
+                label = "Panel",
+                icon = { Icon(Icons.Default.Dashboard, contentDescription = null, modifier = Modifier.size(21.dp)) },
+                onClick = onPanelClick
+            )
+            FloatingBottomNavigationItem(
+                modifier = Modifier.weight(1f),
+                selected = false,
+                selectedColor = appTheme.secondary,
+                inactiveColor = appTheme.muted,
+                indicatorColor = appTheme.primary,
+                label = "Sound Effects",
+                icon = { Icon(Icons.Default.GraphicEq, contentDescription = null, modifier = Modifier.size(21.dp)) },
+                onClick = onSoundEffectsClick
+            )
         }
     }
 }
@@ -1935,9 +1982,11 @@ private fun FloatingBottomNavigationItem(
         Text(
             text = label,
             color = itemColor,
-            fontSize = 11.sp,
+            fontSize = 9.5.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-            lineHeight = 13.sp
+            lineHeight = 11.sp,
+            maxLines = 1,
+            softWrap = false
         )
         Box(
             modifier = Modifier
