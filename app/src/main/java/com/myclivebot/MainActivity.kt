@@ -46,6 +46,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import coil.compose.AsyncImage
 import coil.imageLoader
+import coil.request.ImageRequest
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -82,6 +83,18 @@ import java.io.File
 
 private data class LiveCommentUi(val id: String, val username: String, val message: String, val avatarUrl: String?, val replyToDisplayName: String?, val receivedAt: Long, val isModerator: Boolean = false, val isFollower: Boolean = false, val skipped: Boolean = false)
 private data class CustomCommandEntry(val title: String, val trigger: String, val response: String)
+
+private fun tikTokAvatarImageRequest(context: Context, url: String?): ImageRequest? {
+    val safeUrl = url?.takeIf { it.startsWith("https://") } ?: return null
+    return ImageRequest.Builder(context)
+        .data(safeUrl)
+        .setHeader("Referer", "https://www.tiktok.com/")
+        .setHeader("User-Agent", "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/130.0 Mobile Safari/537.36")
+        .memoryCacheKey("tiktok-profile-avatar-v2:$safeUrl")
+        .diskCacheKey("tiktok-profile-avatar-v2:$safeUrl")
+        .crossfade(true)
+        .build()
+}
 
 class MainActivity : ComponentActivity() {
     private val readerStatus = mutableStateOf("Detenido")
@@ -833,7 +846,7 @@ private fun BotApp(
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         if (!selectedProfileAvatar.isNullOrBlank()) AsyncImage(
-                                            model = selectedProfileAvatar,
+                                            model = tikTokAvatarImageRequest(context, selectedProfileAvatar),
                                             contentDescription = "Perfil seleccionado @$selectedProfileUsername",
                                             modifier = Modifier.fillMaxSize().clip(CircleShape),
                                             contentScale = androidx.compose.ui.layout.ContentScale.Crop
@@ -876,7 +889,7 @@ private fun BotApp(
                                         DropdownMenuItem(
                                             text = {
                                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                                                    AsyncImage(model = recentAvatarUrls[recent], contentDescription = null, modifier = Modifier.size(34.dp).clip(CircleShape).background(appTheme.surfaceVariant), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                                    AsyncImage(model = tikTokAvatarImageRequest(context, recentAvatarUrls[recent]), contentDescription = null, modifier = Modifier.size(34.dp).clip(CircleShape).background(appTheme.surfaceVariant), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                                                     Column(Modifier.weight(1f)) {
                                                         Text("@$recent", fontWeight = if (recent.equals(selectedProfileUsername, true)) FontWeight.Bold else FontWeight.Normal)
                                                         Text(if (recentLiveStatuses[recent] == true) "EN LIVE" else if (recentLiveStatuses[recent] == false) "FUERA DE LIVE" else "Estado sin consultar", style = MaterialTheme.typography.labelSmall, color = appTheme.muted)
@@ -986,7 +999,7 @@ private fun BotApp(
                             if (normalizedProfileUsername.isNotBlank()) {
                                 Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = Color.White.copy(alpha = .045f), border = androidx.compose.foundation.BorderStroke(1.dp, appTheme.primary.copy(alpha = .25f))) {
                                     Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                        AsyncImage(model = profileAvatarUrl, contentDescription = "Avatar de @$normalizedProfileUsername", modifier = Modifier.size(58.dp).clip(CircleShape).background(appTheme.surfaceVariant), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                        AsyncImage(model = tikTokAvatarImageRequest(context, profileAvatarUrl), contentDescription = "Avatar de @$normalizedProfileUsername", modifier = Modifier.size(58.dp).clip(CircleShape).background(appTheme.surfaceVariant), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                             Text(
                     text = "@$normalizedProfileUsername",
