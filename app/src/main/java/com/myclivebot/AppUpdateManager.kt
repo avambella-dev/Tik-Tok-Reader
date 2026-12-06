@@ -22,15 +22,40 @@ internal data class AppUpdateInfo(
     val releaseNotes: String
 )
 
-internal fun isNewerAppVersion(installedVersionCode: Long, publishedVersionCode: Long): Boolean =
-    publishedVersionCode > installedVersionCode
+internal data class PublishedAndroidVersion(val versionName: String, val versionCode: Long)
+
+internal fun compareVersionNames(left: String, right: String): Int {
+    val a = left.removePrefix("v").split('.').map { it.toIntOrNull() ?: 0 }
+    val b = right.removePrefix("v").split('.').map { it.toIntOrNull() ?: 0 }
+    for (index in 0 until maxOf(a.size, b.size)) {
+        val delta = a.getOrElse(index) { 0 }.compareTo(b.getOrElse(index) { 0 })
+        if (delta != 0) return delta
+    }
+    return 0
+}
+
+internal fun isNewerAppVersion(
+    installedVersionName: String,
+    installedVersionCode: Long,
+    publishedVersionName: String,
+    publishedVersionCode: Long
+): Boolean =
+    compareVersionNames(publishedVersionName, installedVersionName) > 0 &&
+        publishedVersionCode > installedVersionCode
+
+internal fun parsePublishedAndroidVersion(releaseBody: String): PublishedAndroidVersion? {
+    val match = Regex(
+        "(?is)<strong>\\s*Android Mobile\\s*</strong>\\s*<br\\s*/>\\s*" +
+            "<code>v([^<]+)</code>\\s*[·•]\\s*<code>VersionCode:\\s*(\\d+)</code>"
+    ).find(releaseBody) ?: return null
+    val versionName = match.groupValues[1].trim()
+    val versionCode = match.groupValues[2].toLongOrNull() ?: return null
+    if (versionName.isBlank() || versionName.any { !it.isDigit() && it != '.' }) return null
+    return PublishedAndroidVersion(versionName, versionCode)
+}
 
 internal fun isOfficialReleaseAssetUrl(url: String): Boolean =
     url.startsWith("https://github.com/avambella-dev/TikTokReader-Releases/releases/download/")
-
-internal fun parsePublishedVersionCode(releaseBody: String): Long? =
-    Regex("(?im)^\\s*VersionCode\\s*[:=]\\s*(\\d+)\\s*$")
-        .find(releaseBody)?.groupValues?.get(1)?.toLongOrNull()
 
 internal object AppUpdateManager {
     private const val RELEASE_API = "https://api.github.com/repos/avambella-dev/TikTokReader-Releases/releases/latest"
@@ -67,22 +92,19 @@ internal object AppUpdateManager {
         if (release.optBoolean("draft", true) || release.optBoolean("prerelease", true)) return null
 
         val body = release.optString("body")
-        val code = parsePublishedVersionCode(body)
-            ?: error("La publicación oficial no incluye un VersionCode válido.")
+        val published = parsePublishedAndroidVersion(body)
+            ?: error("La publicación oficial no incluye los indicadores de versión Android válidos.")
 
-        val name = Regex("(?im)^\\s*VersionName\\s*[:=]\\s*([^\\r\\n]+)")
-            .find(body)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotBlank() }
-            ?: release.optString("name").takeIf { it.isNotBlank() }
-            ?: release.optString("tag_name").takeIf { it.isNotBlank() }
-            ?: error("La publicación oficial no identifica la versión.")
-
-        val installed = if (Build.VERSION.SDK_INT >= 28) {
-            context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode
-        } else {
+        val installedInfo = context.packageManager.getPackageInfo(context.packageName, 0)
+        val installedCode = if (Build.VERSION.SDK_INT >= 28) installedInfo.longVersionCode else {
             @Suppress("DEPRECATION")
-            context.packageManager.getPackageInfo(context.packageName, 0).versionCode.toLong()
+            installedInfo.versionCode.toLong()
         }
-        if (!isNewerAppVersion(installed, code)) return null
+        val installedName = installedInfo.versionName.orEmpty()
+        if (!isNewerAppVersion(installedName, installedCode, published.versionName, published.versionCode)) return null
+
+        val code = published.versionCode
+        val name = published.versionName
 
         val assets = release.optJSONArray("assets") ?: error("La publicación no contiene archivos.")
         var apkUrl: String? = null
