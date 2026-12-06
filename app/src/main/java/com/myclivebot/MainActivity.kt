@@ -801,12 +801,19 @@ private fun BotApp(
                             }
                         },
                         actions = {
+                            val profileAvatarScale by animateFloatAsState(
+                                targetValue = if (profileMenuExpanded) 0.94f else 1f,
+                                animationSpec = tween(durationMillis = 180),
+                                label = "profileAvatarPress"
+                            )
                             Box {
                                 Surface(
-                                    modifier = Modifier.padding(end = 10.dp).size(42.dp).clickable { profileMenuExpanded = true },
+                                    modifier = Modifier.padding(end = 10.dp).size(44.dp)
+                                        .graphicsLayer { scaleX = profileAvatarScale; scaleY = profileAvatarScale }
+                                        .clickable { profileMenuExpanded = !profileMenuExpanded },
                                     shape = CircleShape,
                                     color = Color.White.copy(alpha = .07f),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = .16f))
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, if (selectedProfileLive == true) Color(0xFFFF5555).copy(alpha = .8f) else appTheme.secondary.copy(alpha = .42f))
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         if (!selectedProfileAvatar.isNullOrBlank()) AsyncImage(
@@ -821,8 +828,30 @@ private fun BotApp(
                                         )
                                     }
                                 }
-                                DropdownMenu(expanded = profileMenuExpanded, onDismissRequest = { profileMenuExpanded = false }, modifier = Modifier.background(appTheme.panel)) {
-                                    Text("CAMBIAR PERFIL", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
+                                DropdownMenu(
+                                    expanded = profileMenuExpanded,
+                                    onDismissRequest = { profileMenuExpanded = false },
+                                    modifier = Modifier
+                                        .background(
+                                            Brush.linearGradient(listOf(appTheme.panel, appTheme.surfaceVariant, appTheme.panel)),
+                                            RoundedCornerShape(22.dp)
+                                        )
+                                        .border(1.dp, Brush.linearGradient(listOf(appTheme.primary.copy(alpha = .48f), appTheme.secondary.copy(alpha = .28f), Color.White.copy(alpha = .10f))), RoundedCornerShape(22.dp))
+                                ) {
+                                    Row(
+                                        Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text("TUS PERFILES", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, letterSpacing = .9.sp)
+                                            Text("Cambia de cuenta al instante", color = appTheme.muted, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                        Surface(shape = RoundedCornerShape(20.dp), color = appTheme.primary.copy(alpha = .16f), border = androidx.compose.foundation.BorderStroke(1.dp, appTheme.primary.copy(alpha = .30f))) {
+                                            Text("${recentUsernames.size}/8", modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp), color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                    HorizontalDivider(Modifier.padding(horizontal = 12.dp), color = Color.White.copy(alpha = .10f))
                                     if (recentUsernames.isEmpty()) DropdownMenuItem(
                                         text = { Text("Agrega un perfil desde Conexión LIVE") },
                                         onClick = { profileMenuExpanded = false },
@@ -953,28 +982,7 @@ private fun BotApp(
                                 }
                                 if (recentUsernames.any { it.equals(normalizedProfileUsername, true) }) Text("Este perfil ya está en tu bandeja.", color = appTheme.muted, style = MaterialTheme.typography.labelSmall)
                             }
-                            HorizontalDivider(color = Color.White.copy(alpha = .08f))
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text("BANDEJA DE PERFILES", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
-                                    Text("Administra tus cuentas desde el avatar superior.", color = appTheme.muted, style = MaterialTheme.typography.labelSmall)
-                                }
-                                Text("${recentUsernames.size}/8", color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                            }
-                            if (recentUsernames.isEmpty()) Text("Todavía no tienes perfiles guardados.", color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
-                            else Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                recentUsernames.forEach { recent ->
-                                    val selected = recent.equals(selectedProfileUsername, true)
-                                    Surface(shape = RoundedCornerShape(14.dp), color = if (selected) appTheme.primary.copy(alpha = .16f) else Color.White.copy(alpha = .045f), border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) appTheme.primary.copy(alpha = .65f) else Color.White.copy(alpha = .08f))) {
-                                        Row(Modifier.clickable { selectedProfileUsername = recent; username = "" }.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            AsyncImage(model = recentAvatarUrls[recent], contentDescription = null, modifier = Modifier.size(30.dp).clip(CircleShape).background(appTheme.surfaceVariant), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                                            Text("@$recent", color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
-                                            if (selected) Icon(Icons.Default.CheckCircle, null, tint = appTheme.primary, modifier = Modifier.size(16.dp))
-                                        }
-                                    }
-                                }
-                            }
-                            Text("Los avatares se guardan en caché para mostrarse rápidamente. No se solicitan contraseñas ni cookies.", color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
+                            Text("Tus perfiles guardados aparecen al tocar el avatar de la esquina superior. Los avatares se mantienen en caché.", color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
                         }
                     }
 
