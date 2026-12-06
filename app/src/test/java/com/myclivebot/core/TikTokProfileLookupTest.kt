@@ -38,4 +38,14 @@ class TikTokProfileLookupTest {
         )
     }
 
+
+    @Test
+    fun skipsUntrustedLargerAvatarAndUsesTrustedMediumAvatar() {
+        val profile = """{"avatarLarger":"https://evil.example/avatar.jpg","avatarMedium":"https://p16-sign.tiktokcdn-us.com/medium.jpeg"}"""
+        assertEquals(
+            "https://p16-sign.tiktokcdn-us.com/medium.jpeg",
+            TikTokProfileLookup.extractAvatarUrl(profile)
+        )
+    }
+
 }
