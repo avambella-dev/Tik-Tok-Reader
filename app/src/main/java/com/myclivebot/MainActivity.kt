@@ -581,7 +581,7 @@ private fun BotApp(
     var voiceId by remember {
         mutableStateOf(prefs.getString("voice_id", PiperVoiceCatalog.DEFAULT_VOICE_ID) ?: PiperVoiceCatalog.DEFAULT_VOICE_ID)
     }
-    var speechProvider by remember { mutableStateOf(prefs.getString("speech_provider", "piper") ?: "piper") }
+    var speechProvider by remember { mutableStateOf(prefs.getString("speech_provider", "edge") ?: "edge") }
     var apiVoiceId by remember { mutableStateOf(prefs.getString("api_voice_id", "es_mx_002") ?: "es_mx_002") }
     var apiRandomVoice by remember { mutableStateOf(prefs.getBoolean("api_random_voice", false)) }
     var tikFinityChannelId by remember { mutableStateOf(prefs.getString("tikfinity_channel_id", "0") ?: "0") }
