@@ -80,7 +80,7 @@ jobs:
           android_code = re.search(r"(?im)^\s*VersionCode:\s*(\d+)\s*$", body)
           windows_name = re.search(r"(?im)^\s*WindowsVersionName:\s*([0-9][0-9A-Za-z.+-]*)\s*$", body)
 
-          # Compatibilidad con publicaciónes que solo incluyan las versiones visibles.
+          # Compatibilidad con publicaciones que solo incluyan las versiones visibles.
           if not android_name:
               android_name = re.search(
                   r"Android\s+v?\s*`?([0-9][0-9A-Za-z.+-]*)`?\s*",
@@ -140,7 +140,7 @@ jobs:
               raise SystemExit("Fecha de publicación no valida.")
 
           fields = [
-              {"name": "Android Mobile", "value": f"**v{android_name.group(1)}**\nVersionCode: {android_code.group(1)}\nEstado: Disponible", "inline": True},
+              {"name": "Android Mobile", "value": f"**v{android_name.group(1)}**\nVersionCode: `{android_code.group(1)}`\nEstado: Disponible", "inline": True},
               {"name": "Windows Desktop", "value": f"**v{windows_name.group(1)}**\nEstado: Disponible", "inline": True},
               {"name": "Publicación", "value": f"Canal estable · {published_date}", "inline": False},
               {"name": "Distribución oficial", "value": "Instaladores disponibles en Release Official.", "inline": False},
@@ -151,7 +151,7 @@ jobs:
           embed = {
               "title": "Nueva actualización disponible",
               "url": release_url,
-              "description": "**Tik Tok Reader** ya tiene una nueva publicación oficial. Elige una opcion para descargar o consultar el proyecto.",
+              "description": "**Tik Tok Reader** ya tiene una nueva publicación oficial. Elige una opción para descargar o consultar el proyecto.",
               "color": 0x8B5CF6,
               "author": {"name": "TIK TOK READER  |  A. Vambella Dev", "icon_url": f"{icon_base}/rocket.svg?color=%23ffffff"},
               "thumbnail": {"url": "https://raw.githubusercontent.com/avambella-dev/Tik-Tok-Reader/refs/heads/main/icon/1000559989.png"},
