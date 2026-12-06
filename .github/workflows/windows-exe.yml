@@ -107,20 +107,9 @@ jobs:
         with:
           repository: avambella-dev/TikTokReader-Releases
           token: ${{ secrets.RELEASES_REPO_TOKEN }}
-          tag_name: latest
+          tag_name: Official
           files: |
             Windows/build/installer/TikTokReader-Windows-Setup.exe
             Windows/build/installer/TikTokReader-Windows-Setup.exe.sha256
           overwrite_files: true
           fail_on_unmatched_files: true
-
-      - name: Mark the Windows version in the shared Release metadata
-        if: ${{ github.event_name == 'workflow_run' }}
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}
-        run: |
-          $body = gh release view latest --repo avambella-dev/TikTokReader-Releases --json body --jq .body
-          $body = [regex]::Replace($body, '(?m)^WindowsVersionName:.*\r?\n?', '')
-          $body = $body.TrimEnd() + "`n`nWindowsVersionName: 0.13.16"
-          gh release edit latest --repo avambella-dev/TikTokReader-Releases --notes $body
