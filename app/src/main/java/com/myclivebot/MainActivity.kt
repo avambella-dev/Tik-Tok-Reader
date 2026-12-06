@@ -442,32 +442,31 @@ private fun BotApp(
             }.toMap()
         )
     }
+    var selectedProfileUsername by remember {
+        mutableStateOf(prefs.getString("selected_profile", "").orEmpty().ifBlank { recentUsernames.firstOrNull().orEmpty() })
+    }
     var profileAvatarUrl by remember { mutableStateOf<String?>(null) }
     var profileLookupBusy by remember { mutableStateOf(false) }
     var profileIsLive by remember { mutableStateOf<Boolean?>(null) }
+    var profileMenuExpanded by remember { mutableStateOf(false) }
     val recentLiveStatuses = remember { mutableStateMapOf<String, Boolean?>() }
     val normalizedProfileUsername = username.trim().removePrefix("@").substringBefore("/").trim()
     val cachedProfileAvatar = recentAvatarUrls[normalizedProfileUsername]
+    val selectedProfileAvatar = recentAvatarUrls[selectedProfileUsername]
+    val selectedProfileLive = recentLiveStatuses[selectedProfileUsername]
+    LaunchedEffect(selectedProfileUsername) {
+        prefs.edit().putString("selected_profile", selectedProfileUsername).apply()
+        if (selectedProfileUsername.isNotBlank()) recentLiveStatuses[selectedProfileUsername] = TikTokProfileLookup.fetchLiveStatus(selectedProfileUsername)
+    }
     LaunchedEffect(normalizedProfileUsername) {
         profileAvatarUrl = cachedProfileAvatar
         profileIsLive = null
-        if (normalizedProfileUsername.isBlank()) {
-            profileLookupBusy = false
-        } else {
+        if (normalizedProfileUsername.isBlank()) profileLookupBusy = false else {
             profileLookupBusy = true
             delay(450)
-            launch {
-                profileIsLive = TikTokProfileLookup.fetchLiveStatus(normalizedProfileUsername)
-            }
+            launch { profileIsLive = TikTokProfileLookup.fetchLiveStatus(normalizedProfileUsername) }
             val fetchedAvatar = TikTokProfileLookup.fetchAvatarUrl(normalizedProfileUsername)
-            if (fetchedAvatar != null) {
-                profileAvatarUrl = fetchedAvatar
-                recentAvatarUrls = recentAvatarUrls + (normalizedProfileUsername to fetchedAvatar)
-                prefs.edit().putStringSet(
-                    "recent_user_avatars",
-                    recentAvatarUrls.map { (name, url) -> "$name\t$url" }.toSet()
-                ).apply()
-            }
+            if (fetchedAvatar != null) profileAvatarUrl = fetchedAvatar
             profileLookupBusy = false
         }
     }
@@ -475,20 +474,40 @@ private fun BotApp(
         recentUsernames.forEach { recent ->
             launch {
                 recentLiveStatuses[recent] = TikTokProfileLookup.fetchLiveStatus(recent)
+                if (recentAvatarUrls[recent].isNullOrBlank()) {
+                    val avatar = TikTokProfileLookup.fetchAvatarUrl(recent)
+                    if (!avatar.isNullOrBlank()) {
+                        recentAvatarUrls = recentAvatarUrls + (recent to avatar)
+                        prefs.edit().putStringSet("recent_user_avatars", recentAvatarUrls.map { (name, url) -> "$name\t$url" }.toSet()).apply()
+                    }
+                }
             }
         }
     }
-
-    fun saveRecentProfile(cleanUsername: String, avatarUrl: String? = recentAvatarUrls[cleanUsername]) {
-        recentUsernames = (listOf(cleanUsername) + recentUsernames.filterNot { it.equals(cleanUsername, true) }).take(8)
-        prefs.edit().putStringSet("recent_usernames", recentUsernames.toSet()).apply()
-        if (!avatarUrl.isNullOrBlank()) {
-            recentAvatarUrls = recentAvatarUrls + (cleanUsername to avatarUrl)
-            prefs.edit().putStringSet(
-                "recent_user_avatars",
-                recentAvatarUrls.map { (name, url) -> "$name\t$url" }.toSet()
-            ).apply()
-        }
+    fun saveRecentProfile(cleanUsername: String, avatarUrl: String? = profileAvatarUrl) {
+        val exists = recentUsernames.any { it.equals(cleanUsername, true) }
+        recentUsernames = if (exists) recentUsernames else (recentUsernames + cleanUsername).take(8)
+        if (!avatarUrl.isNullOrBlank()) recentAvatarUrls = recentAvatarUrls + (cleanUsername to avatarUrl)
+        selectedProfileUsername = cleanUsername
+        username = ""
+        prefs.edit()
+            .putStringSet("recent_usernames", recentUsernames.toSet())
+            .putStringSet("recent_user_avatars", recentAvatarUrls.map { (name, url) -> "$name\t$url" }.toSet())
+            .putString("selected_profile", cleanUsername)
+            .putString("last_username", cleanUsername)
+            .apply()
+    }
+    fun removeRecentProfile(cleanUsername: String) {
+        recentUsernames = recentUsernames.filterNot { !it.equals(cleanUsername, true) }
+        recentAvatarUrls = recentAvatarUrls.filterKeys { !it.equals(cleanUsername, true) }
+        recentLiveStatuses.remove(cleanUsername)
+        val nextSelected = if (selectedProfileUsername.equals(cleanUsername, true)) recentUsernames.firstOrNull().orEmpty() else selectedProfileUsername
+        selectedProfileUsername = nextSelected
+        prefs.edit()
+            .putStringSet("recent_usernames", recentUsernames.toSet())
+            .putStringSet("recent_user_avatars", recentAvatarUrls.map { (name, url) -> "$name\t$url" }.toSet())
+            .putString("selected_profile", nextSelected)
+            .apply()
     }
     var readUsername by remember { mutableStateOf(prefs.getBoolean("read_username", true)) }
     var readAccountUsername by remember { mutableStateOf(prefs.getBoolean("read_account_username", false)) }
@@ -777,6 +796,54 @@ private fun BotApp(
                                 Text(when (speechProvider) { "tikfinity" -> "TIKFINITY API · CONTROL EN VIVO"; "edge" -> "EDGE-TTS · CONTROL EN VIVO"; "tiktok" -> "TIKTOK TTS · CONTROL EN VIVO"; else -> "PIPER OFFLINE · CONTROL EN VIVO" }, style = MaterialTheme.typography.labelSmall, color = LocalAppThemeColors.current.secondary, letterSpacing = .8.sp)
                             }
                         },
+                        actions = {
+                            Box {
+                                Surface(
+                                    modifier = Modifier.padding(end = 10.dp).size(42.dp).clickable { profileMenuExpanded = true },
+                                    shape = CircleShape,
+                                    color = Color.White.copy(alpha = .07f),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = .16f))
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        if (!selectedProfileAvatar.isNullOrBlank()) AsyncImage(
+                                            model = selectedProfileAvatar,
+                                            contentDescription = "Perfil seleccionado @$selectedProfileUsername",
+                                            modifier = Modifier.fillMaxSize().clip(CircleShape),
+                                            contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                                        ) else Icon(Icons.Default.AccountCircle, null, tint = LocalAppThemeColors.current.secondary, modifier = Modifier.size(27.dp))
+                                        if (selectedProfileLive == true) Box(
+                                            Modifier.align(Alignment.BottomEnd).padding(1.dp).size(10.dp).clip(CircleShape)
+                                                .background(Color(0xFFFF4141)).border(1.5.dp, appTheme.panel, CircleShape)
+                                        )
+                                    }
+                                }
+                                DropdownMenu(expanded = profileMenuExpanded, onDismissRequest = { profileMenuExpanded = false }, modifier = Modifier.background(appTheme.panel)) {
+                                    Text("CAMBIAR PERFIL", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
+                                    if (recentUsernames.isEmpty()) DropdownMenuItem(
+                                        text = { Text("Agrega un perfil desde Conexión LIVE") },
+                                        onClick = { profileMenuExpanded = false },
+                                        enabled = false
+                                    ) else recentUsernames.forEach { recent ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                                    AsyncImage(model = recentAvatarUrls[recent], contentDescription = null, modifier = Modifier.size(34.dp).clip(CircleShape).background(appTheme.surfaceVariant), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                                    Column(Modifier.weight(1f)) {
+                                                        Text("@$recent", fontWeight = if (recent.equals(selectedProfileUsername, true)) FontWeight.Bold else FontWeight.Normal)
+                                                        Text(if (recentLiveStatuses[recent] == true) "EN LIVE" else if (recentLiveStatuses[recent] == false) "FUERA DE LIVE" else "Estado sin consultar", style = MaterialTheme.typography.labelSmall, color = appTheme.muted)
+                                                    }
+                                                    if (recent.equals(selectedProfileUsername, true)) Icon(Icons.Default.Check, null, tint = appTheme.primary)
+                                                }
+                                            },
+                                            trailingIcon = {
+                                                IconButton(onClick = { removeRecentProfile(recent) }) { Icon(Icons.Default.DeleteOutline, contentDescription = "Eliminar @$recent", tint = appTheme.muted) }
+                                            },
+                                            onClick = { selectedProfileUsername = recent; username = ""; profileMenuExpanded = false }
+                                        )
+                                    }
+                                }
+                            }
+                        },
                         colors = TopAppBarDefaults.topAppBarColors(
                             containerColor = appTheme.panel.copy(alpha = .94f),
                             titleContentColor = Color(0xFFF0F1F3),
@@ -825,15 +892,11 @@ private fun BotApp(
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Button(
                                     onClick = {
-                                        val clean = username.trim().removePrefix("@").substringBefore("/")
+                                        val clean = selectedProfileUsername.trim().removePrefix("@").substringBefore("/")
                                         when {
-                                            clean.isBlank() -> status = "Escribe el usuario de TikTok"
+                                            clean.isBlank() -> status = "Agrega y selecciona un perfil de TikTok"
                                             !selectedProviderReady -> status = "Descarga primero la voz seleccionada"
-                                            else -> {
-                                                saveRecentProfile(clean, profileAvatarUrl)
-                                                val settings = buildReaderSettings()
-                                                onStart(clean, settings)
-                                            }
+                                            else -> onStart(clean, buildReaderSettings())
                                         }
                                     },
                                     modifier = Modifier.weight(1f).height(54.dp),
@@ -848,29 +911,16 @@ private fun BotApp(
                         }
                     }
 
-                    SectionHeader("01", "Conexión TikTok LIVE", "Selecciona el perfil del creador")
+                    SectionHeader("01", "Conexión TikTok LIVE", "Agrega perfiles a tu selector superior")
                     GlassCard {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text("CUENTA SELECCIONADA", color = LocalAppThemeColors.current.secondary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
-                                    Text(
-                                        normalizedProfileUsername.takeIf { it.isNotBlank() }?.let { "@$it" } ?: "Ningún perfil seleccionado",
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White
-                                    )
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Surface(modifier = Modifier.size(42.dp), shape = RoundedCornerShape(13.dp), color = appTheme.primary.copy(alpha = .14f)) {
+                                    Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.PersonAddAlt1, null, tint = appTheme.primary) }
                                 }
-                                Box(
-                                    Modifier.size(46.dp).clip(CircleShape)
-                                        .background(LocalAppThemeColors.current.primary.copy(alpha = .16f))
-                                        .border(1.dp, LocalAppThemeColors.current.primary.copy(alpha = .5f), CircleShape),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.Default.AccountCircle, contentDescription = "Cuenta TikTok seleccionada", tint = LocalAppThemeColors.current.primary, modifier = Modifier.size(29.dp))
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text("Añadir una cuenta", color = Color.White, fontWeight = FontWeight.Bold)
+                                    Text("Busca el usuario y agrégalo a tu bandeja de perfiles.", color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                             OutlinedTextField(
@@ -878,153 +928,49 @@ private fun BotApp(
                                 onValueChange = { username = it },
                                 label = { Text("Usuario de TikTok") },
                                 placeholder = { Text("@ejemplo_usuario") },
-                                leadingIcon = { Icon(Icons.Default.AlternateEmail, null, tint = LocalAppThemeColors.current.primary) },
+                                leadingIcon = { Icon(Icons.Default.Search, null, tint = appTheme.secondary) },
+                                trailingIcon = { if (username.isNotBlank()) IconButton(onClick = { username = "" }) { Icon(Icons.Default.Close, contentDescription = "Limpiar búsqueda") } },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(16.dp)
                             )
                             if (normalizedProfileUsername.isNotBlank()) {
-                                Surface(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    color = Color.White.copy(alpha = .055f),
-                                    shape = RoundedCornerShape(17.dp),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, LocalAppThemeColors.current.primary.copy(alpha = .25f))
-                                ) {
-                                    Row(
-                                        Modifier.padding(12.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                    ) {
-                                        Box(
-                                            Modifier.size(62.dp)
-                                                .shadow(
-                                                    elevation = if (profileIsLive == true) 12.dp else 0.dp,
-                                                    shape = CircleShape,
-                                                    ambientColor = Color(0xFFFF3030).copy(alpha = .8f),
-                                                    spotColor = Color(0xFFFF3030).copy(alpha = .8f)
-                                                )
-                                                .border(
-                                                    width = if (profileIsLive == true) 2.5.dp else 1.dp,
-                                                    color = if (profileIsLive == true) Color(0xFFFF3030) else Color.White.copy(alpha = .14f),
-                                                    shape = CircleShape
-                                                )
-                                                .clip(CircleShape)
-                                                .background(LocalAppThemeColors.current.panel),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            if (profileAvatarUrl != null) {
-                                                AsyncImage(
-                                                    model = profileAvatarUrl,
-                                                    contentDescription = "Avatar de @$normalizedProfileUsername",
-                                                    modifier = Modifier.fillMaxSize(),
-                                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
-                                                )
-                                            } else {
-                                                Icon(Icons.Default.AccountCircle, null, tint = LocalAppThemeColors.current.muted, modifier = Modifier.size(44.dp))
-                                            }
-                                        }
+                                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = Color.White.copy(alpha = .045f), border = androidx.compose.foundation.BorderStroke(1.dp, appTheme.primary.copy(alpha = .25f))) {
+                                    Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        AsyncImage(model = profileAvatarUrl, contentDescription = "Avatar de @$normalizedProfileUsername", modifier = Modifier.size(58.dp).clip(CircleShape).background(appTheme.surfaceVariant), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            Text("@$normalizedProfileUsername", fontWeight = FontWeight.Bold, color = Color.White)
-                                            Text(
-                                                when {
-                                                    profileLookupBusy -> "Actualizando perfil…"
-                                                    profileIsLive == true -> "● EN LIVE AHORA"
-                                                    profileIsLive == false -> "FUERA DE LIVE"
-                                                    else -> "Estado LIVE no disponible"
-                                                },
-                                                color = when (profileIsLive) {
-                                                    true -> Color(0xFFFF5555)
-                                                    false -> LocalAppThemeColors.current.muted
-                                                    null -> LocalAppThemeColors.current.secondary
-                                                },
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.SemiBold
-                                            )
+                                            Text("@$normalizedProfileUsername", color = Color.White, fontWeight = FontWeight.Bold)
+                                            Text(when { profileLookupBusy -> "Buscando perfil…"; profileIsLive == true -> "● EN LIVE AHORA"; profileIsLive == false -> "FUERA DE LIVE"; else -> "Perfil listo para agregar" }, color = if (profileIsLive == true) Color(0xFFFF5555) else appTheme.muted, style = MaterialTheme.typography.labelSmall)
                                         }
-                                        FilledTonalIconButton(
-                                            onClick = {
-                                                saveRecentProfile(normalizedProfileUsername, profileAvatarUrl)
-                                                username = ""
-                                            },
-                                            enabled = !recentUsernames.any { it.equals(normalizedProfileUsername, true) }
-                                        ) {
-                                            Icon(Icons.Default.PersonAdd, contentDescription = "Guardar perfil")
+                                        FilledTonalButton(onClick = { saveRecentProfile(normalizedProfileUsername, profileAvatarUrl) }, enabled = !profileLookupBusy && !recentUsernames.any { it.equals(normalizedProfileUsername, true) } && recentUsernames.size < 8, shape = RoundedCornerShape(13.dp)) {
+                                            Icon(Icons.Default.Add, null); Text(" AGREGAR")
+                                        }
+                                    }
+                                }
+                                if (recentUsernames.any { it.equals(normalizedProfileUsername, true) }) Text("Este perfil ya está en tu bandeja.", color = appTheme.muted, style = MaterialTheme.typography.labelSmall)
+                            }
+                            HorizontalDivider(color = Color.White.copy(alpha = .08f))
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text("BANDEJA DE PERFILES", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+                                    Text("Administra tus cuentas desde el avatar superior.", color = appTheme.muted, style = MaterialTheme.typography.labelSmall)
+                                }
+                                Text("${recentUsernames.size}/8", color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                            }
+                            if (recentUsernames.isEmpty()) Text("Todavía no tienes perfiles guardados.", color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
+                            else Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                recentUsernames.forEach { recent ->
+                                    val selected = recent.equals(selectedProfileUsername, true)
+                                    Surface(shape = RoundedCornerShape(14.dp), color = if (selected) appTheme.primary.copy(alpha = .16f) else Color.White.copy(alpha = .045f), border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) appTheme.primary.copy(alpha = .65f) else Color.White.copy(alpha = .08f))) {
+                                        Row(Modifier.clickable { selectedProfileUsername = recent; username = "" }.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            AsyncImage(model = recentAvatarUrls[recent], contentDescription = null, modifier = Modifier.size(30.dp).clip(CircleShape).background(appTheme.surfaceVariant), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                            Text("@$recent", color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
+                                            if (selected) Icon(Icons.Default.CheckCircle, null, tint = appTheme.primary, modifier = Modifier.size(16.dp))
                                         }
                                     }
                                 }
                             }
-                            if (recentUsernames.isNotEmpty()) {
-                                Row(
-                                    Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text("TUS PERFILES", color = LocalAppThemeColors.current.secondary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
-                                    Text("Desliza para explorar", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.labelSmall)
-                                }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(9.dp)
-                                ) {
-                                    recentUsernames.forEach { recent ->
-                                        val selected = recent.equals(normalizedProfileUsername, true)
-                                        val liveStatus = recentLiveStatuses[recent]
-                                        Surface(
-                                            modifier = Modifier.width(124.dp).clickable { username = recent },
-                                            color = if (selected) LocalAppThemeColors.current.primary.copy(alpha = .15f) else Color.White.copy(alpha = .045f),
-                                            shape = RoundedCornerShape(17.dp),
-                                            border = androidx.compose.foundation.BorderStroke(
-                                                if (selected) 1.5.dp else 1.dp,
-                                                if (selected) LocalAppThemeColors.current.primary.copy(alpha = .75f) else Color.White.copy(alpha = .09f)
-                                            )
-                                        ) {
-                                            Column(
-                                                Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
-                                                horizontalAlignment = Alignment.CenterHorizontally,
-                                                verticalArrangement = Arrangement.spacedBy(7.dp)
-                                            ) {
-                                                Box(
-                                                    Modifier.size(54.dp).clip(CircleShape)
-                                                        .background(LocalAppThemeColors.current.panel)
-                                                        .border(
-                                                            if (liveStatus == true) 2.dp else 1.dp,
-                                                            if (liveStatus == true) Color(0xFFFF4545) else Color.White.copy(alpha = .12f),
-                                                            CircleShape
-                                                        ),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    AsyncImage(
-                                                        model = recentAvatarUrls[recent],
-                                                        contentDescription = "Avatar de @$recent",
-                                                        modifier = Modifier.fillMaxSize(),
-                                                        contentScale = androidx.compose.ui.layout.ContentScale.Crop
-                                                    )
-                                                    if (recentAvatarUrls[recent].isNullOrBlank()) {
-                                                        Icon(Icons.Default.AccountCircle, null, tint = LocalAppThemeColors.current.muted, modifier = Modifier.size(38.dp))
-                                                    }
-                                                }
-                                                Text("@$recent", fontWeight = FontWeight.SemiBold, maxLines = 1, style = MaterialTheme.typography.labelMedium)
-                                                Text(
-                                                    when (liveStatus) {
-                                                        true -> "● EN LIVE"
-                                                        false -> "FUERA DE LIVE"
-                                                        null -> "CONSULTANDO…"
-                                                    },
-                                                    color = when (liveStatus) {
-                                                        true -> Color(0xFFFF5555)
-                                                        false -> LocalAppThemeColors.current.muted
-                                                        null -> LocalAppThemeColors.current.secondary
-                                                    },
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    fontWeight = FontWeight.Bold,
-                                                    maxLines = 1
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            Text("El creador debe tener un LIVE público activo. No se solicita contraseña ni cookies.", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                            Text("Los avatares se guardan en caché para mostrarse rápidamente. No se solicitan contraseñas ni cookies.", color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
                         }
                     }
 
