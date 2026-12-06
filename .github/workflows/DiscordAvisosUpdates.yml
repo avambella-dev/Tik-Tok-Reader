@@ -73,16 +73,32 @@ jobs:
               raise SystemExit("La etiqueta Official no apunta a una publicación estable disponible.")
 
           body = release.get("body") or ""
-          android = re.search(
-              r"Android\s+v([0-9][0-9A-Za-z.+-]*)\s*[·|]\s*VersionCode:\s*(\d+)",
-              body,
-              re.IGNORECASE,
-          )
-          windows = re.search(r"Windows\s+v([0-9][0-9A-Za-z.+-]*)", body, re.IGNORECASE)
 
-          if not android or not windows:
+          # La plantilla oficial publica estos metadatos dentro de un comentario HTML.
+          # Leerlos primero evita depender del formato Markdown/HTML visible de la tabla.
+          android_name = re.search(r"(?im)^\s*VersionName:\s*([0-9][0-9A-Za-z.+-]*)\s*$", body)
+          android_code = re.search(r"(?im)^\s*VersionCode:\s*(\d+)\s*$", body)
+          windows_name = re.search(r"(?im)^\s*WindowsVersionName:\s*([0-9][0-9A-Za-z.+-]*)\s*$", body)
+
+          # Compatibilidad con publicaciones que solo incluyan las versiones visibles.
+          if not android_name:
+              android_name = re.search(
+                  r"Android\s+v?\s*`?([0-9][0-9A-Za-z.+-]*)`?\s*",
+                  body,
+                  re.IGNORECASE,
+              )
+          if not android_code:
+              android_code = re.search(r"VersionCode:\s*`?(\d+)`?", body, re.IGNORECASE)
+          if not windows_name:
+              windows_name = re.search(
+                  r"Windows\s+v?\s*`?([0-9][0-9A-Za-z.+-]*)`?",
+                  body,
+                  re.IGNORECASE,
+              )
+
+          if not android_name or not android_code or not windows_name:
               raise SystemExit(
-                  "La Release Official no contiene los indicadores de versión Android/Windows esperados."
+                  "La Release Official no contiene VersionName, VersionCode y WindowsVersionName válidos."
               )
 
           release_url = release.get("html_url")
@@ -105,12 +121,12 @@ jobs:
           fields = [
               {
                   "name": "Android Mobile",
-                  "value": f"**v{android.group(1)}**\nVersionCode: `{android.group(2)}`",
+                  "value": f"**v{android_name.group(1)}**\nVersionCode: `{android_code.group(1)}`",
                   "inline": True,
               },
               {
                   "name": "Windows Desktop",
-                  "value": f"**v{windows.group(1)}**",
+                  "value": f"**v{windows_name.group(1)}**",
                   "inline": True,
               },
               {
@@ -196,7 +212,7 @@ jobs:
               raise SystemExit(f"No se pudo entregar el embed a Discord: {type(error).__name__}.") from None
 
           print(
-              f"Aviso enviado: Android v{android.group(1)} "
-              f"(VersionCode {android.group(2)}), Windows v{windows.group(1)}."
+              f"Aviso enviado: Android v{android_name.group(1)} "
+              f"(VersionCode {android_code.group(1)}), Windows v{windows_name.group(1)}."
           )
           PY
