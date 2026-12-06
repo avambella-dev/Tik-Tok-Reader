@@ -1528,25 +1528,148 @@ private fun BotApp(
                 )
             }
             if (showAppUpdateDialog && appUpdate != null) {
-                AlertDialog(
-                    onDismissRequest = { showAppUpdateDialog = false },
-                    title = { Text("Nueva actualización disponible") },
-                    text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Tik Tok Reader ${appUpdate!!.versionName} ya está publicado en GitHub Releases.")
-                            Text("Puedes descargarlo e iniciar la instalación desde aquí, sin abrir el navegador.", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
-                            if (appUpdateStatus.isNotBlank()) Text(appUpdateStatus, color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
-                        }
-                    },
-                    confirmButton = {
-                        TextButton(onClick = { startAppUpdate() }, enabled = !appUpdateBusy) {
-                            Text(if (appUpdateBusy) "PROCESANDO…" else if (downloadedUpdatePath == null) "ACTUALIZAR" else "INSTALAR")
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { showAppUpdateDialog = false }) { Text("MÁS TARDE") }
-                    }
+                var updateDialogEntered by remember { mutableStateOf(false) }
+                val updateDialogScale by animateFloatAsState(
+                    targetValue = if (updateDialogEntered) 1f else 0.92f,
+                    animationSpec = tween(durationMillis = 360),
+                    label = "updateDialogScale"
                 )
+                val updateDialogAlpha by animateFloatAsState(
+                    targetValue = if (updateDialogEntered) 1f else 0f,
+                    animationSpec = tween(durationMillis = 300),
+                    label = "updateDialogAlpha"
+                )
+                LaunchedEffect(Unit) { updateDialogEntered = true }
+                Dialog(
+                    onDismissRequest = { showAppUpdateDialog = false },
+                    properties = DialogProperties(usePlatformDefaultWidth = false)
+                ) {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 22.dp)
+                            .widthIn(max = 420.dp)
+                            .graphicsLayer {
+                                scaleX = updateDialogScale
+                                scaleY = updateDialogScale
+                                alpha = updateDialogAlpha
+                            },
+                        shape = RoundedCornerShape(30.dp),
+                        color = Color(0xE817202B),
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp,
+                            Brush.linearGradient(
+                                listOf(
+                                    Color(0xFF8DE5D5).copy(alpha = .72f),
+                                    Color.White.copy(alpha = .18f),
+                                    Color(0xFF75A9FF).copy(alpha = .38f)
+                                )
+                            )
+                        ),
+                        shadowElevation = 28.dp
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(
+                                            Color.White.copy(alpha = .075f),
+                                            Color(0xFF101923).copy(alpha = .18f),
+                                            Color(0xFF64D9C5).copy(alpha = .045f)
+                                        )
+                                    )
+                                )
+                                .padding(horizontal = 22.dp, vertical = 24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(13.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(66.dp)
+                                    .background(Color(0xFF64D9C5).copy(alpha = .13f), CircleShape)
+                                    .border(1.dp, Color(0xFF8DE5D5).copy(alpha = .42f), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Default.SystemUpdate,
+                                    contentDescription = null,
+                                    tint = Color(0xFF8DE5D5),
+                                    modifier = Modifier.size(32.dp)
+                                )
+                            }
+                            Text(
+                                "Nueva Actualización Disponible",
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.titleLarge,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            )
+                            Surface(
+                                color = Color(0xFF64D9C5).copy(alpha = .12f),
+                                shape = RoundedCornerShape(18.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF8DE5D5).copy(alpha = .28f))
+                            ) {
+                                Text(
+                                    "Tik Tok Reader ${appUpdate!!.versionName} ya está disponible.",
+                                    modifier = Modifier.padding(horizontal = 15.dp, vertical = 10.dp),
+                                    color = Color(0xFFBDF4E9),
+                                    fontWeight = FontWeight.SemiBold,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                )
+                            }
+                            Text(
+                                "Descarga e instala la nueva versión directamente desde la aplicación.",
+                                color = Color(0xFFB5C0CE),
+                                style = MaterialTheme.typography.bodySmall,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            )
+                            if (appUpdateStatus.isNotBlank()) {
+                                Text(
+                                    appUpdateStatus,
+                                    color = Color(0xFF9AA8B8),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = { showAppUpdateDialog = false },
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(15.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = .18f))
+                                ) {
+                                    Text("MÁS TARDE", color = Color(0xFFD4DCE5))
+                                }
+                                Button(
+                                    onClick = { startAppUpdate() },
+                                    modifier = Modifier.weight(1f),
+                                    enabled = !appUpdateBusy,
+                                    shape = RoundedCornerShape(15.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color(0xFF64D9C5),
+                                        contentColor = Color(0xFF10201E)
+                                    )
+                                ) {
+                                    if (appUpdateBusy) {
+                                        CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp, color = Color(0xFF10201E))
+                                    } else {
+                                        Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(17.dp))
+                                    }
+                                    Spacer(Modifier.width(7.dp))
+                                    Text(
+                                        if (appUpdateBusy) "PROCESANDO…" else if (downloadedUpdatePath == null) "ACTUALIZAR" else "INSTALAR",
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
     }
 }
