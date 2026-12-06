@@ -102,31 +102,33 @@ object TikTokProfileLookup {
     }.getOrNull()
 
     internal fun extractAvatarUrl(html: String): String? {
-        val raw = listOf("avatarLarger", "avatarMedium", "avatarThumb")
-            .firstNotNullOfOrNull { field ->
+        val candidates = listOf("avatarLarger", "avatarMedium", "avatarThumb")
+            .mapNotNull { field ->
                 Regex("\"$field\"\\s*:\\s*\"([^\"]+)\"")
                     .find(html)?.groupValues?.getOrNull(1)
-            } ?: return null
-        val url = raw
-            .replace("\\\\u002F", "/")
-            .replace("\\u002F", "/")
-            .replace("\\\\u0026", "&")
-            .replace("\\u0026", "&")
-            .replace("\\\\u003D", "=")
-            .replace("\\u003D", "=")
-            .replace("\\\\u003F", "?")
-            .replace("\\u003F", "?")
-            .replace("\\\\/", "/")
-            .replace("\\/", "/")
-            .replace("&amp;", "&")
-            .replace("\\", "")
-        val parsed = runCatching { URI(url) }.getOrNull() ?: return null
-        val host = parsed.host.orEmpty().lowercase()
-        return url.takeIf {
-            parsed.scheme == "https" &&
-                (host.endsWith("tiktokcdn.com") || host.endsWith("tiktokcdn-us.com") ||
-                    host.endsWith("byteoversea.com") || host.endsWith("ibytedtos.com") ||
-                    host.endsWith("byteimg.com"))
+            }
+        return candidates.firstNotNullOfOrNull { raw ->
+            val url = raw
+                .replace("\\\\u002F", "/")
+                .replace("\\u002F", "/")
+                .replace("\\\\u0026", "&")
+                .replace("\\u0026", "&")
+                .replace("\\\\u003D", "=")
+                .replace("\\u003D", "=")
+                .replace("\\\\u003F", "?")
+                .replace("\\u003F", "?")
+                .replace("\\\\/", "/")
+                .replace("\\/", "/")
+                .replace("&amp;", "&")
+                .replace("\\", "")
+            val parsed = runCatching { URI(url) }.getOrNull() ?: return@firstNotNullOfOrNull null
+            val host = parsed.host.orEmpty().lowercase()
+            url.takeIf {
+                parsed.scheme == "https" &&
+                    (host.endsWith("tiktokcdn.com") || host.endsWith("tiktokcdn-us.com") ||
+                        host.endsWith("byteoversea.com") || host.endsWith("ibytedtos.com") ||
+                        host.endsWith("byteimg.com"))
+            }
         }
     }
 }
