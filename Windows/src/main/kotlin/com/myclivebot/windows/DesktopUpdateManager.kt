@@ -17,8 +17,13 @@ data class DesktopUpdateInfo(
 )
 
 object DesktopUpdateManager {
-    const val CURRENT_VERSION = "0.13.16"
-    private const val RELEASE_URL = "https://api.github.com/repos/avambella-dev/TikTokReader-Releases/releases/tags/latest"
+    val CURRENT_VERSION: String by lazy {
+        DesktopUpdateManager::class.java.getResourceAsStream("/tiktokreader-version.txt")
+            ?.bufferedReader()?.use { it.readText().trim() }
+            ?.takeIf { it.isNotBlank() }
+            ?: error("No se pudo leer la versión instalada de Tik Tok Reader.")
+    }
+    private const val RELEASE_URL = "https://api.github.com/repos/avambella-dev/TikTokReader-Releases/releases/tags/Official"
     private val client = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
@@ -121,7 +126,7 @@ internal fun parseDesktopUpdateInfo(
     assets: JSONArray,
     currentVersion: String
 ): DesktopUpdateInfo? {
-    val version = Regex("(?m)^WindowsVersionName:\\s*(\\S+)").find(releaseBody)
+    val version = Regex("(?i)WindowsVersionName:\\s*([^<\\s]+)").find(releaseBody)
         ?.groupValues?.get(1) ?: return null
     if (DesktopUpdateManager.compareVersions(version, currentVersion) <= 0) return null
 

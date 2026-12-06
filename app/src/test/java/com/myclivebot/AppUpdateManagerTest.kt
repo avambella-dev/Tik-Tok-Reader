@@ -7,59 +7,84 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AppUpdateManagerTest {
+    private val currentBody = """
+        <strong>Android Mobile</strong>
+        <br />
+        <code>v0.13.16</code> · <code>VersionCode: 33</code>
+    """.trimIndent()
+
     @Test
-    fun newerPublishedVersionCodeIsDetected() {
-        assertTrue(isNewerAppVersion(installedVersionCode = 21L, publishedVersionCode = 22L))
+    fun detectsUpdateOnlyWhenBothVersionNameAndCodeIncrease() {
+        assertTrue(isNewerAppVersion("0.13.16", 33L, "0.13.17", 34L))
     }
 
     @Test
-    fun sameVersionCodeIsNotAnUpdate() {
-        assertFalse(isNewerAppVersion(installedVersionCode = 21L, publishedVersionCode = 21L))
+    fun rejectsUpdateWhenOnlyVersionNameIncreases() {
+        assertFalse(isNewerAppVersion("0.13.16", 34L, "0.13.17", 34L))
     }
 
     @Test
-    fun lowerPublishedVersionCodeIsNotAnUpdate() {
-        assertFalse(isNewerAppVersion(installedVersionCode = 22L, publishedVersionCode = 21L))
+    fun rejectsUpdateWhenOnlyVersionCodeIncreases() {
+        assertFalse(isNewerAppVersion("0.13.16", 33L, "0.13.16", 34L))
     }
 
     @Test
-    fun versionNameDoesNotAffectVersionCodeComparison() {
-        assertTrue(isNewerAppVersion(installedVersionCode = 21L, publishedVersionCode = 23L))
+    fun rejectsSameOrOlderVersions() {
+        assertFalse(isNewerAppVersion("0.13.16", 33L, "0.13.16", 33L))
+        assertFalse(isNewerAppVersion("0.13.17", 35L, "0.13.16", 34L))
+        assertFalse(isNewerAppVersion("0.13.17", 33L, "0.13.18", 32L))
     }
 
     @Test
-    fun zeroAndNegativeOrEqualCodesAreNotNewer() {
-        assertFalse(isNewerAppVersion(installedVersionCode = 0L, publishedVersionCode = 0L))
-        assertFalse(isNewerAppVersion(installedVersionCode = 23L, publishedVersionCode = 0L))
+    fun comparesNumericVersionParts() {
+        assertEquals(1, compareVersionNames("0.13.10", "0.13.9"))
+        assertEquals(-1, compareVersionNames("0.13.9", "0.13.10"))
     }
 
     @Test
-    fun parsesPublishedVersionCodeFromReleaseNotes() {
-        assertEquals(23L, parsePublishedVersionCode("VersionName: 0.13.6\nVersionCode: 23\n"))
+    fun parsesVersionIndicatorsFromAndroidCard() {
+        val parsed = parsePublishedAndroidVersion(currentBody)
+        assertEquals("0.13.16", parsed?.versionName)
+        assertEquals(33L, parsed?.versionCode)
+    }
+
+
+    @Test
+    fun parsesAndroidCardWhenSameIndicatorsAreRepeatedInImportantAndInstallGuide() {
+        val simulatedReleaseBody = """
+            <strong>Android Mobile</strong><br />
+            <code>v0.13.17</code> · <code>VersionCode: 34</code>
+            <strong>Windows Desktop</strong><br />
+            <code>WindowsVersionName: 0.13.17</code>
+            <!--
+            VersionName: 0.13.17
+            VersionCode: 34
+            WindowsVersionName: 0.13.17
+            -->
+            **Actualización oficial (Android v0.13.17 · VersionCode: 34 | Windows v0.13.17).**
+            Android (v0.13.17 · VersionCode: 34)
+            Windows (WindowsVersionName: 0.13.17)
+        """.trimIndent()
+
+        val parsed = parsePublishedAndroidVersion(simulatedReleaseBody)
+        assertEquals(PublishedAndroidVersion("0.13.17", 34L), parsed)
+        assertTrue(isNewerAppVersion("0.13.16", 33L, parsed!!.versionName, parsed.versionCode))
+        assertFalse(isNewerAppVersion("0.13.17", 34L, parsed.versionName, parsed.versionCode))
     }
 
     @Test
-    fun acceptsEqualsSeparatorAndWhitespace() {
-        assertEquals(24L, parsePublishedVersionCode("  VersionCode = 24  "))
-    }
-
-    @Test
-    fun rejectsMissingOrMalformedVersionCode() {
-        assertNull(parsePublishedVersionCode("VersionName: 0.13.6"))
-        assertNull(parsePublishedVersionCode("VersionCode: twenty-three"))
-    }
-
-    @Test
-    fun rejectsOverflowingVersionCode() {
-        assertNull(parsePublishedVersionCode("VersionCode: 999999999999999999999999"))
+    fun rejectsMissingOrMalformedAndroidCard() {
+        assertNull(parsePublishedAndroidVersion("<strong>Windows Desktop</strong><code>WindowsVersionName: 0.13.17</code>"))
+        assertNull(parsePublishedAndroidVersion("<strong>Android Mobile</strong><code>v0.13.17</code>"))
+        assertNull(parsePublishedAndroidVersion("<strong>Android Mobile</strong><br /><code>v0.13.17</code> · <code>VersionCode: nope</code>"))
     }
 
     @Test
     fun acceptsOnlyOfficialTikTokReaderReleaseAssetUrls() {
-        assertTrue(isOfficialReleaseAssetUrl("https://github.com/avambella-dev/TikTokReader-Releases/releases/download/latest/TikTokReader-latest.apk"))
-        assertTrue(isOfficialReleaseAssetUrl("https://github.com/avambella-dev/TikTokReader-Releases/releases/download/latest/TikTokReader-latest.apk.sha256"))
-        assertFalse(isOfficialReleaseAssetUrl("https://github.com/avambella-dev/Tik-Tok-Reader/releases/download/latest/TikTokReader-latest.apk"))
+        assertTrue(isOfficialReleaseAssetUrl("https://github.com/avambella-dev/TikTokReader-Releases/releases/download/Official/TikTokReader-latest.apk"))
+        assertTrue(isOfficialReleaseAssetUrl("https://github.com/avambella-dev/TikTokReader-Releases/releases/download/Official/TikTokReader-latest.apk.sha256"))
+        assertFalse(isOfficialReleaseAssetUrl("https://github.com/avambella-dev/Tik-Tok-Reader/releases/download/Official/TikTokReader-latest.apk"))
         assertFalse(isOfficialReleaseAssetUrl("https://example.com/TikTokReader-Windows-Setup.exe"))
-        assertFalse(isOfficialReleaseAssetUrl("https://github.com/attacker/TikTokReader-Releases/releases/download/latest/app.apk"))
+        assertFalse(isOfficialReleaseAssetUrl("https://github.com/attacker/TikTokReader-Releases/releases/download/Official/app.apk"))
     }
 }
