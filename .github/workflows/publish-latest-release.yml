@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   publish:
-    name: Update the single latest Release
+    name: Update the Official Release
     if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main'
     runs-on: ubuntu-24.04
     steps:
@@ -38,7 +38,7 @@ jobs:
           cd release-assets
           sha256sum --check TikTokReader-latest.apk.sha256
 
-      - name: Publish or replace the single latest Release
+      - name: Publish or replace the Official Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: Official
@@ -52,25 +52,6 @@ jobs:
             release-assets/TikTokReader-latest.apk.sha256
           overwrite_files: true
           make_latest: true
-          draft: false
-          prerelease: false
-          fail_on_unmatched_files: true
-
-      # Compatibility alias for already-installed Windows clients that still query /releases/tags/latest.
-      - name: Maintain legacy latest tag for existing updaters
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: latest
-          name: Tik Tok Reader — Updates
-          repository: avambella-dev/TikTokReader-Releases
-          token: ${{ secrets.RELEASES_REPO_TOKEN }}
-          target_commitish: main
-          body_path: release-assets/release-info.txt
-          files: |
-            release-assets/TikTokReader-latest.apk
-            release-assets/TikTokReader-latest.apk.sha256
-          overwrite_files: true
-          make_latest: false
           draft: false
           prerelease: false
           fail_on_unmatched_files: true
