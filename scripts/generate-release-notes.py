@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render the official release notes, changing only the two platform version cards."""
+"""Render release notes, replacing platform version markers without changing the template layout."""
 
 from pathlib import Path
 import re
@@ -25,7 +25,7 @@ replacements = {
     "{{WINDOWS_VERSION}}": windows_version.group(1),
 }
 for marker, value in replacements.items():
-    if content.count(marker) != 2:
+    if content.count(marker) != 4:
         sys.exit(f"El marcador {marker} debe aparecer exactamente dos veces en la plantilla.")
     content = content.replace(marker, value)
 
