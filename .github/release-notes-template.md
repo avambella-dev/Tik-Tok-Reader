@@ -7,8 +7,8 @@
   <p><strong>TikTokReader· Centro de Control y Síntesis Neural Local para TikTok LIVE en Android y PC</strong></p>
 
   <p>
-    <img src="https://img.shields.io/badge/Android-0.13.16_(Code_33)-a855f7?style=for-the-badge&logo=android&logoColor=white" alt="Android 0.13.16 VersionCode 33" />
-    <img src="https://img.shields.io/badge/Windows-0.13.16_x64-0ea5e9?style=for-the-badge&logo=windows&logoColor=white" alt="Windows 0.13.16" />
+    <img src="https://img.shields.io/badge/Android-ARM64-a855f7?style=for-the-badge&logo=android&logoColor=white" alt="Android" />
+    <img src="https://img.shields.io/badge/Windows-x64-0ea5e9?style=for-the-badge&logo=windows&logoColor=white" alt="Windows Desktop" />
     <img src="https://img.shields.io/badge/Kotlin-Jetpack_Compose-7f52ff?style=for-the-badge&logo=kotlin&logoColor=white" alt="Kotlin Jetpack Compose" />
     <img src="https://img.shields.io/badge/TTS-Piper_Local_Offline-10b981?style=for-the-badge" alt="Piper Local TTS" />
     <img src="https://img.shields.io/badge/Canal-Oficial_Stable-1e293b?style=for-the-badge" alt="Canal Oficial" />
