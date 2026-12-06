@@ -180,22 +180,26 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
 
     Column(
         modifier = modifier.verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Surface(color = palette.panel, shape = RoundedCornerShape(20.dp), shadowElevation = 12.dp, border = BorderStroke(1.dp, palette.glassBorder)) {
+        Surface(color = palette.panel.copy(alpha = .96f), shape = RoundedCornerShape(26.dp), shadowElevation = 8.dp, border = BorderStroke(1.dp, palette.glassBorder)) {
             Column(
-                Modifier.fillMaxWidth().padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                Modifier.fillMaxWidth().padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.MusicNote, null, tint = palette.secondary)
-                    Spacer(Modifier.width(8.dp))
+                    Surface(color = palette.primary.copy(alpha = .16f), shape = RoundedCornerShape(15.dp), border = BorderStroke(1.dp, palette.glassBorder)) {
+                        Box(Modifier.size(46.dp), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.MusicNote, null, tint = palette.secondary, modifier = Modifier.size(25.dp))
+                        }
+                    }
+                    Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("DJ MUSIC", style = MaterialTheme.typography.titleMedium)
-                        Text("Buscador y reproductor de YouTube", color = palette.muted, style = MaterialTheme.typography.bodySmall)
+                        Text("DJ MUSIC", style = MaterialTheme.typography.titleLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = .8.sp)
+                        Text("Tu música, en un solo lugar", color = palette.muted, style = MaterialTheme.typography.bodySmall)
                     }
                     Box {
-                        OutlinedButton(onClick = { accessMenu = true }) {
+                        OutlinedButton(onClick = { accessMenu = true }, shape = RoundedCornerShape(14.dp)) {
                             Text(when { state.moderatorsOnly -> "Moderadores"; state.followersOnly -> "Seguidores"; else -> "Todos" })
                         }
                         DropdownMenu(expanded = accessMenu, onDismissRequest = { accessMenu = false }) {
@@ -215,8 +219,8 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                     }
                 }
 
-                Surface(color = palette.primary.copy(alpha = .10f), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, palette.glassBorder.copy(alpha = .85f))) {
-                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Surface(color = palette.primary.copy(alpha = .12f), shape = RoundedCornerShape(17.dp), border = BorderStroke(1.dp, palette.glassBorder.copy(alpha = .9f))) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("COMANDOS DEL LIVE", color = palette.secondary, style = MaterialTheme.typography.labelMedium)
                         Text("!play nombre de la canción  ·  busca y agrega la primera coincidencia", color = Color.White, style = MaterialTheme.typography.bodySmall)
                         Text("!skip  ·  siguiente canción (solo moderadores)", color = Color.White, style = MaterialTheme.typography.bodySmall)
@@ -229,7 +233,8 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     label = { Text("Título de canción o URL de YouTube") },
-                    placeholder = { Text("José José - Volcán") }
+                    placeholder = { Text("José José - Volcán") },
+                    shape = RoundedCornerShape(16.dp)
                 )
                 Button(
                     onClick = {
@@ -240,7 +245,8 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                         }
                     },
                     enabled = searchText.isNotBlank() && !searching,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().height(54.dp),
+                    shape = RoundedCornerShape(16.dp)
                 ) {
                     Icon(Icons.Default.PlayArrow, null)
                     Text(if (searching) "  BUSCANDO…" else "  BUSCAR CANCIONES")
@@ -249,8 +255,8 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
             }
         }
 
-        Surface(color = palette.panel, shape = RoundedCornerShape(20.dp), shadowElevation = 12.dp, border = BorderStroke(1.dp, palette.glassBorder)) {
-            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Surface(color = palette.panel.copy(alpha = .96f), shape = RoundedCornerShape(24.dp), shadowElevation = 8.dp, border = BorderStroke(1.dp, palette.glassBorder)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("RESULTADOS DE BÚSQUEDA", color = palette.secondary, style = MaterialTheme.typography.labelMedium)
                 if (searching) {
                     LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -262,15 +268,15 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                 searchResults.forEachIndexed { index, track ->
                     Surface(
                         color = palette.panel.copy(alpha = .72f),
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, palette.glassBorder.copy(alpha = .7f))
+                        shape = RoundedCornerShape(18.dp),
+                        border = BorderStroke(1.dp, palette.glassBorder.copy(alpha = .8f))
                     ) {
                         Column(Modifier.fillMaxWidth().padding(9.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 AsyncImage(
                                     model = track.thumbnailUrl,
                                     contentDescription = "Miniatura de ${track.title}",
-                                    modifier = Modifier.size(88.dp, 58.dp).clip(RoundedCornerShape(9.dp))
+                                    modifier = Modifier.size(96.dp, 64.dp).clip(RoundedCornerShape(12.dp))
                                 )
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Text(track.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
@@ -334,7 +340,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                         AsyncImage(
                             model = current.thumbnailUrl.ifBlank { "https://i.ytimg.com/vi/${current.videoId}/hqdefault.jpg" },
                             contentDescription = "Carátula de ${current.title}",
-                            modifier = Modifier.size(88.dp).clip(RoundedCornerShape(14.dp))
+                            modifier = Modifier.size(96.dp).clip(RoundedCornerShape(17.dp))
                         )
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
                             Text(current.title, style = MaterialTheme.typography.titleSmall, maxLines = 2)
@@ -372,7 +378,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
 
                 Text("CONTROLES DEL REPRODUCTOR", color = palette.muted, style = MaterialTheme.typography.labelSmall)
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -407,7 +413,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                 }
                 Text("REPRODUCTOR OFICIAL DE YOUTUBE", color = palette.muted, style = MaterialTheme.typography.labelSmall)
                 AndroidView(
-                    modifier = Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(14.dp)),
+                    modifier = Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(18.dp)),
                     factory = { context ->
                         WebView(context).apply {
                             settings.javaScriptEnabled = true
