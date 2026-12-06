@@ -431,7 +431,7 @@ private fun BotApp(
     var selectedThemeId by remember { mutableStateOf(prefs.getString("appearance_theme", "obsidian") ?: "obsidian") }
     val appTheme = AppThemePresets.byId(selectedThemeId)
 
-    var username by remember { mutableStateOf(prefs.getString("last_username", "").orEmpty()) }
+    var username by remember { mutableStateOf("") }
     var recentUsernames by remember {
         mutableStateOf((prefs.getString("recent_usernames_order", null)?.split("|")?.filter { it.isNotBlank() } ?: prefs.getStringSet("recent_usernames", mutableSetOf<String>()).orEmpty().toList()).take(8))
     }
