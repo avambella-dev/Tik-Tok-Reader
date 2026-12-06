@@ -7,7 +7,6 @@ import android.content.Intent
 import android.app.ActivityManager
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.PowerManager
 import android.provider.Settings
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -987,7 +986,14 @@ private fun BotApp(
                                     Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                         AsyncImage(model = profileAvatarUrl, contentDescription = "Avatar de @$normalizedProfileUsername", modifier = Modifier.size(58.dp).clip(CircleShape).background(appTheme.surfaceVariant), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            Text("@$normalizedProfileUsername", color = Color.White, fontWeight = FontWeight.Bold)
+                                            Text(
+                    text = "@$normalizedProfileUsername",
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
                                             Text(when { profileLookupBusy -> "Buscando perfil…"; profileIsLive == true -> "● EN LIVE AHORA"; profileIsLive == false -> "FUERA DE LIVE"; else -> "Perfil listo para agregar" }, color = if (profileIsLive == true) Color(0xFFFF5555) else appTheme.muted, style = MaterialTheme.typography.labelSmall)
                                         }
                                         FilledTonalButton(onClick = { saveRecentProfile(normalizedProfileUsername, profileAvatarUrl) }, enabled = !profileLookupBusy && !recentUsernames.any { it.equals(normalizedProfileUsername, true) } && recentUsernames.size < 8, shape = RoundedCornerShape(13.dp)) {
@@ -1971,13 +1977,6 @@ private fun InitialSetupDialog(onFinish: () -> Unit) {
                 context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         )
     }
-    var batteryUnrestricted by remember {
-        mutableStateOf(
-            Build.VERSION.SDK_INT < 23 ||
-                (context.getSystemService(Context.POWER_SERVICE) as? PowerManager)
-                    ?.isIgnoringBatteryOptimizations(context.packageName) == true
-        )
-    }
     var backgroundAllowed by remember {
         mutableStateOf(
             Build.VERSION.SDK_INT < 28 ||
@@ -1988,9 +1987,6 @@ private fun InitialSetupDialog(onFinish: () -> Unit) {
     fun refreshPermissionStates() {
         notificationsGranted = Build.VERSION.SDK_INT < 33 ||
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        batteryUnrestricted = Build.VERSION.SDK_INT < 23 ||
-            (context.getSystemService(Context.POWER_SERVICE) as? PowerManager)
-                ?.isIgnoringBatteryOptimizations(context.packageName) == true
         backgroundAllowed = Build.VERSION.SDK_INT < 28 ||
             !(context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)
                 ?.isBackgroundRestricted.orFalse()
@@ -2049,15 +2045,6 @@ private fun InitialSetupDialog(onFinish: () -> Unit) {
                     complete = notificationsGranted,
                     actionLabel = "ABRIR",
                     onClick = { openInitialSetupSettings(context, Settings.ACTION_APP_NOTIFICATION_SETTINGS) }
-                )
-                InitialSetupRow(
-                    icon = Icons.Default.BatteryChargingFull,
-                    title = "Optimización de batería",
-                    description = "Selecciona Tik Tok Reader y permite que no se optimice para evitar pausas en segundo plano.",
-                    status = if (batteryUnrestricted) "Sin optimización" else "Revisar",
-                    complete = batteryUnrestricted,
-                    actionLabel = "CONFIGURAR",
-                    onClick = { openInitialSetupSettings(context, Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS) }
                 )
                 InitialSetupRow(
                     icon = Icons.Default.Settings,
