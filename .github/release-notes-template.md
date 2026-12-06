@@ -55,7 +55,7 @@
 ---
 
 > [!IMPORTANT]
-> **Actualización oficial de TikTokReader (`Android v0.13.16` · `VersionCode: 33` | `Windows v0.13.16`).** El conector opera mediante el protocolo Webcast comunitario de TikTok en ambas plataformas sin solicitar contraseña ni cookies de sesión de tu cuenta.
+> **Actualización oficial de TikTokReader (`Android v{{ANDROID_VERSION}}` · `VersionCode: {{ANDROID_VERSION_CODE}}` | `Windows v{{WINDOWS_VERSION}}`).** El conector opera mediante el protocolo Webcast comunitario de TikTok en ambas plataformas sin solicitar contraseña ni cookies de sesión de tu cuenta.
 
 ## <img src="https://api.iconify.design/lucide/sparkles.svg?color=%23a855f7&width=22&height=22" alt="" width="22" height="22" /> Capacidades Principales en esta Versión
 
@@ -98,14 +98,14 @@
 
 ## <img src="https://api.iconify.design/lucide/download.svg?color=%2310b981&width=22&height=22" alt="" width="22" height="22" /> Guía Rápida de Instalación
 
-### <img src="https://api.iconify.design/lucide/smartphone.svg?color=%23a855f7&width=18&height=18" alt="" width="18" height="18" /> Android (`v0.13.16` · `VersionCode: 33`)
+### <img src="https://api.iconify.design/lucide/smartphone.svg?color=%23a855f7&width=18&height=18" alt="" width="18" height="18" /> Android (`v{{ANDROID_VERSION}}` · `VersionCode: {{ANDROID_VERSION_CODE}}`)
 
 1. Descarga el archivo **`.apk`** adjunto en la sección **Assets** al final de esta publicación.
 2. Autoriza la instalación desde orígenes desconocidos si Android lo solicita.
 3. Abre **TikLBot**, descarga al menos un modelo de voz **Piper** desde el catálogo interno (requiere conexión inicial).
 4. Ingresa el `@usuario` del creador que esté transmitiendo en vivo y pulsa **Iniciar**.
 
-### <img src="https://api.iconify.design/lucide/monitor.svg?color=%230ea5e9&width=18&height=18" alt="" width="18" height="18" /> Windows (`WindowsVersionName: 0.13.16`)
+### <img src="https://api.iconify.design/lucide/monitor.svg?color=%230ea5e9&width=18&height=18" alt="" width="18" height="18" /> Windows (`WindowsVersionName: {{WINDOWS_VERSION}}`)
 
 1. Descarga el paquete para Windows (**`.zip`** o **`.exe`**) desde la sección **Assets**.
 2. Extrae el contenido en una carpeta local con permisos de escritura para guardar los modelos de voz.
