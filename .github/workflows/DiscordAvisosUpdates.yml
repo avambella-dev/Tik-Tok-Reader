@@ -125,9 +125,7 @@ jobs:
 
           android_url = apk["browser_download_url"]
           windows_url = windows_asset["browser_download_url"]
-          repo_url = "https://github.com/avambella-dev/Tik-Tok-Reader"
-          docs_url = repo_url + "/blob/main/README.md"
-          for label, url in (("APK Android", android_url), ("Instalador Windows", windows_url), ("Repositorio", repo_url), ("Documentación", docs_url)):
+          for label, url in (("APK Android", android_url), ("Instalador Windows", windows_url)):
               if not url.startswith("https://github.com/avambella-dev/"):
                   raise SystemExit("Enlace no oficial: " + label)
 
@@ -151,7 +149,7 @@ jobs:
           embed = {
               "title": "Nueva actualización disponible",
               "url": release_url,
-              "description": "**Tik Tok Reader** ya tiene una nueva publicación oficial.\n\n[Descargar Android](" + android_url + ") · [Descargar Windows](" + windows_url + ")\n[Ver Release](" + release_url + ") · [GitHub](" + repo_url + ") · [Documentación](" + docs_url + ")",
+              "description": "**Tik Tok Reader** ya tiene una nueva publicación oficial.\n\n[Descargar Android](" + android_url + ") · [Descargar Windows](" + windows_url + ")\n[Ver Release](" + release_url + ")",
               "color": 0x8B5CF6,
               "author": {"name": "TIK TOK READER  |  A. Vambella Dev", "icon_url": f"{icon_base}/rocket.svg?color=%23ffffff"},
               "thumbnail": {"url": "https://raw.githubusercontent.com/avambella-dev/Tik-Tok-Reader/refs/heads/main/icon/1000559989.png"},
