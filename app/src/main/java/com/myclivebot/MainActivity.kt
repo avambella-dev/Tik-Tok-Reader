@@ -742,6 +742,7 @@ private fun BotApp(
                             if (sensitiveLogLine.containsMatchIn(line)) "[REDACTED — línea con posible dato privado]"
                             else line
                         }
+                        .toList()
                         .takeLast(250)
                         .joinToString("\n")
                     val report = buildString {
