@@ -148,7 +148,6 @@ object TikTokProfileLookup {
                 .replace("\\u0026", "&")
                 .replace("\\\\/", "/")
                 .replace("\\/", "/")
-                .replace("\\\\"", "\"")
                 .replace("\\\"", "\"")
                 .replace("\\\\", "")
                 .replace("\\", "")
