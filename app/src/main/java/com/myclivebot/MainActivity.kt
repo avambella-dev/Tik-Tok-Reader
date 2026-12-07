@@ -974,7 +974,9 @@ private fun BotApp(
                         Modifier.fillMaxSize().then(if (showDjMusic) Modifier else Modifier.alpha(0f))
                     )
                     Column(
-                        Modifier.fillMaxSize(),
+                        Modifier.fillMaxSize().then(
+                            if (showSettings) Modifier.padding(horizontal = 14.dp, vertical = 12.dp) else Modifier
+                        ),
                         verticalArrangement = Arrangement.spacedBy(0.dp)
                     ) {
                     if (showDjMusic) {
