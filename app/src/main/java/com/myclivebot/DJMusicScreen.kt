@@ -246,36 +246,74 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                             Text("YouTube · Música para tu LIVE", color = palette.muted, style = MaterialTheme.typography.bodySmall)
                         }
                         Box {
+                            val accessArrowRotation by animateFloatAsState(
+                                targetValue = if (accessMenu) 180f else 0f,
+                                animationSpec = tween(220),
+                                label = "accessArrowRotation"
+                            )
                             Surface(
-                                color = Color.Transparent,
-                                shape = RoundedCornerShape(0.dp),
-                                border = BorderStroke(0.dp, Color.Transparent)
+                                color = Color.White.copy(alpha = if (accessMenu) .075f else .025f),
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.dp, palette.glassBorder.copy(alpha = if (accessMenu) .9f else .45f))
                             ) {
                                 TextButton(
-                                    onClick = { accessMenu = true },
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 5.dp),
+                                    onClick = { accessMenu = !accessMenu },
+                                    contentPadding = PaddingValues(horizontal = 11.dp, vertical = 7.dp),
                                     colors = ButtonDefaults.textButtonColors(contentColor = palette.secondary)
                                 ) {
-                                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                         Text("ACCESO", style = MaterialTheme.typography.labelSmall, color = palette.muted)
-                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            Text(when { state.moderatorsOnly -> "Moderadores"; state.followersOnly -> "Seguidores"; else -> "Todos" }, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                                            Icon(Icons.Default.ExpandMore, contentDescription = "Cambiar acceso", modifier = Modifier.size(18.dp))
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            Text(
+                                                when { state.moderatorsOnly -> "Moderadores"; state.followersOnly -> "Seguidores"; else -> "Todos" },
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.animateContentSize()
+                                            )
+                                            Icon(
+                                                Icons.Default.ExpandMore,
+                                                contentDescription = "Cambiar acceso",
+                                                modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = accessArrowRotation }
+                                            )
                                         }
                                     }
                                 }
                             }
-                            DropdownMenu(expanded = accessMenu, onDismissRequest = { accessMenu = false }) {
+                            DropdownMenu(
+                                expanded = accessMenu,
+                                onDismissRequest = { accessMenu = false },
+                                modifier = Modifier.heightIn(max = 210.dp).verticalScroll(rememberScrollState()).animateContentSize(),
+                                shape = RoundedCornerShape(18.dp),
+                                containerColor = palette.panel,
+                                tonalElevation = 10.dp,
+                                shadowElevation = 12.dp,
+                                border = BorderStroke(1.dp, palette.glassBorder)
+                            ) {
                                 DropdownMenuItem(
-                                    text = { Text("Todos") },
+                                    text = {
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                            Text("Todos", modifier = Modifier.weight(1f))
+                                            if (!state.moderatorsOnly && !state.followersOnly) Text("✓", color = palette.secondary, fontWeight = FontWeight.Bold)
+                                        }
+                                    },
                                     onClick = { DjMusicController.setFollowersOnly(false); accessMenu = false }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Solo modo seguidores") },
+                                    text = {
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                            Text("Solo modo seguidores", modifier = Modifier.weight(1f))
+                                            if (state.followersOnly && !state.moderatorsOnly) Text("✓", color = palette.secondary, fontWeight = FontWeight.Bold)
+                                        }
+                                    },
                                     onClick = { DjMusicController.setFollowersOnly(true); accessMenu = false }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Solo Moderadores") },
+                                    text = {
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                            Text("Solo Moderadores", modifier = Modifier.weight(1f))
+                                            if (state.moderatorsOnly) Text("✓", color = palette.secondary, fontWeight = FontWeight.Bold)
+                                        }
+                                    },
                                     onClick = { DjMusicController.setModeratorsOnly(true); accessMenu = false }
                                 )
                             }
