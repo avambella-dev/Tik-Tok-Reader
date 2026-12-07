@@ -1080,9 +1080,7 @@ private fun BotApp(
                         Modifier.fillMaxSize().then(if (showDjMusic) Modifier else Modifier.alpha(0f))
                     )
                     Column(
-                        Modifier.fillMaxSize().then(
-                            if (showSettings) Modifier.padding(horizontal = 14.dp, vertical = 12.dp) else Modifier
-                        ),
+                        Modifier.fillMaxSize(),
                         verticalArrangement = Arrangement.spacedBy(0.dp)
                     ) {
                     if (showDjMusic) {
@@ -1356,46 +1354,42 @@ private fun BotApp(
                     } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                     item {
                         SectionHeader("01", "Apariencia y temas", "Personaliza el estilo visual de toda la aplicación")
                     }
                     item {
                         GlassCard {
-                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                 Text("TEMAS DISPONIBLES", color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
-                                AppThemePresets.all.chunked(2).forEach { themeRow ->
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        themeRow.forEach { theme ->
-                                            val isSelected = selectedThemeId == theme.id
-                                            Surface(
-                                                onClick = {
-                                                    selectedThemeId = theme.id
-                                                    prefs.edit().putString("appearance_theme", theme.id).apply()
-                                                },
-                                                modifier = Modifier.weight(1f).heightIn(min = 112.dp),
-                                                color = if (isSelected) theme.primary.copy(alpha = .13f) else Color.White.copy(alpha = .035f),
-                                                shape = RoundedCornerShape(16.dp),
-                                                border = androidx.compose.foundation.BorderStroke(
-                                                    if (isSelected) 1.5.dp else 1.dp,
-                                                    if (isSelected) theme.primary.copy(alpha = .72f) else theme.glassBorder.copy(alpha = .55f)
-                                                )
-                                            ) {
-                                                Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                        listOf(theme.background, theme.panel, theme.primary, theme.secondary).forEach { swatch ->
-                                                            Box(Modifier.size(13.dp).clip(RoundedCornerShape(50)).background(swatch))
-                                                        }
-                                                        Spacer(Modifier.weight(1f))
-                                                        if (isSelected) Icon(Icons.Default.CheckCircle, contentDescription = "Tema seleccionado", tint = theme.secondary, modifier = Modifier.size(17.dp))
-                                                    }
-                                                    Text(theme.name, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
-                                                    Text(theme.description, color = appTheme.muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
-                                                }
+                                AppThemePresets.all.forEach { theme ->
+                                    val isSelected = selectedThemeId == theme.id
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth()
+                                            .clip(RoundedCornerShape(13.dp))
+                                            .clickable {
+                                                selectedThemeId = theme.id
+                                                prefs.edit().putString("appearance_theme", theme.id).apply()
                                             }
+                                            .padding(horizontal = 5.dp, vertical = 9.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                            Text(theme.name, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                                            Text(theme.description, color = appTheme.muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
                                         }
-                                        if (themeRow.size == 1) Spacer(Modifier.weight(1f))
+                                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            listOf(theme.background, theme.panel, theme.primary, theme.secondary).forEach { swatch ->
+                                                Box(Modifier.size(13.dp).clip(CircleShape).background(swatch))
+                                            }
+                                            if (isSelected) Icon(Icons.Default.CheckCircle, contentDescription = "Tema seleccionado", tint = theme.secondary, modifier = Modifier.size(18.dp))
+                                        }
+                                    }
+                                    if (theme.id != AppThemePresets.all.last().id) {
+                                        HorizontalDivider(color = Color.White.copy(alpha = .07f))
                                     }
                                 }
                                 Text("La selección se guarda automáticamente y se aplica en Home, Settings y DJ Music.", color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
@@ -1403,11 +1397,11 @@ private fun BotApp(
                         }
                     }
                     item {
-                        SectionHeader("02", "Actualizar aplicación", "Descarga la última versión oficial sin salir de TikLBot")
+                        SectionHeader("02", "Actualizar aplicación", "Descarga la última versión oficial de Tik Tok Reader")
                     }
                     item {
                         GlassCard {
-                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Column(Modifier.padding(vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Default.SystemUpdate, contentDescription = null, tint = LocalAppThemeColors.current.secondary)
                                     Spacer(Modifier.width(9.dp))
@@ -1540,7 +1534,7 @@ private fun BotApp(
                     }
                     item {
                         GlassCard {
-                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Column(Modifier.padding(vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                     listOf("piper" to "Piper", "tikfinity" to "TikFinity", "edge" to "Edge", "tiktok" to "TikTok").forEach { (provider, label) ->
                                         Button(
@@ -2287,16 +2281,8 @@ private fun FloatingBottomNavigationItem(
 
 @Composable
 private fun GlassCard(content: @Composable ColumnScope.() -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth().shadow(14.dp, RoundedCornerShape(22.dp))
-            .border(1.dp, Brush.linearGradient(listOf(LocalAppThemeColors.current.primary.copy(alpha = .30f), LocalAppThemeColors.current.secondary.copy(alpha = .20f), Color.White.copy(alpha = .10f))), RoundedCornerShape(22.dp))
-            .animateContentSize(),
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = LocalAppThemeColors.current.panel,
-            contentColor = Color(0xFFF4F1FF)
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    Column(
+        modifier = Modifier.fillMaxWidth().animateContentSize(),
         content = content
     )
 }
@@ -2485,9 +2471,22 @@ private fun EditableStringList(
 
 @Composable
 private fun SettingSwitch(title: String, checked: Boolean, onChecked: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
-        Switch(checked = checked, onCheckedChange = onChecked)
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 42.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(
+            title,
+            modifier = Modifier.weight(1f),
+            fontWeight = FontWeight.Medium,
+            style = MaterialTheme.typography.bodyMedium
+        )
+        Switch(
+            checked = checked,
+            onCheckedChange = onChecked,
+            modifier = Modifier.height(38.dp)
+        )
     }
 }
 
