@@ -21,9 +21,14 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -43,8 +48,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
@@ -95,6 +98,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
     var result by remember { mutableStateOf<DjMusicTrack?>(null) }
     var searchResults by remember { mutableStateOf<List<DjMusicTrack>>(emptyList()) }
     val dragThresholdPx = with(LocalDensity.current) { 68.dp.toPx() }
+    val latestQueue by rememberUpdatedState(state.queue)
     var accessMenu by remember { mutableStateOf(false) }
     var playerPlaying by remember { mutableStateOf(false) }
     var playerReady by remember { mutableStateOf(false) }
@@ -314,7 +318,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                         )
                     )
                 }
-                Button(
+                Surface(
                     onClick = {
                         val query = searchText.trim()
                         if (query.isNotBlank()) {
@@ -323,12 +327,37 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                         }
                     },
                     enabled = searchText.isNotBlank() && !searching,
-                    modifier = Modifier.fillMaxWidth().height(48.dp).shadow(8.dp, RoundedCornerShape(15.dp)),
-                    shape = RoundedCornerShape(15.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = palette.primary, contentColor = Color.White)
+                    modifier = Modifier.fillMaxWidth().height(50.dp).shadow(10.dp, RoundedCornerShape(16.dp)),
+                    shape = RoundedCornerShape(16.dp),
+                    color = palette.primary,
+                    border = BorderStroke(1.dp, palette.secondary.copy(alpha = .38f))
                 ) {
-                    Icon(Icons.Default.PlayCircle, null, modifier = Modifier.size(21.dp))
-                    Text(if (searching) "BUSCANDO…" else "BUSCAR CANCIONES", fontWeight = FontWeight.Bold, letterSpacing = .35.sp)
+                    Box(
+                        Modifier.fillMaxSize().background(
+                            Brush.horizontalGradient(
+                                listOf(palette.primary.copy(alpha = .96f), palette.secondary.copy(alpha = .78f), palette.primary.copy(alpha = .96f))
+                            )
+                        ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(Icons.Default.PlayCircle, null, modifier = Modifier.size(22.dp), tint = Color.White)
+                            Spacer(Modifier.width(9.dp))
+                            Text(
+                                if (searching) "BUSCANDO…" else "BUSCAR CANCIONES",
+                                color = Color.White,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = .65.sp
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Surface(color = Color.White.copy(alpha = .16f), shape = RoundedCornerShape(50)) {
+                                Icon(Icons.Default.SkipNext, null, modifier = Modifier.padding(3.dp).size(15.dp), tint = Color.White)
+                            }
+                        }
+                    }
                 }
                 Surface(
                     color = palette.surfaceVariant.copy(alpha = .42f),
@@ -352,8 +381,26 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                         Text("Descubre canciones", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         Text("Elige una pista y llévala a tu cabina", color = palette.muted, style = MaterialTheme.typography.bodySmall)
                     }
-                    Surface(color = palette.secondary.copy(alpha = .10f), shape = RoundedCornerShape(18.dp), border = BorderStroke(1.dp, palette.secondary.copy(alpha = .24f))) {
-                        Icon(Icons.Default.MusicNote, contentDescription = null, tint = palette.secondary, modifier = Modifier.padding(10.dp).size(20.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Surface(
+                            color = Color(0xFFFF0033).copy(alpha = .12f),
+                            shape = RoundedCornerShape(13.dp),
+                            border = BorderStroke(1.dp, Color(0xFFFF0033).copy(alpha = .28f))
+                        ) {
+                            YouTubeVectorMark(Modifier.padding(9.dp).size(23.dp))
+                        }
+                        IconButton(
+                            onClick = { searchResults = emptyList() },
+                            enabled = searchResults.isNotEmpty(),
+                            modifier = Modifier.size(38.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.DeleteOutline,
+                                contentDescription = "Limpiar resultados de búsqueda",
+                                tint = if (searchResults.isNotEmpty()) palette.secondary else palette.muted.copy(alpha = .35f),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
                 }
                 if (searching) {
@@ -657,110 +704,122 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                 } else {
                     state.queue.forEachIndexed { index, track ->
                         key(track.videoId) {
-                        var previousIndex by remember { mutableIntStateOf(index) }
-                        val placementOffset by animateDpAsState(
-                            targetValue = ((previousIndex - index) * 70).dp,
-                            animationSpec = tween(durationMillis = 320),
-                            label = "queue-track-position"
-                        )
-                        LaunchedEffect(index) { previousIndex = index }
-                        var coverRotationTarget by remember { mutableFloatStateOf(0f) }
-                        val coverRotation by animateFloatAsState(
-                            targetValue = coverRotationTarget,
-                            animationSpec = tween(durationMillis = 460),
-                            label = "queue-cover-rotation"
-                        )
-                        Surface(
-                            modifier = Modifier.fillMaxWidth()
-                                .offset(y = placementOffset)
-                                .animateContentSize(animationSpec = tween(280))
-                                .pointerInput(track.videoId, index, state.queue) {
-                                    var accumulated = 0f
-                                    detectDragGesturesAfterLongPress(
-                                        onDragEnd = { accumulated = 0f },
-                                        onDragCancel = { accumulated = 0f }
-                                    ) { change, dragAmount ->
-                                        change.consume()
-                                        accumulated += dragAmount.y
-                                        if (abs(accumulated) >= dragThresholdPx) {
-                                            val target = (index + if (accumulated > 0f) 1 else -1)
-                                                .coerceIn(state.queue.indices)
-                                            if (target != index) {
-                                                coverRotationTarget += if (accumulated > 0f) 180f else -180f
-                                                DjMusicController.moveQueueTrack(index, target)
-                                            }
-                                            accumulated = 0f
-                                        }
+                            var previousIndex by remember { mutableIntStateOf(index) }
+                            val placementOffset by animateDpAsState(
+                                targetValue = ((previousIndex - index) * 70).dp,
+                                animationSpec = tween(durationMillis = 320),
+                                label = "queue-track-position"
+                            )
+                            LaunchedEffect(index) { previousIndex = index }
+                            var coverRotationTarget by remember { mutableFloatStateOf(0f) }
+                            val coverRotation by animateFloatAsState(
+                                targetValue = coverRotationTarget,
+                                animationSpec = tween(durationMillis = 460),
+                                label = "queue-cover-rotation"
+                            )
+                            var isDragging by remember { mutableStateOf(false) }
+                            var dragOffsetPx by remember { mutableFloatStateOf(0f) }
+                            Surface(
+                                modifier = Modifier.fillMaxWidth()
+                                    .offset(y = if (isDragging) 0.dp else placementOffset)
+                                    .graphicsLayer {
+                                        translationY = if (isDragging) dragOffsetPx else 0f
+                                        rotationZ = if (isDragging) (dragOffsetPx / dragThresholdPx * 1.5f).coerceIn(-3f, 3f) else 0f
+                                        scaleX = if (isDragging) 1.025f else 1f
+                                        scaleY = if (isDragging) 1.025f else 1f
                                     }
-                                },
-                            color = Color.White.copy(alpha = .035f),
-                            shape = RoundedCornerShape(18.dp),
-                            border = BorderStroke(1.dp, palette.glassBorder.copy(alpha = .72f))
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                    Text(
-                                        (index + 1).toString().padStart(2, '0'),
-                                        color = palette.secondary,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Icon(Icons.Default.DragHandle, contentDescription = "Mantén pulsado para arrastrar", tint = palette.muted, modifier = Modifier.size(16.dp))
-                                }
-                                AsyncImage(
-                                    model = track.thumbnailUrl.ifBlank { "https://i.ytimg.com/vi/${track.videoId}/hqdefault.jpg" },
-                                    contentDescription = "Carátula de ${track.title}",
-                                    modifier = Modifier.size(54.dp, 42.dp)
-                                        .graphicsLayer { rotationY = coverRotation }
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .border(1.dp, palette.glassBorder, RoundedCornerShape(12.dp))
+                                    .animateContentSize(animationSpec = tween(220)),
+                                color = if (isDragging) palette.secondary.copy(alpha = .10f) else Color.White.copy(alpha = .035f),
+                                shape = RoundedCornerShape(18.dp),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isDragging) palette.secondary.copy(alpha = .72f) else palette.glassBorder.copy(alpha = .72f)
                                 )
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(track.title, maxLines = 2, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-                                    Text(
-                                        listOf(track.duration.ifBlank { "Duración desconocida" }, track.requestedBy).joinToString(" · "),
-                                        color = palette.muted,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        maxLines = 1
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                        Text(
+                                            (index + 1).toString().padStart(2, '0'),
+                                            color = palette.secondary,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Icon(
+                                            Icons.Default.DragHandle,
+                                            contentDescription = "Mantén pulsado y desliza para mover",
+                                            tint = if (isDragging) palette.secondary else palette.muted,
+                                            modifier = Modifier.size(22.dp).pointerInput(track.videoId) {
+                                                var currentIndex = latestQueue.indexOfFirst { it.videoId == track.videoId }.coerceAtLeast(0)
+                                                var accumulated = 0f
+                                                detectDragGesturesAfterLongPress(
+                                                    onDragStart = {
+                                                        currentIndex = latestQueue.indexOfFirst { it.videoId == track.videoId }.coerceAtLeast(0)
+                                                        accumulated = 0f
+                                                        dragOffsetPx = 0f
+                                                        isDragging = true
+                                                        coverRotationTarget += 360f
+                                                    },
+                                                    onDragEnd = {
+                                                        isDragging = false
+                                                        dragOffsetPx = 0f
+                                                    },
+                                                    onDragCancel = {
+                                                        isDragging = false
+                                                        dragOffsetPx = 0f
+                                                    }
+                                                ) { change, dragAmount ->
+                                                    change.consume()
+                                                    accumulated += dragAmount.y
+                                                    dragOffsetPx = accumulated
+                                                    while (accumulated >= dragThresholdPx && currentIndex < latestQueue.lastIndex) {
+                                                        DjMusicController.moveQueueTrack(currentIndex, currentIndex + 1)
+                                                        currentIndex += 1
+                                                        accumulated -= dragThresholdPx
+                                                        coverRotationTarget += 180f
+                                                    }
+                                                    while (accumulated <= -dragThresholdPx && currentIndex > 0) {
+                                                        DjMusicController.moveQueueTrack(currentIndex, currentIndex - 1)
+                                                        currentIndex -= 1
+                                                        accumulated += dragThresholdPx
+                                                        coverRotationTarget -= 180f
+                                                    }
+                                                    dragOffsetPx = accumulated
+                                                }
+                                            }
+                                        )
+                                    }
+                                    AsyncImage(
+                                        model = track.thumbnailUrl.ifBlank { "https://i.ytimg.com/vi/${track.videoId}/hqdefault.jpg" },
+                                        contentDescription = "Carátula de ${track.title}",
+                                        modifier = Modifier.size(54.dp, 42.dp)
+                                            .graphicsLayer { rotationY = coverRotation }
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .border(1.dp, palette.glassBorder, RoundedCornerShape(12.dp))
                                     )
-                                    Text(if (index == 0) "SIGUIENTE EN CABINA" else "EN ESPERA", color = palette.secondary.copy(alpha = .82f), style = MaterialTheme.typography.labelSmall)
-                                }
-                                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                                    IconButton(
-                                        onClick = {
-                                            coverRotationTarget += 180f
-                                            DjMusicController.moveQueueTrack(index, index - 1)
-                                        },
-                                        enabled = index > 0,
-                                        modifier = Modifier.size(29.dp)
-                                    ) {
-                                        Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Subir canción", tint = if (index > 0) palette.secondary else palette.muted.copy(alpha = .35f))
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(track.title, maxLines = 2, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            listOf(track.duration.ifBlank { "Duración desconocida" }, track.requestedBy).joinToString(" · "),
+                                            color = palette.muted,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            maxLines = 1
+                                        )
+                                        Text(if (index == 0) "SIGUIENTE EN CABINA" else "EN ESPERA", color = palette.secondary.copy(alpha = .82f), style = MaterialTheme.typography.labelSmall)
                                     }
-                                    IconButton(
-                                        onClick = {
-                                            coverRotationTarget -= 180f
-                                            DjMusicController.moveQueueTrack(index, index + 1)
-                                        },
-                                        enabled = index < state.queue.lastIndex,
-                                        modifier = Modifier.size(29.dp)
-                                    ) {
-                                        Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Bajar canción", tint = if (index < state.queue.lastIndex) palette.secondary else palette.muted.copy(alpha = .35f))
-                                    }
-                                }
-                                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                                    IconButton(onClick = { DjMusicController.playQueueTrackNow(index) }, modifier = Modifier.size(30.dp)) {
-                                        Icon(Icons.Default.PlayCircle, contentDescription = "Reproducir ahora: ${track.title}", tint = palette.secondary, modifier = Modifier.size(20.dp))
-                                    }
-                                    IconButton(onClick = { DjMusicController.removeQueueTrack(index) }, modifier = Modifier.size(30.dp)) {
-                                        Icon(Icons.Default.DeleteOutline, contentDescription = "Eliminar ${track.title} de la cola", tint = palette.muted, modifier = Modifier.size(19.dp))
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                                        IconButton(onClick = { DjMusicController.playQueueTrackNow(index) }, modifier = Modifier.size(30.dp)) {
+                                            Icon(Icons.Default.PlayCircle, contentDescription = "Reproducir ahora: ${track.title}", tint = palette.secondary, modifier = Modifier.size(20.dp))
+                                        }
+                                        IconButton(onClick = { DjMusicController.removeQueueTrack(index) }, modifier = Modifier.size(30.dp)) {
+                                            Icon(Icons.Default.DeleteOutline, contentDescription = "Eliminar ${track.title} de la cola", tint = palette.muted, modifier = Modifier.size(19.dp))
+                                        }
                                     }
                                 }
                             }
-                        }
                         }
                     }
                 }
@@ -925,6 +984,25 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
     )
 }
 
+
+@Composable
+private fun YouTubeVectorMark(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        drawRoundRect(
+            color = Color(0xFFFF0033),
+            topLeft = Offset.Zero,
+            size = Size(size.width, size.height),
+            cornerRadius = CornerRadius(size.height * .24f)
+        )
+        val play = Path().apply {
+            moveTo(size.width * .42f, size.height * .27f)
+            lineTo(size.width * .42f, size.height * .73f)
+            lineTo(size.width * .72f, size.height * .50f)
+            close()
+        }
+        drawPath(play, Color.White)
+    }
+}
 
 @Composable
 private fun DJShortcutLine(command: String, description: String) {
