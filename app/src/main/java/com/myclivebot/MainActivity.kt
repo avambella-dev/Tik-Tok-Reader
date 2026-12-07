@@ -631,7 +631,7 @@ private fun BotApp(
     var autoUpdateCheckPerformed by remember { mutableStateOf(false) }
     var diagnosticExportBusy by remember { mutableStateOf(false) }
     var diagnosticExportError by remember { mutableStateOf("") }
-    var appUpdateStatus by remember { mutableStateOf("Buscando actualizaciones oficiales…") }
+    var appUpdateStatus by remember { mutableStateOf(if (prefs.getBoolean("auto_update_check_on_open", true)) "Buscando actualizaciones oficiales…" else "Comprobación automática desactivada. Puedes comprobar manualmente.") }
     var appUpdateBusy by remember { mutableStateOf(false) }
     var showAppUpdateDialog by remember { mutableStateOf(false) }
     var downloadedUpdatePath by remember { mutableStateOf<String?>(null) }
@@ -1504,6 +1504,7 @@ private fun BotApp(
                                 SettingSwitch("Buscar actualizaciones al abrir", autoCheckUpdatesOnOpen) {
                                     autoCheckUpdatesOnOpen = it
                                     prefs.edit().putBoolean("auto_update_check_on_open", it).apply()
+                                    appUpdateStatus = if (it) "Comprobación automática activada." else "Comprobación automática desactivada. Puedes comprobar manualmente."
                                 }
                                 Text("Si lo desactivas, no aparecerá automáticamente el aviso de nueva versión. Puedes comprobarla manualmente cuando quieras.", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
                                 Button(
