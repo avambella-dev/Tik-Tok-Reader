@@ -282,7 +282,6 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                             DropdownMenu(
                                 expanded = accessMenu,
                                 onDismissRequest = { accessMenu = false },
-                                modifier = Modifier.heightIn(max = 210.dp).verticalScroll(rememberScrollState()).animateContentSize(),
                                 shape = RoundedCornerShape(18.dp),
                                 containerColor = palette.panel,
                                 tonalElevation = 10.dp,
