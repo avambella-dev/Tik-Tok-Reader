@@ -1,6 +1,8 @@
 package com.myclivebot
 
+import android.app.ActivityManager
 import android.content.Context
+import android.os.Build
 import android.os.Process
 import java.io.File
 import java.io.FileOutputStream
@@ -36,7 +38,8 @@ object DiagnosticsLogger {
 
     /** Returns recent local crash/exception reports, newest first, already privacy-filtered. */
     fun readRecentExceptions(context: Context): String {
-        val directory = reportsDirectory(context.applicationContext)
+        val appContext = context.applicationContext
+        val directory = reportsDirectory(appContext)
         val files = synchronized(lock) {
             directory.listFiles()
                 ?.filter { it.isFile && it.extension == "txt" }
@@ -44,11 +47,56 @@ object DiagnosticsLogger {
                 ?.take(MAX_REPORTS)
                 .orEmpty()
         }
-        if (files.isEmpty()) return "No se han registrado cierres inesperados ni excepciones."
-        return files.joinToString("\n\n") { file ->
+        val savedReports = files.joinToString("\n\n") { file ->
             runCatching { sanitize(file.readText()) }
                 .getOrElse { "No se pudo leer el informe local: ${it.javaClass.simpleName}" }
         }
+        val systemExits = readSystemExitHistory(appContext)
+        return listOf(savedReports, systemExits)
+            .filter { it.isNotBlank() }
+            .joinToString("\n\n")
+            .ifBlank { "No se han registrado cierres inesperados ni excepciones." }
+    }
+
+    /**
+     * Android 11+ keeps a small history of why the process last exited.
+     * This also helps identify ANRs and OS/native process termination that
+     * cannot be caught by a Kotlin uncaught-exception handler.
+     */
+    private fun readSystemExitHistory(context: Context): String {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return ""
+        return runCatching {
+            val activityManager = context.getSystemService(ActivityManager::class.java) ?: return@runCatching ""
+            val exits = activityManager.getHistoricalProcessExitReasons(context.packageName, 0, 5)
+            if (exits.isEmpty()) return@runCatching ""
+            buildString {
+                appendLine("HISTORIAL DE SALIDAS DEL SISTEMA (Android 11+)")
+                exits.forEach { exit ->
+                    val reason = when (exit.reason) {
+                        android.app.ApplicationExitInfo.REASON_ANR -> "ANR — aplicación sin responder"
+                        android.app.ApplicationExitInfo.REASON_CRASH -> "Cierre por excepción"
+                        android.app.ApplicationExitInfo.REASON_CRASH_NATIVE -> "Cierre nativo"
+                        android.app.ApplicationExitInfo.REASON_LOW_MEMORY -> "Terminación por memoria baja"
+                        android.app.ApplicationExitInfo.REASON_SIGNALED -> "Proceso terminado por señal"
+                        android.app.ApplicationExitInfo.REASON_EXIT_SELF -> "Salida solicitada por la aplicación"
+                        android.app.ApplicationExitInfo.REASON_USER_REQUESTED -> "Cierre solicitado por el usuario/sistema"
+                        android.app.ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "Uso excesivo de recursos"
+                        android.app.ApplicationExitInfo.REASON_DEPENDENCY_DIED -> "Dependencia del proceso finalizada"
+                        android.app.ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> "Error al inicializar el proceso"
+                        android.app.ApplicationExitInfo.REASON_PERMISSION_CHANGE -> "Cambio de permisos"
+                        android.app.ApplicationExitInfo.REASON_FREEZER -> "Proceso finalizado por el sistema"
+                        else -> "Otro motivo (código ${exit.reason})"
+                    }
+                    appendLine("Fecha: ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS Z", java.util.Locale.US).format(java.util.Date(exit.timestamp))}")
+                    appendLine("Motivo: $reason")
+                    appendLine("Proceso: ${exit.processName}")
+                    appendLine("Estado: ${exit.status}")
+                    appendLine("Descripción: ${exit.description ?: "(sin descripción)"}")
+                    appendLine("Memoria PSS/RSS: ${exit.pss} KB / ${exit.rss} KB")
+                    appendLine()
+                }
+            }
+        }.getOrElse { "No fue posible consultar el historial de salidas del sistema." }
     }
 
     private class DiagnosticsUncaughtExceptionHandler(
