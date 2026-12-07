@@ -586,8 +586,11 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                     ) { Text("+10 s", style = MaterialTheme.typography.labelLarge) }
                 }
                 Text("REPRODUCTOR OFICIAL DE YOUTUBE", color = palette.muted, style = MaterialTheme.typography.labelSmall)
-                AndroidView(
-                    modifier = Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(14.dp)),
+                Box(
+                    modifier = Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(14.dp))
+                ) {
+                    AndroidView(
+                        modifier = Modifier.fillMaxSize(),
                     factory = { context ->
                         WebView(context).apply {
                             settings.javaScriptEnabled = true
@@ -659,36 +662,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                             playerPlaying = false
                             playerReady = false
                             if (track == null) {
-                                view.loadDataWithBaseURL(
-                                    "https://com.myclivebot/",
-                                    """<!doctype html>
-                                    <html>
-                                    <head>
-                                      <meta name="viewport" content="width=device-width, initial-scale=1">
-                                      <style>
-                                        *{box-sizing:border-box}
-                                        html,body{width:100%;height:100%;margin:0;overflow:hidden;background:transparent}
-                                        body{display:grid;place-items:center;font-family:Arial,sans-serif}
-                                        .glass{
-                                          width:100%;height:100%;display:grid;place-items:center;overflow:hidden;
-                                          background:linear-gradient(135deg,rgba(13,15,23,.96),rgba(29,22,43,.94) 52%,rgba(12,28,31,.96));
-                                          border:1px solid rgba(255,255,255,.14);
-                                          box-shadow:inset 0 1px 0 rgba(255,255,255,.10);
-                                          -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)
-                                        }
-                                        .brand{
-                                          display:block;position:relative;z-index:1;width:100%;padding:0 12px;
-                                          color:#f4efff!important;-webkit-text-fill-color:#f4efff!important;
-                                          font-size:clamp(23px,6vw,34px);font-weight:800;letter-spacing:.045em;
-                                          line-height:1.2;text-align:center;white-space:normal;
-                                          text-shadow:0 2px 18px rgba(180,145,255,.28)
-                                        }
-                                      </style>
-                                    </head>
-                                    <body><div class="glass"><div class="brand">Tik Tok Reader</div></div></body>
-                                    </html>""",
-                                    "text/html", "UTF-8", null
-                                )
+                                view.loadUrl("about:blank")
                             } else {
                                 val muteJs = if (state.muted) "e.target.mute();" else "e.target.unMute();" 
                                 val html = "<!doctype html><html><head><meta name='referrer' content='strict-origin-when-cross-origin'></head><body style='margin:0;background:#000'><div id='player'></div><script src='https://www.youtube.com/iframe_api'></script><script>var player;function onYouTubeIframeAPIReady(){player=new YT.Player('player',{width:'100%',height:'220',videoId:'" + track.videoId + "',playerVars:{autoplay:1,playsinline:1,controls:1,rel:0,enablejsapi:1,origin:'https://com.myclivebot'},events:{onReady:function(e){e.target.setVolume(" + state.volume + ");" + muteJs + "TikLBotMusicPlayer.onPlayerReady();e.target.playVideo();},onStateChange:function(e){if(e.data===0)TikLBotMusicPlayer.onPlayerEnded();TikLBotMusicPlayer.onPlayerState(e.data);},onError:function(e){TikLBotMusicPlayer.onPlayerError(e.data);},onAutoplayBlocked:function(){TikLBotMusicPlayer.onAutoplayBlocked();}}});}function setVolume(v){if(player)player.setVolume(v);}function setMuted(v){if(player){if(v)player.mute();else player.unMute();}}function playPause(){if(player){if(player.getPlayerState()===1)player.pauseVideo();else{player.unMute();player.playVideo();}}}function seekBy(s){if(player)player.seekTo(Math.max(0,player.getCurrentTime()+s),true);}</script></body></html>"
@@ -701,7 +675,32 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                             )
                         }
                     }
-                )
+                    )
+                    if (state.currentTrack == null) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(
+                                            Color(0xFF0D0F17),
+                                            Color(0xFF1D162B),
+                                            Color(0xFF0C1C1F)
+                                        )
+                                    )
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Tik Tok Reader",
+                                color = Color(0xFFF4EFFF),
+                                fontSize = 28.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 1.2.sp
+                            )
+                        }
+                    }
+                }
             }
         }
 
