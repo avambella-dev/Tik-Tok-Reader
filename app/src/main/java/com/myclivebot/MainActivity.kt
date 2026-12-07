@@ -713,6 +713,7 @@ private fun BotApp(
                 }
                 showAppUpdateDialog = latest != null
             } catch (error: Exception) {
+                DiagnosticsLogger.recordException(context, "Comprobación de actualizaciones", error)
                 appUpdate = null
                 downloadedUpdatePath = null
                 showAppUpdateDialog = false
@@ -745,6 +746,7 @@ private fun BotApp(
                         .toList()
                         .takeLast(250)
                         .joinToString("\n")
+                    val exceptionReports = DiagnosticsLogger.readRecentExceptions(context)
                     val report = buildString {
                         appendLine("TIK TOK READER — INFORME DE DIAGNÓSTICO")
                         appendLine("Generado: ${System.currentTimeMillis()}")
@@ -758,7 +760,11 @@ private fun BotApp(
                         appendLine()
                         appendLine("PRIVACIDAD")
                         appendLine("Se filtran del registro líneas que contienen etiquetas habituales de nombres, comentarios, cookies o credenciales.")
+                        appendLine("Los informes de excepciones también se filtran y se guardan localmente en el almacenamiento privado de la app.")
                         appendLine("Revisa el archivo antes de compartirlo para confirmar que no contiene información que prefieras mantener privada.")
+                        appendLine()
+                        appendLine("CIERRES INESPERADOS Y EXCEPCIONES (hasta 10 informes)")
+                        appendLine(exceptionReports)
                         appendLine()
                         appendLine("REGISTRO RECIENTE DE LA APP (hasta 250 líneas)")
                         appendLine(sanitizedLogs.ifBlank { "No hay registros recientes disponibles." })
@@ -776,6 +782,7 @@ private fun BotApp(
                 }
                 context.startActivity(Intent.createChooser(shareIntent, "Compartir informe de diagnóstico"))
             } catch (error: Exception) {
+                DiagnosticsLogger.recordException(context, "Exportar informe de diagnóstico", error)
                 diagnosticExportError = "No se pudo generar el informe: ${error.message ?: "error desconocido"}"
             } finally {
                 diagnosticExportBusy = false
