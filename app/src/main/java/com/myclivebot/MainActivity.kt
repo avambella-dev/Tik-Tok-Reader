@@ -45,7 +45,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import coil.compose.AsyncImage
+import coil.compose.SubcomposeAsyncImage
 import coil.imageLoader
+import coil.request.CachePolicy
 import coil.request.ImageRequest
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -85,13 +87,16 @@ private data class LiveCommentUi(val id: String, val username: String, val messa
 private data class CustomCommandEntry(val title: String, val trigger: String, val response: String)
 
 private fun tikTokAvatarImageRequest(context: Context, url: String?): ImageRequest? {
-    val safeUrl = url?.takeIf { it.startsWith("https://") } ?: return null
+    val safeUrl = url?.trim()?.takeIf { it.startsWith("https://") } ?: return null
     return ImageRequest.Builder(context)
         .data(safeUrl)
         .setHeader("Referer", "https://www.tiktok.com/")
         .setHeader("User-Agent", "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/130.0 Mobile Safari/537.36")
-        .memoryCacheKey("tiktok-profile-avatar-v2:$safeUrl")
-        .diskCacheKey("tiktok-profile-avatar-v2:$safeUrl")
+        .memoryCacheKey("tiktok-profile-avatar-v3:$safeUrl")
+        .diskCacheKey("tiktok-profile-avatar-v3:$safeUrl")
+        .memoryCachePolicy(CachePolicy.ENABLED)
+        .diskCachePolicy(CachePolicy.ENABLED)
+        .networkCachePolicy(CachePolicy.ENABLED)
         .crossfade(true)
         .build()
 }
@@ -490,13 +495,26 @@ private fun BotApp(
     }
     LaunchedEffect(normalizedProfileUsername) {
         profileAvatarUrl = cachedProfileAvatar
+            ?: normalizedProfileUsername.takeIf { it.isNotBlank() }?.let { prefs.getString("profile_avatar_cache_$it", null) }
         profileIsLive = null
-        if (normalizedProfileUsername.isBlank()) profileLookupBusy = false else {
+        if (normalizedProfileUsername.isBlank()) {
+            profileLookupBusy = false
+        } else {
             profileLookupBusy = true
             delay(450)
             launch { profileIsLive = TikTokProfileLookup.fetchLiveStatus(normalizedProfileUsername) }
             val fetchedAvatar = TikTokProfileLookup.fetchAvatarUrl(normalizedProfileUsername)
-            if (fetchedAvatar != null) profileAvatarUrl = fetchedAvatar
+            if (!fetchedAvatar.isNullOrBlank()) {
+                profileAvatarUrl = fetchedAvatar
+                prefs.edit().putString("profile_avatar_cache_$normalizedProfileUsername", fetchedAvatar).apply()
+                if (recentUsernames.any { it.equals(normalizedProfileUsername, true) }) {
+                    recentAvatarUrls = recentAvatarUrls + (normalizedProfileUsername to fetchedAvatar)
+                    prefs.edit().putStringSet(
+                        "recent_user_avatars",
+                        recentAvatarUrls.map { (name, avatar) -> "$name\t$avatar" }.toSet()
+                    ).apply()
+                }
+            }
             profileLookupBusy = false
         }
     }
@@ -956,116 +974,203 @@ private fun BotApp(
                         Modifier.fillMaxSize().then(if (showDjMusic) Modifier else Modifier.alpha(0f))
                     )
                     Column(
-                        Modifier.fillMaxSize().then(if (showDjMusic || showSettings) Modifier else Modifier.verticalScroll(homeScrollState)).padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                        Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(0.dp)
                     ) {
                     if (showDjMusic) {
                         Spacer(Modifier.fillMaxSize())
                     } else if (!showSettings) {
-                    GlassCard {
-                        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(LocalAppThemeColors.current.primary.copy(alpha = .18f)).border(1.dp, LocalAppThemeColors.current.primary.copy(alpha = .5f), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Default.GraphicEq, null, tint = LocalAppThemeColors.current.primary)
-                                }
-                                Column(Modifier.weight(1f)) {
-                                    Text("CENTRO DE CONTROL", style = MaterialTheme.typography.labelSmall, color = LocalAppThemeColors.current.secondary, letterSpacing = 1.4.sp)
-                                    Text("Estado del lector", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                }
-                                Box(Modifier.size(11.dp).graphicsLayer { scaleX = pulse; scaleY = pulse }.clip(RoundedCornerShape(50)).background(if (connected) LocalAppThemeColors.current.secondary else LocalAppThemeColors.current.primary))
-                            }
-                            Text(status, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-                            Text("Lee el chat público del LIVE y convierte los comentarios en voz en tu dispositivo.", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Button(
-                                    onClick = {
-                                        val clean = selectedProfileUsername.trim().removePrefix("@").substringBefore("/")
-                                        when {
-                                            clean.isBlank() -> status = "Agrega y selecciona un perfil de TikTok"
-                                            !selectedProviderReady -> status = "Descarga primero la voz seleccionada"
-                                            else -> onStart(clean, buildReaderSettings())
-                                        }
-                                    },
-                                    modifier = Modifier.weight(1f).height(54.dp),
-                                    enabled = !downloading,
-                                    shape = RoundedCornerShape(17.dp)
-                                ) { Icon(Icons.Default.PlayArrow, null); Text(" INICIAR", fontWeight = FontWeight.Bold) }
-                                OutlinedButton(onClick = { onStop(); status = "Detenido" }, modifier = Modifier.weight(1f).height(54.dp), shape = RoundedCornerShape(17.dp)) {
-                                    Icon(Icons.Default.Stop, null); Text(" DETENER", fontWeight = FontWeight.Bold)
-                                }
-                            }
-                            HorizontalDivider(color = Color.White.copy(alpha = .09f))
-                        }
-                    }
-
-                    SectionHeader("01", "Conexión TikTok LIVE", "Agrega perfiles a tu selector superior")
-                    GlassCard {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Surface(modifier = Modifier.size(42.dp), shape = RoundedCornerShape(13.dp), color = appTheme.primary.copy(alpha = .14f)) {
-                                    Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.PersonAddAlt1, null, tint = appTheme.primary) }
-                                }
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text("Añadir una cuenta", color = Color.White, fontWeight = FontWeight.Bold)
-                                    Text("Busca el usuario y agrégalo a tu bandeja de perfiles.", color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
-                                }
-                            }
-                            OutlinedTextField(
-                                value = username,
-                                onValueChange = { username = it },
-                                label = { Text("Usuario de TikTok") },
-                                placeholder = { Text("@ejemplo_usuario") },
-                                leadingIcon = { Icon(Icons.Default.Search, null, tint = appTheme.secondary) },
-                                trailingIcon = { if (username.isNotBlank()) IconButton(onClick = { username = "" }) { Icon(Icons.Default.Close, contentDescription = "Limpiar búsqueda") } },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(16.dp)
-                            )
-                            if (normalizedProfileUsername.isNotBlank()) {
-                                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = Color.White.copy(alpha = .045f), border = androidx.compose.foundation.BorderStroke(1.dp, appTheme.primary.copy(alpha = .25f))) {
-                                    Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                        AsyncImage(model = tikTokAvatarImageRequest(context, profileAvatarUrl), contentDescription = "Avatar de @$normalizedProfileUsername", modifier = Modifier.size(58.dp).clip(CircleShape).background(appTheme.surfaceVariant), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            Text(
-                    text = "@$normalizedProfileUsername",
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                )
-                                            Text(when { profileLookupBusy -> "Buscando perfil…"; profileIsLive == true -> "● EN LIVE AHORA"; profileIsLive == false -> "FUERA DE LIVE"; else -> "Perfil listo para agregar" }, color = if (profileIsLive == true) Color(0xFFFF5555) else appTheme.muted, style = MaterialTheme.typography.labelSmall)
-                                        }
-                                        FilledTonalIconButton(
-                                            onClick = { saveRecentProfile(normalizedProfileUsername, profileAvatarUrl) },
-                                            enabled = !profileLookupBusy && !recentUsernames.any { it.equals(normalizedProfileUsername, true) } && recentUsernames.size < 8,
-                                            modifier = Modifier.size(42.dp),
-                                            shape = RoundedCornerShape(13.dp),
-                                            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                                containerColor = Color(0xFF64D9C5),
-                                                contentColor = Color(0xFF10201F),
-                                                disabledContainerColor = Color.White.copy(alpha = .07f),
-                                                disabledContentColor = appTheme.muted
-                                            )
+                        Surface(
+                            modifier = Modifier.fillMaxSize().padding(8.dp),
+                            shape = RoundedCornerShape(26.dp),
+                            color = appTheme.panel.copy(alpha = .82f),
+                            border = androidx.compose.foundation.BorderStroke(
+                                1.dp,
+                                Brush.linearGradient(
+                                    listOf(
+                                        appTheme.primary.copy(alpha = .42f),
+                                        appTheme.secondary.copy(alpha = .22f),
+                                        Color.White.copy(alpha = .08f)
+                                    )
+                                )
+                            ),
+                            shadowElevation = 0.dp
+                        ) {
+                            Column(
+                                Modifier.fillMaxSize().verticalScroll(homeScrollState).padding(horizontal = 18.dp, vertical = 20.dp),
+                                verticalArrangement = Arrangement.spacedBy(19.dp)
+                            ) {
+                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Box(
+                                            Modifier.size(42.dp).clip(RoundedCornerShape(14.dp))
+                                                .background(appTheme.primary.copy(alpha = .18f))
+                                                .border(1.dp, appTheme.primary.copy(alpha = .5f), RoundedCornerShape(14.dp)),
+                                            contentAlignment = Alignment.Center
                                         ) {
-                                            Icon(Icons.Default.Add, contentDescription = "Agregar perfil")
+                                            Icon(Icons.Default.GraphicEq, null, tint = appTheme.secondary)
+                                        }
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                            Text("CENTRO DE CONTROL", style = MaterialTheme.typography.labelSmall, color = appTheme.secondary, letterSpacing = 1.4.sp)
+                                            Text("Estado del lector", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                        }
+                                        Box(
+                                            Modifier.size(11.dp).graphicsLayer { scaleX = pulse; scaleY = pulse }
+                                                .clip(CircleShape)
+                                                .background(if (connected) appTheme.secondary else appTheme.primary)
+                                        )
+                                    }
+                                    Text(status, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        "Lee el chat público del LIVE y convierte los comentarios en voz en tu dispositivo.",
+                                        color = appTheme.muted,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Button(
+                                            onClick = {
+                                                val clean = selectedProfileUsername.trim().removePrefix("@").substringBefore("/")
+                                                when {
+                                                    clean.isBlank() -> status = "Agrega y selecciona un perfil de TikTok"
+                                                    !selectedProviderReady -> status = "Descarga primero la voz seleccionada"
+                                                    else -> onStart(clean, buildReaderSettings())
+                                                }
+                                            },
+                                            modifier = Modifier.weight(1f).height(54.dp),
+                                            enabled = !downloading,
+                                            shape = RoundedCornerShape(17.dp)
+                                        ) {
+                                            Icon(Icons.Default.PlayArrow, null)
+                                            Text(" INICIAR", fontWeight = FontWeight.Bold)
+                                        }
+                                        OutlinedButton(
+                                            onClick = { onStop(); status = "Detenido" },
+                                            modifier = Modifier.weight(1f).height(54.dp),
+                                            shape = RoundedCornerShape(17.dp)
+                                        ) {
+                                            Icon(Icons.Default.Stop, null)
+                                            Text(" DETENER", fontWeight = FontWeight.Bold)
                                         }
                                     }
                                 }
-                                if (recentUsernames.any { it.equals(normalizedProfileUsername, true) }) Text("Este perfil ya está en tu bandeja.", color = appTheme.muted, style = MaterialTheme.typography.labelSmall)
-                            }
-                            Text("Tus perfiles guardados aparecen al tocar el avatar de la esquina superior. Los avatares se mantienen en caché.", color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
 
-                    LiveChatPanel(
-                        liveComments = liveComments,
-                        onSkipComment = onSkipComment,
-                        onClearChat = onClearChat,
-                        modifier = Modifier
-                    )
+                                HorizontalDivider(color = Color.White.copy(alpha = .10f))
+                                SectionHeader("01", "Conexión TikTok LIVE", "Agrega perfiles a tu selector superior")
+
+                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Surface(modifier = Modifier.size(42.dp), shape = RoundedCornerShape(13.dp), color = appTheme.primary.copy(alpha = .14f)) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(Icons.Default.PersonAddAlt1, null, tint = appTheme.secondary)
+                                            }
+                                        }
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text("Añadir una cuenta", color = Color.White, fontWeight = FontWeight.Bold)
+                                            Text("Busca el usuario y agrégalo a tu bandeja de perfiles.", color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
+                                        }
+                                    }
+                                    OutlinedTextField(
+                                        value = username,
+                                        onValueChange = { username = it },
+                                        label = { Text("Usuario de TikTok") },
+                                        placeholder = { Text("@ejemplo_usuario") },
+                                        leadingIcon = { Icon(Icons.Default.Search, null, tint = appTheme.secondary) },
+                                        trailingIcon = {
+                                            if (username.isNotBlank()) {
+                                                IconButton(onClick = { username = "" }) {
+                                                    Icon(Icons.Default.Close, contentDescription = "Limpiar búsqueda")
+                                                }
+                                            }
+                                        },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(16.dp),
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedBorderColor = appTheme.secondary,
+                                            unfocusedBorderColor = appTheme.glassBorder.copy(alpha = .75f),
+                                            focusedContainerColor = Color.White.copy(alpha = .045f),
+                                            unfocusedContainerColor = Color.White.copy(alpha = .025f),
+                                            cursorColor = appTheme.secondary
+                                        )
+                                    )
+                                    if (normalizedProfileUsername.isNotBlank()) {
+                                        Row(
+                                            Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                        ) {
+                                            SubcomposeAsyncImage(
+                                                model = tikTokAvatarImageRequest(context, profileAvatarUrl),
+                                                contentDescription = "Avatar de @$normalizedProfileUsername",
+                                                modifier = Modifier.size(58.dp).clip(CircleShape)
+                                                    .background(appTheme.surfaceVariant),
+                                                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                                loading = {
+                                                    Icon(Icons.Default.AccountCircle, null, tint = appTheme.secondary, modifier = Modifier.fillMaxSize())
+                                                },
+                                                error = {
+                                                    Icon(Icons.Default.AccountCircle, null, tint = appTheme.secondary, modifier = Modifier.fillMaxSize())
+                                                }
+                                            )
+                                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                Text(
+                                                    "@$normalizedProfileUsername",
+                                                    color = Color.White,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    when {
+                                                        profileLookupBusy -> "Buscando perfil…"
+                                                        profileIsLive == true -> "● EN LIVE AHORA"
+                                                        profileIsLive == false -> "FUERA DE LIVE"
+                                                        else -> "Perfil listo para agregar"
+                                                    },
+                                                    color = if (profileIsLive == true) Color(0xFFFF5555) else appTheme.muted,
+                                                    style = MaterialTheme.typography.labelSmall
+                                                )
+                                            }
+                                            FilledTonalIconButton(
+                                                onClick = { saveRecentProfile(normalizedProfileUsername, profileAvatarUrl) },
+                                                enabled = !profileLookupBusy &&
+                                                    !recentUsernames.any { it.equals(normalizedProfileUsername, true) } &&
+                                                    recentUsernames.size < 8,
+                                                modifier = Modifier.size(42.dp),
+                                                shape = RoundedCornerShape(13.dp),
+                                                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                                    containerColor = Color(0xFF64D9C5),
+                                                    contentColor = Color(0xFF10201F),
+                                                    disabledContainerColor = Color.White.copy(alpha = .07f),
+                                                    disabledContentColor = appTheme.muted
+                                                )
+                                            ) {
+                                                Icon(Icons.Default.Add, contentDescription = "Agregar perfil")
+                                            }
+                                        }
+                                        if (recentUsernames.any { it.equals(normalizedProfileUsername, true) }) {
+                                            Text("Este perfil ya está en tu bandeja.", color = appTheme.muted, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
+                                    Text(
+                                        "Tus perfiles guardados aparecen al tocar el avatar de la esquina superior. Las fotos se conservan en caché.",
+                                        color = appTheme.muted,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+
+                                HorizontalDivider(color = Color.White.copy(alpha = .10f))
+                                LiveChatPanel(
+                                    liveComments = liveComments,
+                                    onSkipComment = onSkipComment,
+                                    onClearChat = onClearChat,
+                                    modifier = Modifier
+                                )
+                            }
+                        }
                     } else {
-                    LazyColumn(
+
                         modifier = Modifier.fillMaxSize(),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
