@@ -211,8 +211,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Surface(
-            modifier = Modifier.fillMaxWidth()
-                ,
+            modifier = Modifier.fillMaxWidth(),
             color = Color.Transparent,
             shape = RoundedCornerShape(0.dp),
             shadowElevation = 0.dp,
