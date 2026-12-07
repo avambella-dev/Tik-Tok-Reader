@@ -635,12 +635,12 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
             }
         }
 
-        Surface(color = palette.panel.copy(alpha = .88f), shape = RoundedCornerShape(26.dp), shadowElevation = 18.dp, border = BorderStroke(1.dp, palette.glassBorder.copy(alpha = .9f))) {
+        Surface(color = palette.panel.copy(alpha = .88f), shape = RoundedCornerShape(21.dp), shadowElevation = 12.dp, border = BorderStroke(1.dp, palette.glassBorder.copy(alpha = .9f))) {
             Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("GESTIÓN DE CABINA", color = palette.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
-                        Text("Tu lista de espera", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        Text("Tu lista de espera", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         Text("Organiza el orden de las próximas canciones", color = palette.muted, style = MaterialTheme.typography.bodySmall)
                     }
                     Surface(color = palette.primary.copy(alpha = .12f), shape = RoundedCornerShape(50), border = BorderStroke(1.dp, palette.glassBorder)) {
@@ -659,7 +659,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                         key(track.videoId) {
                         var previousIndex by remember { mutableIntStateOf(index) }
                         val placementOffset by animateDpAsState(
-                            targetValue = ((previousIndex - index) * 88).dp,
+                            targetValue = ((previousIndex - index) * 70).dp,
                             animationSpec = tween(durationMillis = 320),
                             label = "queue-track-position"
                         )
@@ -746,7 +746,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                                             DjMusicController.moveQueueTrack(index, index + 1)
                                         },
                                         enabled = index < state.queue.lastIndex,
-                                        modifier = Modifier.size(32.dp)
+                                        modifier = Modifier.size(29.dp)
                                     ) {
                                         Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Bajar canción", tint = if (index < state.queue.lastIndex) palette.secondary else palette.muted.copy(alpha = .35f))
                                     }
@@ -755,7 +755,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                                     IconButton(onClick = { DjMusicController.playQueueTrackNow(index) }, modifier = Modifier.size(30.dp)) {
                                         Icon(Icons.Default.PlayCircle, contentDescription = "Reproducir ahora: ${track.title}", tint = palette.secondary, modifier = Modifier.size(20.dp))
                                     }
-                                    IconButton(onClick = { DjMusicController.removeQueueTrack(index) }, modifier = Modifier.size(34.dp)) {
+                                    IconButton(onClick = { DjMusicController.removeQueueTrack(index) }, modifier = Modifier.size(30.dp)) {
                                         Icon(Icons.Default.DeleteOutline, contentDescription = "Eliminar ${track.title} de la cola", tint = palette.muted, modifier = Modifier.size(19.dp))
                                     }
                                 }
@@ -932,7 +932,7 @@ private fun DJShortcutLine(command: String, description: String) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(11.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Surface(
             color = palette.secondary.copy(alpha = .12f),
@@ -941,7 +941,7 @@ private fun DJShortcutLine(command: String, description: String) {
         ) {
             Text(
                 command,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
                 color = palette.secondary,
                 fontWeight = FontWeight.ExtraBold,
                 style = MaterialTheme.typography.labelLarge
