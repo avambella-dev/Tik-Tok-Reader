@@ -1201,7 +1201,7 @@ private fun BotApp(
                                 }
                             }
                         }
-                    else {
+                    } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
