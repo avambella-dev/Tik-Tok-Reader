@@ -849,13 +849,19 @@ private fun BotApp(
                         title = {
                             Text(
                                 "Tik Tok Reader",
+                                modifier = Modifier.graphicsLayer {
+                                    val motion = gradientPhase - .5f
+                                    rotationZ = motion * 1.1f
+                                    scaleX = 1f + (gradientPhase * .012f)
+                                    scaleY = 1f + (gradientPhase * .012f)
+                                },
                                 maxLines = 1,
                                 softWrap = false,
                                 fontWeight = FontWeight.Black,
-                                letterSpacing = .2.sp,
+                                letterSpacing = .35.sp,
                                 style = MaterialTheme.typography.titleMedium.copy(
                                     brush = Brush.linearGradient(
-                                        colors = listOf(Color(0xFFFE2C55), Color.White, Color(0xFF25F4EE), Color.White),
+                                        colors = listOf(Color(0xFF8B5CF6), Color(0xFFE9D5FF), Color(0xFFA855F7), Color(0xFFD8B4FE)),
                                         start = Offset(gradientPhase * 520f, 0f),
                                         end = Offset(gradientPhase * 520f + 420f, 0f)
                                     )
@@ -1187,7 +1193,13 @@ private fun BotApp(
                                         ) {
                                             Box(
                                                 Modifier.fillMaxSize().background(
-                                                    Brush.linearGradient(listOf(Color(0xFF147E70), Color(0xFF35BDA5), Color(0xFF176F65)))
+                                                    Brush.linearGradient(
+                                                        listOf(
+                                                            appTheme.primary.copy(alpha = .96f),
+                                                            appTheme.secondary.copy(alpha = .98f),
+                                                            appTheme.primary.copy(alpha = .88f)
+                                                        )
+                                                    )
                                                 ),
                                                 contentAlignment = Alignment.Center
                                             ) {
