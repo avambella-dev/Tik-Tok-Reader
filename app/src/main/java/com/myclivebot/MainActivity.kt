@@ -982,49 +982,76 @@ private fun BotApp(
                     if (showDjMusic) {
                         Spacer(Modifier.fillMaxSize())
                     } else if (!showSettings) {
-                        Surface(
-                            modifier = Modifier.fillMaxSize().padding(8.dp),
-                            shape = RoundedCornerShape(26.dp),
-                            color = appTheme.panel.copy(alpha = .82f),
-                            border = androidx.compose.foundation.BorderStroke(
-                                1.dp,
-                                Brush.linearGradient(
-                                    listOf(
-                                        appTheme.primary.copy(alpha = .42f),
-                                        appTheme.secondary.copy(alpha = .22f),
-                                        Color.White.copy(alpha = .08f)
+                        Box(Modifier.fillMaxSize()) {
+                            // Decorative 3D glass orbit: background-only, no impact on LIVE logic.
+                            Box(
+                                Modifier.align(Alignment.TopEnd).offset(x = 92.dp, y = (-58).dp)
+                                    .size(238.dp)
+                                    .graphicsLayer {
+                                        rotationZ = gradientPhase * 360f
+                                        rotationX = 58f
+                                        cameraDistance = 22f * density
+                                    }
+                                    .border(
+                                        1.dp,
+                                        Brush.sweepGradient(
+                                            listOf(
+                                                appTheme.secondary.copy(alpha = .02f),
+                                                appTheme.secondary.copy(alpha = .55f),
+                                                Color.White.copy(alpha = .16f),
+                                                appTheme.primary.copy(alpha = .52f),
+                                                appTheme.secondary.copy(alpha = .02f)
+                                            )
+                                        ),
+                                        CircleShape
                                     )
-                                )
-                            ),
-                            shadowElevation = 0.dp
-                        ) {
-                            Column(
-                                Modifier.fillMaxSize().verticalScroll(homeScrollState).padding(horizontal = 18.dp, vertical = 20.dp),
-                                verticalArrangement = Arrangement.spacedBy(19.dp)
                             ) {
-                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                                Box(
+                                    Modifier.align(Alignment.Center).size(174.dp)
+                                        .background(
+                                            Brush.radialGradient(
+                                                listOf(
+                                                    appTheme.secondary.copy(alpha = .23f),
+                                                    appTheme.primary.copy(alpha = .12f),
+                                                    Color.Transparent
+                                                )
+                                            ),
+                                            CircleShape
+                                        )
+                                        .border(1.dp, appTheme.secondary.copy(alpha = .12f), CircleShape)
+                                )
+                                Box(
+                                    Modifier.align(Alignment.Center).size(112.dp)
+                                        .background(
+                                            Brush.radialGradient(
+                                                listOf(Color.White.copy(alpha = .10f), appTheme.primary.copy(alpha = .09f), Color.Transparent)
+                                            ),
+                                            CircleShape
+                                        )
+                                )
+                            }
+                            Column(
+                                Modifier.fillMaxSize().verticalScroll(homeScrollState)
+                                    .padding(horizontal = 20.dp, vertical = 18.dp),
+                                verticalArrangement = Arrangement.spacedBy(22.dp)
+                            ) {
+                                // Immersive status header, laid directly over the screen background.
+                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Icon(Icons.Default.GraphicEq, null, tint = appTheme.secondary, modifier = Modifier.size(22.dp))
+                                        Text("TIK TOK READER  /  LIVE", color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+                                        Spacer(Modifier.weight(1f))
                                         Box(
-                                            Modifier.size(42.dp).clip(RoundedCornerShape(14.dp))
-                                                .background(appTheme.primary.copy(alpha = .18f))
-                                                .border(1.dp, appTheme.primary.copy(alpha = .5f), RoundedCornerShape(14.dp)),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(Icons.Default.GraphicEq, null, tint = appTheme.secondary)
-                                        }
-                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                            Text("CENTRO DE CONTROL", style = MaterialTheme.typography.labelSmall, color = appTheme.secondary, letterSpacing = 1.4.sp)
-                                            Text("Estado del lector", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                        }
-                                        Box(
-                                            Modifier.size(11.dp).graphicsLayer { scaleX = pulse; scaleY = pulse }
+                                            Modifier.size(9.dp).graphicsLayer { scaleX = pulse; scaleY = pulse }
                                                 .clip(CircleShape)
                                                 .background(if (connected) appTheme.secondary else appTheme.primary)
                                         )
+                                        Text(if (connected) "ACTIVO" else "EN ESPERA", color = if (connected) appTheme.secondary else appTheme.muted, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                     }
-                                    Text(status, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                                    Text("Tu LIVE,\ntu voz.", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black, lineHeight = 38.sp)
+                                    Text(status, style = MaterialTheme.typography.titleSmall, color = appTheme.secondary, fontWeight = FontWeight.SemiBold)
                                     Text(
-                                        "Lee el chat público del LIVE y convierte los comentarios en voz en tu dispositivo.",
+                                        "Lee los comentarios del directo y conviértelos en voz en tiempo real.",
                                         color = appTheme.muted,
                                         style = MaterialTheme.typography.bodySmall
                                     )
@@ -1038,17 +1065,17 @@ private fun BotApp(
                                                     else -> onStart(clean, buildReaderSettings())
                                                 }
                                             },
-                                            modifier = Modifier.weight(1f).height(54.dp),
+                                            modifier = Modifier.weight(1f).height(52.dp),
                                             enabled = !downloading,
-                                            shape = RoundedCornerShape(17.dp)
+                                            shape = RoundedCornerShape(16.dp)
                                         ) {
                                             Icon(Icons.Default.PlayArrow, null)
                                             Text(" INICIAR", fontWeight = FontWeight.Bold)
                                         }
                                         OutlinedButton(
                                             onClick = { onStop(); status = "Detenido" },
-                                            modifier = Modifier.weight(1f).height(54.dp),
-                                            shape = RoundedCornerShape(17.dp)
+                                            modifier = Modifier.weight(1f).height(52.dp),
+                                            shape = RoundedCornerShape(16.dp)
                                         ) {
                                             Icon(Icons.Default.Stop, null)
                                             Text(" DETENER", fontWeight = FontWeight.Bold)
@@ -1056,20 +1083,15 @@ private fun BotApp(
                                     }
                                 }
 
-                                HorizontalDivider(color = Color.White.copy(alpha = .10f))
-                                SectionHeader("01", "Conexión TikTok LIVE", "Agrega perfiles a tu selector superior")
-
+                                // Profile search stays fully functional; only its presentation is simplified.
                                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        Surface(modifier = Modifier.size(42.dp), shape = RoundedCornerShape(13.dp), color = appTheme.primary.copy(alpha = .14f)) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                Icon(Icons.Default.PersonAddAlt1, null, tint = appTheme.secondary)
-                                            }
-                                        }
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                        Text("01", color = appTheme.secondary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Black)
                                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                            Text("Añadir una cuenta", color = Color.White, fontWeight = FontWeight.Bold)
-                                            Text("Busca el usuario y agrégalo a tu bandeja de perfiles.", color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
+                                            Text("Conexión TikTok LIVE", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                            Text("Busca y agrega un perfil", color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
                                         }
+                                        Icon(Icons.Default.PersonSearch, null, tint = appTheme.secondary, modifier = Modifier.size(23.dp))
                                     }
                                     OutlinedTextField(
                                         value = username,
@@ -1162,16 +1184,24 @@ private fun BotApp(
                                     )
                                 }
 
-                                HorizontalDivider(color = Color.White.copy(alpha = .10f))
-                                LiveChatPanel(
-                                    liveComments = liveComments,
-                                    onSkipComment = onSkipComment,
-                                    onClearChat = onClearChat,
-                                    modifier = Modifier
-                                )
+                                HorizontalDivider(color = Color.White.copy(alpha = .12f))
+                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                        Text("02", color = appTheme.secondary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Black)
+                                        Text("Chat en vivo", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                        Spacer(Modifier.weight(1f))
+                                        Icon(Icons.Default.Forum, null, tint = appTheme.secondary, modifier = Modifier.size(20.dp))
+                                    }
+                                    LiveChatPanel(
+                                        liveComments = liveComments,
+                                        onSkipComment = onSkipComment,
+                                        onClearChat = onClearChat,
+                                        modifier = Modifier
+                                    )
+                                }
                             }
                         }
-                    } else {
+                    else {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
