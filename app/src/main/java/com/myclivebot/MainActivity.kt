@@ -32,6 +32,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -62,6 +63,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
@@ -845,10 +847,20 @@ private fun BotApp(
                 topBar = {
                     TopAppBar(
                         title = {
-                            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                Text("TIK TOK READER", fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleSmall, letterSpacing = 1.1.sp)
-                                Text(when (speechProvider) { "tikfinity" -> "TIKFINITY API · CONTROL EN VIVO"; "edge" -> "EDGE-TTS · CONTROL EN VIVO"; "tiktok" -> "TIKTOK TTS · CONTROL EN VIVO"; else -> "PIPER OFFLINE · CONTROL EN VIVO" }, style = MaterialTheme.typography.labelSmall, color = LocalAppThemeColors.current.secondary, letterSpacing = .8.sp)
-                            }
+                            Text(
+                                "Tik Tok Reader",
+                                maxLines = 1,
+                                softWrap = false,
+                                fontWeight = FontWeight.Black,
+                                letterSpacing = .2.sp,
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    brush = Brush.linearGradient(
+                                        colors = listOf(Color(0xFFFE2C55), Color.White, Color(0xFF25F4EE), Color.White),
+                                        start = Offset(gradientPhase * 520f, 0f),
+                                        end = Offset(gradientPhase * 520f + 420f, 0f)
+                                    )
+                                )
+                            )
                         },
                         actions = {
                             val profileAvatarScale by animateFloatAsState(
@@ -864,19 +876,19 @@ private fun BotApp(
                                 Box {
                                     Surface(
                                         onClick = { connectionsMenuExpanded = !connectionsMenuExpanded },
-                                        modifier = Modifier.height(40.dp),
-                                        shape = RoundedCornerShape(14.dp),
-                                        color = Color.White.copy(alpha = .055f),
-                                        border = androidx.compose.foundation.BorderStroke(1.dp, appTheme.secondary.copy(alpha = .35f))
+                                        modifier = Modifier.size(36.dp),
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = Color.White.copy(alpha = .045f),
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, appTheme.secondary.copy(alpha = .28f)),
+                                        shadowElevation = 5.dp
                                     ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 11.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(7.dp)
-                                        ) {
-                                            Icon(Icons.Default.Hub, contentDescription = null, tint = appTheme.secondary, modifier = Modifier.size(18.dp))
-                                            Text("Conexiones", color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                                            Icon(Icons.Default.ExpandMore, contentDescription = null, tint = appTheme.muted, modifier = Modifier.size(16.dp))
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(Icons.Default.Hub, contentDescription = "Conexiones", tint = appTheme.secondary, modifier = Modifier.size(18.dp))
+                                            Box(
+                                                Modifier.align(Alignment.BottomEnd).padding(5.dp).size(5.dp)
+                                                    .clip(CircleShape).background(Color(0xFF36D6A0))
+                                                    .border(1.dp, appTheme.panel, CircleShape)
+                                            )
                                         }
                                     }
                                     DropdownMenu(
@@ -900,7 +912,7 @@ private fun BotApp(
                                         DropdownMenuItem(
                                             text = {
                                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                                    Icon(Icons.Default.MusicNote, null, tint = appTheme.secondary, modifier = Modifier.size(22.dp))
+                                                    Image(painterResource(R.drawable.platform_tiktok), contentDescription = "TikTok", modifier = Modifier.size(23.dp))
                                                     Text("TikTok", modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold)
                                                     Icon(Icons.Default.CheckCircle, null, tint = appTheme.secondary, modifier = Modifier.size(18.dp))
                                                 }
@@ -910,7 +922,7 @@ private fun BotApp(
                                         DropdownMenuItem(
                                             text = {
                                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                                    Icon(Icons.Default.ChatBubble, null, tint = appTheme.muted, modifier = Modifier.size(22.dp))
+                                                    Image(painterResource(R.drawable.platform_twitch), contentDescription = "Twitch", modifier = Modifier.size(23.dp))
                                                     Text("Twitch", modifier = Modifier.weight(1f), color = appTheme.muted)
                                                     Text("PRÓXIMAMENTE", color = appTheme.muted, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                                 }
@@ -921,7 +933,7 @@ private fun BotApp(
                                         DropdownMenuItem(
                                             text = {
                                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                                    Icon(Icons.Default.SportsEsports, null, tint = appTheme.muted, modifier = Modifier.size(22.dp))
+                                                    Image(painterResource(R.drawable.platform_kick), contentDescription = "Kick", modifier = Modifier.size(23.dp))
                                                     Text("Kick", modifier = Modifier.weight(1f), color = appTheme.muted)
                                                     Text("PRÓXIMAMENTE", color = appTheme.muted, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                                 }
@@ -932,7 +944,7 @@ private fun BotApp(
                                         DropdownMenuItem(
                                             text = {
                                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                                    Icon(Icons.Default.SmartDisplay, null, tint = appTheme.muted, modifier = Modifier.size(22.dp))
+                                                    Image(painterResource(R.drawable.platform_youtube), contentDescription = "YouTube", modifier = Modifier.size(23.dp))
                                                     Text("YouTube", modifier = Modifier.weight(1f), color = appTheme.muted)
                                                     Text("PRÓXIMAMENTE", color = appTheme.muted, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                                 }
@@ -1127,7 +1139,7 @@ private fun BotApp(
                                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                         Icon(Icons.Default.GraphicEq, null, tint = appTheme.secondary, modifier = Modifier.size(22.dp))
-                                        Text("TIK TOK READER  /  LIVE", color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+                                        Text("CENTRO DE CONTROL", color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
                                         Spacer(Modifier.weight(1f))
                                         Box(
                                             Modifier.size(9.dp).graphicsLayer { scaleX = pulse; scaleY = pulse }
@@ -1137,6 +1149,25 @@ private fun BotApp(
                                         Text(if (connected) "ACTIVO" else "EN ESPERA", color = if (connected) appTheme.secondary else appTheme.muted, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                     }
                                     Text(status, style = MaterialTheme.typography.titleSmall, color = appTheme.secondary, fontWeight = FontWeight.SemiBold)
+                                    Surface(
+                                        shape = RoundedCornerShape(7.dp),
+                                        color = Color(0xFFFF4655).copy(alpha = .13f),
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFF6474).copy(alpha = .34f))
+                                    ) {
+                                        Text(
+                                            when (speechProvider) {
+                                                "tikfinity" -> "TIKFINITY API · CONTROL EN VIVO"
+                                                "edge" -> "EDGE-TTS · CONTROL EN VIVO"
+                                                "tiktok" -> "TIKTOK TTS · CONTROL EN VIVO"
+                                                else -> "PIPER OFFLINE · CONTROL EN VIVO"
+                                            },
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                            color = Color(0xFFFF7884),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = .65.sp
+                                        )
+                                    }
                                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                         Surface(
                                             onClick = {
