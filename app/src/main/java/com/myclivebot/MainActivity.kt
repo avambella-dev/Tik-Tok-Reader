@@ -21,6 +21,8 @@ import android.os.Bundle
 import android.widget.ImageView
 import androidx.activity.ComponentActivity
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.core.content.FileProvider
+import android.content.ClipData
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
@@ -65,6 +67,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -623,6 +627,9 @@ private fun BotApp(
     var showComingSoonDialog by remember { mutableStateOf(false) }
     var comingSoonSection by remember { mutableStateOf("") }
     var appUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
+    var autoCheckUpdatesOnOpen by remember { mutableStateOf(prefs.getBoolean("auto_update_check_on_open", true)) }
+    var autoUpdateCheckPerformed by remember { mutableStateOf(false) }
+    var diagnosticExportBusy by remember { mutableStateOf(false) }
     var appUpdateStatus by remember { mutableStateOf("Buscando actualizaciones oficiales…") }
     var appUpdateBusy by remember { mutableStateOf(false) }
     var showAppUpdateDialog by remember { mutableStateOf(false) }
@@ -715,13 +722,73 @@ private fun BotApp(
         }
     }
 
+    fun exportDiagnosticReport() {
+        updateScope.launch {
+            diagnosticExportBusy = true
+            try {
+                val reportFile = withContext(Dispatchers.IO) {
+                    val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
+                    val recentLogs = runCatching {
+                        ProcessBuilder("logcat", "-d", "-t", "250", "--pid=${android.os.Process.myPid()}")
+                            .redirectErrorStream(true)
+                            .start()
+                            .inputStream.bufferedReader().use { it.readText() }
+                    }.getOrElse { "No fue posible leer el registro local: ${it.message ?: "acceso no disponible"}" }
+                    val sanitizedLogs = recentLogs.lineSequence()
+                        .map { line ->
+                            line.replace(
+                                Regex("""(?i)(authorization|cookie|ttwid|token|password|secret|webhook|api[_-]?key)(\s*[:=]\s*)[^\s,;]+"""),
+                                "$1$2[REDACTED]"
+                            )
+                        }
+                        .takeLast(250)
+                        .joinToString("\n")
+                    val report = buildString {
+                        appendLine("TIK TOK READER — INFORME DE DIAGNÓSTICO")
+                        appendLine("Generado: ${System.currentTimeMillis()}")
+                        appendLine("Aplicación: ${packageInfo.versionName} (${packageInfo.longVersionCode})")
+                        appendLine("Dispositivo: ${Build.MANUFACTURER} ${Build.MODEL}")
+                        appendLine("Android: ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})")
+                        appendLine("Estado LIVE: $status")
+                        appendLine("Proveedor de voz: $speechProvider")
+                        appendLine("Tema: $selectedThemeId")
+                        appendLine("Estado del actualizador: $appUpdateStatus")
+                        appendLine()
+                        appendLine("PRIVACIDAD")
+                        appendLine("Este informe no incluye nombres de usuario, comentarios del LIVE, cookies, contraseñas ni credenciales.")
+                        appendLine("Los valores sensibles detectados en el registro se sustituyen por [REDACTED].")
+                        appendLine()
+                        appendLine("REGISTRO RECIENTE DE LA APP (hasta 250 líneas)")
+                        appendLine(sanitizedLogs.ifBlank { "No hay registros recientes disponibles." })
+                    }
+                    val directory = File(context.cacheDir, "diagnostics").apply { mkdirs() }
+                    File(directory, "tik-tok-reader-diagnostico-${System.currentTimeMillis()}.txt").apply { writeText(report) }
+                }
+                val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", reportFile)
+                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, "Informe de diagnóstico — Tik Tok Reader")
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    clipData = ClipData.newUri(context.contentResolver, "Informe de diagnóstico", uri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(Intent.createChooser(shareIntent, "Compartir informe de diagnóstico"))
+            } catch (error: Exception) {
+                appUpdateStatus = "No se pudo generar el informe: ${error.message ?: "error desconocido"}"
+            } finally {
+                diagnosticExportBusy = false
+            }
+        }
+    }
+
     val updaterLifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     DisposableEffect(updaterLifecycleOwner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME && !appUpdateBusy) {
                 if (downloadedUpdatePath != null && (Build.VERSION.SDK_INT < 26 || context.packageManager.canRequestPackageInstalls())) {
                     startAppUpdate()
-                } else {
+                } else if (autoCheckUpdatesOnOpen && !autoUpdateCheckPerformed) {
+                    autoUpdateCheckPerformed = true
                     checkAppUpdateManually()
                 }
             }
@@ -847,23 +914,47 @@ private fun BotApp(
                 topBar = {
                     TopAppBar(
                         title = {
+                            var animatedBrandTitle by remember { mutableStateOf("Tik Tok Reader") }
+                            LaunchedEffect(Unit) {
+                                val target = "Tik Tok Reader"
+                                val alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+                                val random = kotlin.random.Random(System.currentTimeMillis())
+                                repeat(22) {
+                                    val chars = target.toCharArray()
+                                    repeat(5) {
+                                        val index = random.nextInt(chars.size)
+                                        if (chars[index] != ' ') chars[index] = alphabet[random.nextInt(alphabet.length)]
+                                    }
+                                    animatedBrandTitle = String(chars)
+                                    delay(42)
+                                }
+                                val revealed = target.toCharArray()
+                                val order = target.indices.filter { target[it] != ' ' }.shuffled(random)
+                                for (index in order) {
+                                    revealed[index] = target[index]
+                                    animatedBrandTitle = String(revealed)
+                                    delay(48)
+                                }
+                                animatedBrandTitle = target
+                            }
                             Text(
-                                "Tik Tok Reader",
+                                animatedBrandTitle,
                                 modifier = Modifier.graphicsLayer {
                                     val motion = gradientPhase - .5f
-                                    rotationZ = motion * 1.1f
-                                    scaleX = 1f + (gradientPhase * .012f)
-                                    scaleY = 1f + (gradientPhase * .012f)
+                                    rotationZ = motion * .65f
+                                    scaleX = 1f + (gradientPhase * .008f)
+                                    scaleY = 1f + (gradientPhase * .008f)
                                 },
                                 maxLines = 1,
                                 softWrap = false,
                                 fontWeight = FontWeight.Black,
-                                letterSpacing = .35.sp,
+                                letterSpacing = (-.45).sp,
                                 style = MaterialTheme.typography.titleMedium.copy(
-                                    brush = Brush.linearGradient(
-                                        colors = listOf(Color(0xFF8B5CF6), Color(0xFFE9D5FF), Color(0xFFA855F7), Color(0xFFD8B4FE)),
-                                        start = Offset(gradientPhase * 520f, 0f),
-                                        end = Offset(gradientPhase * 520f + 420f, 0f)
+                                    color = Color.White,
+                                    fontFamily = FontFamily.SansSerif,
+                                    shadow = Shadow(
+                                        color = Color(0xFF9B5CFF).copy(alpha = .45f + gradientPhase * .35f),
+                                        blurRadius = 7f + gradientPhase * 8f
                                     )
                                 )
                             )
@@ -1409,6 +1500,11 @@ private fun BotApp(
                                 }
                                 Text(appUpdate?.let { "Nueva versión ${it.versionName} (código ${it.versionCode})" } ?: if (appUpdateStatus.startsWith("No se pudo consultar")) "No se pudo comprobar la versión" else "Estado de actualización", fontWeight = FontWeight.SemiBold)
                                 Text(appUpdateStatus, color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                                SettingSwitch("Buscar actualizaciones al abrir", autoCheckUpdatesOnOpen) {
+                                    autoCheckUpdatesOnOpen = it
+                                    prefs.edit().putBoolean("auto_update_check_on_open", it).apply()
+                                }
+                                Text("Si lo desactivas, no aparecerá automáticamente el aviso de nueva versión. Puedes comprobarla manualmente cuando quieras.", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
                                 Button(
                                     onClick = { checkAppUpdateManually() },
                                     enabled = !appUpdateBusy,
@@ -1431,6 +1527,22 @@ private fun BotApp(
                                     }
                                 }
                                 Text("La descarga se verifica mediante SHA-256. Android mostrará su confirmación de instalación; los datos de la app se conservan si la firma coincide.", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                                HorizontalDivider(color = Color.White.copy(alpha = .09f))
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                    Icon(Icons.Default.BugReport, contentDescription = null, tint = LocalAppThemeColors.current.secondary)
+                                    Text("DIAGNÓSTICO PÚBLICO", color = LocalAppThemeColors.current.secondary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+                                }
+                                Text("Comparte el registro reciente de la app y los datos del dispositivo", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                                Button(
+                                    onClick = { exportDiagnosticReport() },
+                                    enabled = !diagnosticExportBusy,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(14.dp)
+                                ) {
+                                    if (diagnosticExportBusy) CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp)
+                                    else Icon(Icons.Default.IosShare, contentDescription = null)
+                                    Text(if (diagnosticExportBusy) "  GENERANDO INFORME…" else "  EXPORTAR INFORME DE DIAGNÓSTICO")
+                                }
                             }
                         }
                     }
