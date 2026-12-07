@@ -11,7 +11,9 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -40,6 +42,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
@@ -52,6 +56,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -650,8 +655,15 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                     }
                 } else {
                     state.queue.forEachIndexed { index, track ->
-                        Row(
+                        var coverRotationTarget by remember(track.videoId) { mutableFloatStateOf(0f) }
+                        val coverRotation by animateFloatAsState(
+                            targetValue = coverRotationTarget,
+                            animationSpec = tween(durationMillis = 460),
+                            label = "queue-cover-rotation"
+                        )
+                        Surface(
                             modifier = Modifier.fillMaxWidth()
+                                .animateContentSize(animationSpec = tween(280))
                                 .pointerInput(track.videoId, index, state.queue) {
                                     var accumulated = 0f
                                     detectDragGesturesAfterLongPress(
@@ -663,33 +675,80 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                                         if (abs(accumulated) >= dragThresholdPx) {
                                             val target = (index + if (accumulated > 0f) 1 else -1)
                                                 .coerceIn(state.queue.indices)
-                                            if (target != index) DjMusicController.moveQueueTrack(index, target)
+                                            if (target != index) {
+                                                coverRotationTarget += if (accumulated > 0f) 180f else -180f
+                                                DjMusicController.moveQueueTrack(index, target)
+                                            }
                                             accumulated = 0f
                                         }
                                     }
                                 },
-                            verticalAlignment = Alignment.CenterVertically
+                            color = Color.White.copy(alpha = .035f),
+                            shape = RoundedCornerShape(18.dp),
+                            border = BorderStroke(1.dp, palette.glassBorder.copy(alpha = .72f))
                         ) {
-                            Icon(Icons.Default.DragHandle, contentDescription = "Mantén pulsado para mover", tint = palette.muted)
-                            AsyncImage(
-                                model = track.thumbnailUrl.ifBlank { "https://i.ytimg.com/vi/${track.videoId}/hqdefault.jpg" },
-                                contentDescription = null,
-                                modifier = Modifier.size(58.dp, 44.dp).clip(RoundedCornerShape(11.dp)).border(1.dp, palette.glassBorder, RoundedCornerShape(11.dp))
-                            )
-                            Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
-                                Text("${index + 1}. ${track.title}", maxLines = 1, style = MaterialTheme.typography.bodySmall)
-                                Text(
-                                    listOf(track.duration.ifBlank { "Duración desconocida" }, track.requestedBy).joinToString(" · "),
-                                    color = palette.muted,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    maxLines = 1
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                    Text(
+                                        (index + 1).toString().padStart(2, '0'),
+                                        color = palette.secondary,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Icon(Icons.Default.DragHandle, contentDescription = "Mantén pulsado para arrastrar", tint = palette.muted, modifier = Modifier.size(18.dp))
+                                }
+                                AsyncImage(
+                                    model = track.thumbnailUrl.ifBlank { "https://i.ytimg.com/vi/${track.videoId}/hqdefault.jpg" },
+                                    contentDescription = "Carátula de ${track.title}",
+                                    modifier = Modifier.size(66.dp, 50.dp)
+                                        .graphicsLayer { rotationY = coverRotation }
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .border(1.dp, palette.glassBorder, RoundedCornerShape(12.dp))
                                 )
-                            }
-                            IconButton(onClick = { DjMusicController.playQueueTrackNow(index) }, modifier = Modifier.size(36.dp)) {
-                                Icon(Icons.Default.PlayCircle, contentDescription = "Reproducir ahora: ${track.title}", tint = palette.secondary)
-                            }
-                            IconButton(onClick = { DjMusicController.removeQueueTrack(index) }, modifier = Modifier.size(36.dp)) {
-                                Icon(Icons.Default.DeleteOutline, contentDescription = "Eliminar ${track.title} de la cola", tint = palette.muted)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(track.title, maxLines = 2, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        listOf(track.duration.ifBlank { "Duración desconocida" }, track.requestedBy).joinToString(" · "),
+                                        color = palette.muted,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1
+                                    )
+                                    Text(if (index == 0) "SIGUIENTE EN CABINA" else "EN ESPERA", color = palette.secondary.copy(alpha = .82f), style = MaterialTheme.typography.labelSmall)
+                                }
+                                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                                    IconButton(
+                                        onClick = {
+                                            coverRotationTarget += 180f
+                                            DjMusicController.moveQueueTrack(index, index - 1)
+                                        },
+                                        enabled = index > 0,
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Subir canción", tint = if (index > 0) palette.secondary else palette.muted.copy(alpha = .35f))
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            coverRotationTarget -= 180f
+                                            DjMusicController.moveQueueTrack(index, index + 1)
+                                        },
+                                        enabled = index < state.queue.lastIndex,
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Bajar canción", tint = if (index < state.queue.lastIndex) palette.secondary else palette.muted.copy(alpha = .35f))
+                                    }
+                                }
+                                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                                    IconButton(onClick = { DjMusicController.playQueueTrackNow(index) }, modifier = Modifier.size(34.dp)) {
+                                        Icon(Icons.Default.PlayCircle, contentDescription = "Reproducir ahora: ${track.title}", tint = palette.secondary, modifier = Modifier.size(20.dp))
+                                    }
+                                    IconButton(onClick = { DjMusicController.removeQueueTrack(index) }, modifier = Modifier.size(34.dp)) {
+                                        Icon(Icons.Default.DeleteOutline, contentDescription = "Eliminar ${track.title} de la cola", tint = palette.muted, modifier = Modifier.size(19.dp))
+                                    }
+                                }
                             }
                         }
                     }
