@@ -51,7 +51,7 @@ object DiagnosticsLogger {
             runCatching { sanitize(file.readText()) }
                 .getOrElse { "No se pudo leer el informe local: ${it.javaClass.simpleName}" }
         }
-        val systemExits = readSystemExitHistory(appContext)
+        val systemExits = sanitize(readSystemExitHistory(appContext))
         return listOf(savedReports, systemExits)
             .filter { it.isNotBlank() }
             .joinToString("\n\n")
