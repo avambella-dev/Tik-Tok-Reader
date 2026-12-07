@@ -484,6 +484,7 @@ private fun BotApp(
     var profileLookupBusy by remember { mutableStateOf(false) }
     var profileIsLive by remember { mutableStateOf<Boolean?>(null) }
     var profileMenuExpanded by remember { mutableStateOf(false) }
+    var connectionsMenuExpanded by remember { mutableStateOf(false) }
     val recentLiveStatuses = remember { mutableStateMapOf<String, Boolean?>() }
     val normalizedProfileUsername = username.trim().removePrefix("@").substringBefore("/").trim()
     val cachedProfileAvatar = recentAvatarUrls[normalizedProfileUsername]
@@ -855,9 +856,95 @@ private fun BotApp(
                                 animationSpec = tween(durationMillis = 180),
                                 label = "profileAvatarPress"
                             )
-                            Box {
+                            Row(
+                                modifier = Modifier.padding(end = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Box {
+                                    Surface(
+                                        onClick = { connectionsMenuExpanded = !connectionsMenuExpanded },
+                                        modifier = Modifier.height(40.dp),
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = Color.White.copy(alpha = .055f),
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, appTheme.secondary.copy(alpha = .35f))
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 11.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                        ) {
+                                            Icon(Icons.Default.Hub, contentDescription = null, tint = appTheme.secondary, modifier = Modifier.size(18.dp))
+                                            Text("Conexiones", color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                                            Icon(Icons.Default.ExpandMore, contentDescription = null, tint = appTheme.muted, modifier = Modifier.size(16.dp))
+                                        }
+                                    }
+                                    DropdownMenu(
+                                        expanded = connectionsMenuExpanded,
+                                        onDismissRequest = { connectionsMenuExpanded = false },
+                                        modifier = Modifier
+                                            .background(
+                                                Brush.linearGradient(listOf(appTheme.panel, appTheme.surfaceVariant, appTheme.panel)),
+                                                RoundedCornerShape(20.dp)
+                                            )
+                                            .border(1.dp, appTheme.secondary.copy(alpha = .25f), RoundedCornerShape(20.dp))
+                                    ) {
+                                        Row(
+                                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text("CONEXIONES", modifier = Modifier.weight(1f), color = appTheme.secondary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium, letterSpacing = 1.sp)
+                                            Text("PLATAFORMAS", color = appTheme.muted, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                        HorizontalDivider(color = Color.White.copy(alpha = .10f))
+                                        DropdownMenuItem(
+                                            text = {
+                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                                    Icon(Icons.Default.MusicNote, null, tint = appTheme.secondary, modifier = Modifier.size(22.dp))
+                                                    Text("TikTok", modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold)
+                                                    Icon(Icons.Default.CheckCircle, null, tint = appTheme.secondary, modifier = Modifier.size(18.dp))
+                                                }
+                                            },
+                                            onClick = { connectionsMenuExpanded = false }
+                                        )
+                                        DropdownMenuItem(
+                                            text = {
+                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                                    Icon(Icons.Default.ChatBubble, null, tint = appTheme.muted, modifier = Modifier.size(22.dp))
+                                                    Text("Twitch", modifier = Modifier.weight(1f), color = appTheme.muted)
+                                                    Text("PRÓXIMAMENTE", color = appTheme.muted, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                                }
+                                            },
+                                            enabled = false,
+                                            onClick = {}
+                                        )
+                                        DropdownMenuItem(
+                                            text = {
+                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                                    Icon(Icons.Default.SportsEsports, null, tint = appTheme.muted, modifier = Modifier.size(22.dp))
+                                                    Text("Kick", modifier = Modifier.weight(1f), color = appTheme.muted)
+                                                    Text("PRÓXIMAMENTE", color = appTheme.muted, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                                }
+                                            },
+                                            enabled = false,
+                                            onClick = {}
+                                        )
+                                        DropdownMenuItem(
+                                            text = {
+                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                                    Icon(Icons.Default.SmartDisplay, null, tint = appTheme.muted, modifier = Modifier.size(22.dp))
+                                                    Text("YouTube", modifier = Modifier.weight(1f), color = appTheme.muted)
+                                                    Text("PRÓXIMAMENTE", color = appTheme.muted, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                                }
+                                            },
+                                            enabled = false,
+                                            onClick = {}
+                                        )
+                                    }
+                                }
+                                Box {
                                 Surface(
-                                    modifier = Modifier.padding(end = 10.dp).size(44.dp)
+                                    modifier = Modifier.padding(end = 2.dp).size(44.dp)
                                         .graphicsLayer { scaleX = profileAvatarScale; scaleY = profileAvatarScale }
                                         .clickable { profileMenuExpanded = !profileMenuExpanded },
                                     shape = CircleShape,
@@ -923,6 +1010,7 @@ private fun BotApp(
                                             onClick = { selectedProfileUsername = recent; username = ""; profileMenuExpanded = false }
                                         )
                                     }
+                                }
                                 }
                             }
                         },
@@ -1035,8 +1123,8 @@ private fun BotApp(
                                     .padding(horizontal = 20.dp, vertical = 18.dp),
                                 verticalArrangement = Arrangement.spacedBy(22.dp)
                             ) {
-                                // Immersive status header, laid directly over the screen background.
-                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                // Home status and primary controls, kept directly on the full-screen background.
+                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                         Icon(Icons.Default.GraphicEq, null, tint = appTheme.secondary, modifier = Modifier.size(22.dp))
                                         Text("TIK TOK READER  /  LIVE", color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
@@ -1048,15 +1136,9 @@ private fun BotApp(
                                         )
                                         Text(if (connected) "ACTIVO" else "EN ESPERA", color = if (connected) appTheme.secondary else appTheme.muted, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                     }
-                                    Text("Tu LIVE,\ntu voz.", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black, lineHeight = 38.sp)
                                     Text(status, style = MaterialTheme.typography.titleSmall, color = appTheme.secondary, fontWeight = FontWeight.SemiBold)
-                                    Text(
-                                        "Lee los comentarios del directo y conviértelos en voz en tiempo real.",
-                                        color = appTheme.muted,
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
-                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        Button(
+                                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        Surface(
                                             onClick = {
                                                 val clean = selectedProfileUsername.trim().removePrefix("@").substringBefore("/")
                                                 when {
@@ -1065,20 +1147,47 @@ private fun BotApp(
                                                     else -> onStart(clean, buildReaderSettings())
                                                 }
                                             },
-                                            modifier = Modifier.weight(1f).height(52.dp),
+                                            modifier = Modifier.weight(1f).height(58.dp),
                                             enabled = !downloading,
-                                            shape = RoundedCornerShape(16.dp)
+                                            shape = RoundedCornerShape(18.dp),
+                                            color = Color.Transparent,
+                                            border = androidx.compose.foundation.BorderStroke(1.dp, appTheme.secondary.copy(alpha = .58f)),
+                                            shadowElevation = 12.dp
                                         ) {
-                                            Icon(Icons.Default.PlayArrow, null)
-                                            Text(" INICIAR", fontWeight = FontWeight.Bold)
+                                            Box(
+                                                Modifier.fillMaxSize().background(
+                                                    Brush.linearGradient(listOf(Color(0xFF147E70), Color(0xFF35BDA5), Color(0xFF176F65)))
+                                                ),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                                    Icon(Icons.Default.PlayArrow, null, tint = Color.White, modifier = Modifier.size(25.dp))
+                                                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                                        Text("INICIAR", color = Color.White, fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelLarge, letterSpacing = .8.sp)
+                                                        Text("Conectar LIVE", color = Color.White.copy(alpha = .78f), style = MaterialTheme.typography.labelSmall)
+                                                    }
+                                                }
+                                            }
                                         }
-                                        OutlinedButton(
+                                        Surface(
                                             onClick = { onStop(); status = "Detenido" },
-                                            modifier = Modifier.weight(1f).height(52.dp),
-                                            shape = RoundedCornerShape(16.dp)
+                                            modifier = Modifier.weight(1f).height(58.dp),
+                                            shape = RoundedCornerShape(18.dp),
+                                            color = Color.White.copy(alpha = .035f),
+                                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFF6474).copy(alpha = .48f))
                                         ) {
-                                            Icon(Icons.Default.Stop, null)
-                                            Text(" DETENER", fontWeight = FontWeight.Bold)
+                                            Row(
+                                                modifier = Modifier.fillMaxSize(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.Center
+                                            ) {
+                                                Icon(Icons.Default.StopCircle, null, tint = Color(0xFFFF7884), modifier = Modifier.size(24.dp))
+                                                Spacer(Modifier.width(9.dp))
+                                                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                                    Text("DETENER", color = Color.White, fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelLarge, letterSpacing = .8.sp)
+                                                    Text("Desconectar LIVE", color = appTheme.muted, style = MaterialTheme.typography.labelSmall)
+                                                }
+                                            }
                                         }
                                     }
                                 }
