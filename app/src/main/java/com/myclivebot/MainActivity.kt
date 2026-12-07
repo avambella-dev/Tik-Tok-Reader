@@ -1878,8 +1878,7 @@ private fun LiveChatPanel(
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionHeader("LIVE", "Comentarios del directo", "Mensajes recibidos en tiempo real")
-        GlassCard {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("CHAT EN VIVO", color = LocalAppThemeColors.current.secondary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
                     Spacer(Modifier.weight(1f))
@@ -1971,7 +1970,6 @@ private fun LiveChatPanel(
                         }
                     }
                 }
-            }
         }
     }
     }
