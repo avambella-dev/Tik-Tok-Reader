@@ -736,12 +736,11 @@ private fun BotApp(
                             .start()
                             .inputStream.bufferedReader().use { it.readText() }
                     }.getOrElse { "No fue posible leer el registro local: ${it.message ?: "acceso no disponible"}" }
+                    val sensitiveLogLine = Regex("""(?i)(comment|username|display.?name|avatar|cookie|ttwid|authorization|token|password|secret|webhook|api[_-]?key)""")
                     val sanitizedLogs = recentLogs.lineSequence()
                         .map { line ->
-                            line.replace(
-                                Regex("""(?i)(authorization|cookie|ttwid|token|password|secret|webhook|api[_-]?key)(\s*[:=]\s*)[^\s,;]+"""),
-                                "$1$2[REDACTED]"
-                            )
+                            if (sensitiveLogLine.containsMatchIn(line)) "[REDACTED — línea con posible dato privado]"
+                            else line
                         }
                         .takeLast(250)
                         .joinToString("\n")
@@ -757,8 +756,8 @@ private fun BotApp(
                         appendLine("Estado del actualizador: $appUpdateStatus")
                         appendLine()
                         appendLine("PRIVACIDAD")
-                        appendLine("Este informe no incluye nombres de usuario, comentarios del LIVE, cookies, contraseñas ni credenciales.")
-                        appendLine("Los valores sensibles detectados en el registro se sustituyen por [REDACTED].")
+                        appendLine("Se filtran del registro líneas que contienen etiquetas habituales de nombres, comentarios, cookies o credenciales.")
+                        appendLine("Revisa el archivo antes de compartirlo para confirmar que no contiene información que prefieras mantener privada.")
                         appendLine()
                         appendLine("REGISTRO RECIENTE DE LA APP (hasta 250 líneas)")
                         appendLine(sanitizedLogs.ifBlank { "No hay registros recientes disponibles." })
@@ -1542,7 +1541,7 @@ private fun BotApp(
                                     shape = RoundedCornerShape(14.dp)
                                 ) {
                                     if (diagnosticExportBusy) CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp)
-                                    else Icon(Icons.Default.IosShare, contentDescription = null)
+                                    else Icon(Icons.Default.Share, contentDescription = null)
                                     Text(if (diagnosticExportBusy) "  GENERANDO INFORME…" else "  EXPORTAR INFORME DE DIAGNÓSTICO")
                                 }
                                 if (diagnosticExportError.isNotBlank()) {
