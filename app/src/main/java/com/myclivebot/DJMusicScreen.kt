@@ -208,25 +208,24 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
 
     Column(
         modifier = modifier.verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Surface(
             modifier = Modifier.fillMaxWidth()
-                .shadow(12.dp, RoundedCornerShape(22.dp))
-                .border(1.dp, Brush.linearGradient(listOf(palette.secondary.copy(alpha = .52f), Color.White.copy(alpha = .10f), palette.primary.copy(alpha = .32f))), RoundedCornerShape(22.dp)),
-            color = Color(0xFF10131B),
-            shape = RoundedCornerShape(22.dp),
+                ,
+            color = Color.Transparent,
+            shape = RoundedCornerShape(0.dp),
             shadowElevation = 0.dp,
-            border = BorderStroke(1.dp, palette.glassBorder.copy(alpha = .28f))
+            border = BorderStroke(0.dp, Color.Transparent)
         ) {
             Column(
                 Modifier.fillMaxWidth().padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Surface(
-                    color = palette.surfaceVariant.copy(alpha = .62f),
-                    shape = RoundedCornerShape(17.dp),
-                    border = BorderStroke(1.dp, palette.glassBorder.copy(alpha = .9f))
+                    color = Color.Transparent,
+                    shape = RoundedCornerShape(0.dp),
+                    border = BorderStroke(0.dp, Color.Transparent)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(10.dp),
@@ -235,8 +234,8 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                     ) {
                         Surface(
                             color = palette.primary.copy(alpha = studioGlow),
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, palette.glassBorder)
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(0.dp, Color.Transparent)
                         ) {
                             Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
                                 Icon(Icons.Default.MusicNote, null, tint = palette.secondary, modifier = Modifier.size(24.dp))
@@ -249,9 +248,9 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                         }
                         Box {
                             Surface(
-                                color = palette.primary.copy(alpha = .12f),
-                                shape = RoundedCornerShape(14.dp),
-                                border = BorderStroke(1.dp, palette.glassBorder)
+                                color = Color.Transparent,
+                                shape = RoundedCornerShape(0.dp),
+                                border = BorderStroke(0.dp, Color.Transparent)
                             ) {
                                 TextButton(
                                     onClick = { accessMenu = true },
@@ -373,8 +372,8 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
             }
         }
 
-        Surface(color = palette.panel.copy(alpha = .88f), shape = RoundedCornerShape(21.dp), shadowElevation = 12.dp, border = BorderStroke(1.dp, palette.glassBorder.copy(alpha = .9f))) {
-            Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Surface(color = Color.Transparent, shape = RoundedCornerShape(0.dp), shadowElevation = 0.dp, border = BorderStroke(0.dp, Color.Transparent)) {
+            Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("BIBLIOTECA DE YOUTUBE", color = palette.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
@@ -423,9 +422,9 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                 }
                 searchResults.forEachIndexed { index, track ->
                     Surface(
-                        color = Color.White.copy(alpha = .035f),
-                        shape = RoundedCornerShape(20.dp),
-                        border = BorderStroke(1.dp, palette.glassBorder.copy(alpha = .72f))
+                        color = Color.Transparent,
+                        shape = RoundedCornerShape(0.dp),
+                        border = BorderStroke(0.dp, Color.Transparent)
                     ) {
                         Column(Modifier.fillMaxWidth().padding(7.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -485,7 +484,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
             }
         }
 
-        Surface(color = palette.panel.copy(alpha = .88f), shape = RoundedCornerShape(21.dp), shadowElevation = 12.dp, border = BorderStroke(1.dp, palette.glassBorder.copy(alpha = .9f))) {
+        Surface(color = Color.Transparent, shape = RoundedCornerShape(0.dp), shadowElevation = 0.dp, border = BorderStroke(0.dp, Color.Transparent)) {
             Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -500,9 +499,9 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                 if (current == null) {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        color = Color.White.copy(alpha = .025f),
-                        shape = RoundedCornerShape(22.dp),
-                        border = BorderStroke(1.dp, palette.glassBorder.copy(alpha = .55f))
+                        color = Color.Transparent,
+                        shape = RoundedCornerShape(0.dp),
+                        border = BorderStroke(0.dp, Color.Transparent)
                     ) {
                         Column(Modifier.fillMaxWidth().padding(vertical = 24.dp, horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(Icons.Default.PlayCircle, contentDescription = null, tint = palette.secondary.copy(alpha = .8f), modifier = Modifier.size(38.dp))
@@ -682,8 +681,8 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
             }
         }
 
-        Surface(color = palette.panel.copy(alpha = .88f), shape = RoundedCornerShape(21.dp), shadowElevation = 12.dp, border = BorderStroke(1.dp, palette.glassBorder.copy(alpha = .9f))) {
-            Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Surface(color = Color.Transparent, shape = RoundedCornerShape(0.dp), shadowElevation = 0.dp, border = BorderStroke(0.dp, Color.Transparent)) {
+            Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("GESTIÓN DE CABINA", color = palette.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
@@ -729,12 +728,9 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                                         scaleY = if (isDragging) 1.025f else 1f
                                     }
                                     .animateContentSize(animationSpec = tween(220)),
-                                color = if (isDragging) palette.secondary.copy(alpha = .10f) else Color.White.copy(alpha = .035f),
-                                shape = RoundedCornerShape(18.dp),
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (isDragging) palette.secondary.copy(alpha = .72f) else palette.glassBorder.copy(alpha = .72f)
-                                )
+                                color = if (isDragging) palette.secondary.copy(alpha = .08f) else Color.Transparent,
+                                shape = RoundedCornerShape(0.dp),
+                                border = BorderStroke(0.dp, Color.Transparent)
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp),
