@@ -1439,7 +1439,7 @@ private fun BotApp(
                     }
                     item {
                         GlassCard {
-                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 SettingSwitch("Leer nombre del usuario", readUsername) { readUsername = it }
                                 SettingSwitch("Leer nombre de usuario de la cuenta (@usuario)", readAccountUsername) { readAccountUsername = it }
                                 Text("Desactivado: usa el nombre visible del perfil. Activado: pronuncia el identificador de la cuenta, por ejemplo karina_fu82.", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
@@ -1484,7 +1484,7 @@ private fun BotApp(
                     }
                     item {
                         GlassCard {
-                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 SettingSwitch("Activar comandos personalizados", customCommandsEnabled) { customCommandsEnabled = it }
                                 CustomCommandEditor(
                                     commands = customCommandEntries,
@@ -1561,7 +1561,7 @@ private fun BotApp(
                         if (speechProvider == "piper") {
                         SectionHeader("06", "Catálogo de voces Piper", "Modelos descargables · síntesis completamente local")
                         GlassCard {
-                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                 Text("SELECCIONA UNA VOZ", color = LocalAppThemeColors.current.secondary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
                                 OutlinedButton(
                                     onClick = { voiceMenuExpanded = true },
@@ -1710,7 +1710,7 @@ private fun BotApp(
                         } else {
                             SectionHeader("06", "Voces API", when (speechProvider) { "tikfinity" -> "TikFinity · generación de audio por internet"; "edge" -> "Edge-TTS · voces neuronales de Microsoft"; else -> "TikTok TTS · voces de TikTok" })
                             GlassCard {
-                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                     Text("SELECCIONA UNA VOZ API", color = LocalAppThemeColors.current.secondary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
                                     OutlinedButton(
                                         onClick = { apiVoiceMenuExpanded = true },
@@ -1784,7 +1784,7 @@ private fun BotApp(
                     }
                     item {
                         GlassCard {
-                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text("Volumen", fontWeight = FontWeight.SemiBold)
