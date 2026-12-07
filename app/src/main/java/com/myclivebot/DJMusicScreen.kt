@@ -748,11 +748,8 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Bold
                                         )
-                                        Icon(
-                                            Icons.Default.DragHandle,
-                                            contentDescription = "Mantén pulsado y desliza para mover",
-                                            tint = if (isDragging) palette.secondary else palette.muted,
-                                            modifier = Modifier.size(22.dp).pointerInput(track.videoId) {
+                                        Box(
+                                            modifier = Modifier.size(38.dp).pointerInput(track.videoId) {
                                                 var currentIndex = latestQueue.indexOfFirst { it.videoId == track.videoId }.coerceAtLeast(0)
                                                 var accumulated = 0f
                                                 detectDragGesturesAfterLongPress(
@@ -774,7 +771,6 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                                                 ) { change, dragAmount ->
                                                     change.consume()
                                                     accumulated += dragAmount.y
-                                                    dragOffsetPx = accumulated
                                                     while (accumulated >= dragThresholdPx && currentIndex < latestQueue.lastIndex) {
                                                         DjMusicController.moveQueueTrack(currentIndex, currentIndex + 1)
                                                         currentIndex += 1
@@ -789,8 +785,16 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                                                     }
                                                     dragOffsetPx = accumulated
                                                 }
-                                            }
-                                        )
+                                            },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                Icons.Default.DragHandle,
+                                                contentDescription = "Mantén pulsado y desliza para mover",
+                                                tint = if (isDragging) palette.secondary else palette.muted,
+                                                modifier = Modifier.size(21.dp)
+                                            )
+                                        }
                                     }
                                     AsyncImage(
                                         model = track.thumbnailUrl.ifBlank { "https://i.ytimg.com/vi/${track.videoId}/hqdefault.jpg" },
