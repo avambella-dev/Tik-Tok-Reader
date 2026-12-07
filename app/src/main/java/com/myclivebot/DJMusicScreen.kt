@@ -207,7 +207,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
     }
 
     Column(
-        modifier = modifier.verticalScroll(rememberScrollState()),
+        modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Surface(
@@ -592,7 +592,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                         WebView(context).apply {
                             settings.javaScriptEnabled = true
                             settings.domStorageEnabled = true
-                            setBackgroundColor(android.graphics.Color.BLACK)
+                            setBackgroundColor(android.graphics.Color.TRANSPARENT)
                             settings.mediaPlaybackRequiresUserGesture = false
                             settings.loadsImagesAutomatically = true
                             settings.javaScriptCanOpenWindowsAutomatically = false
@@ -661,7 +661,40 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                             if (track == null) {
                                 view.loadDataWithBaseURL(
                                     "https://com.myclivebot/",
-                                    "<html><body style='margin:0;background:#111827;color:#b8bbd0;font-family:sans-serif;display:grid;place-items:center;height:100vh'>El reproductor aparecerá aquí</body></html>",
+                                    """<!doctype html>
+                                    <html>
+                                    <head>
+                                      <meta name="viewport" content="width=device-width, initial-scale=1">
+                                      <style>
+                                        *{box-sizing:border-box}
+                                        html,body{width:100%;height:100%;margin:0;overflow:hidden;background:transparent}
+                                        body{display:grid;place-items:center;font-family:Arial,sans-serif}
+                                        .glass{
+                                          position:relative;width:100%;height:100%;display:grid;place-items:center;overflow:hidden;
+                                          background:
+                                            radial-gradient(ellipse at 18% 20%,rgba(174,75,255,.34),transparent 52%),
+                                            radial-gradient(ellipse at 82% 78%,rgba(38,220,202,.28),transparent 54%),
+                                            linear-gradient(125deg,rgba(255,255,255,.10),rgba(255,255,255,.025),rgba(255,255,255,.09));
+                                          background-size:150% 150%;animation:colorFlow 9s ease-in-out infinite alternate;
+                                          border:1px solid rgba(255,255,255,.16);
+                                          box-shadow:inset 0 1px 0 rgba(255,255,255,.13);
+                                          -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)
+                                        }
+                                        .glass:before,.glass:after{content:"";position:absolute;inset:-55%;pointer-events:none;filter:blur(28px);opacity:.7}
+                                        .glass:before{background:conic-gradient(from 0deg,transparent 0 18%,rgba(176,90,255,.28) 28%,transparent 42%,rgba(45,224,205,.24) 58%,transparent 72%);animation:orbit 14s linear infinite}
+                                        .glass:after{background:radial-gradient(ellipse at 50% 50%,rgba(255,255,255,.13),transparent 58%);animation:pulse 5s ease-in-out infinite alternate}
+                                        .brand{position:relative;z-index:1;font-size:clamp(23px,6vw,34px);font-weight:800;letter-spacing:.045em;text-align:center;padding:0 12px;
+                                          color:#fff;background:linear-gradient(100deg,#fff 5%,#d9c5ff 48%,#aaf8ed 92%);
+                                          -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+                                          text-shadow:0 0 24px rgba(189,145,255,.22)}
+                                        @keyframes colorFlow{0%{background-position:0% 20%;filter:hue-rotate(0deg)}100%{background-position:100% 80%;filter:hue-rotate(34deg)}}
+                                        @keyframes orbit{to{transform:rotate(360deg)}}
+                                        @keyframes pulse{from{transform:scale(.88);opacity:.35}to{transform:scale(1.12);opacity:.8}}
+                                        @media(prefers-reduced-motion:reduce){.glass,.glass:before,.glass:after{animation:none}}
+                                      </style>
+                                    </head>
+                                    <body><div class="glass"><div class="brand">Tik Tok Reader</div></div></body>
+                                    </html>""",
                                     "text/html", "UTF-8", null
                                 )
                             } else {
