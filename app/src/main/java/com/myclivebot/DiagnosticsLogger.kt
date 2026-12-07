@@ -84,7 +84,6 @@ object DiagnosticsLogger {
                         android.app.ApplicationExitInfo.REASON_DEPENDENCY_DIED -> "Dependencia del proceso finalizada"
                         android.app.ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> "Error al inicializar el proceso"
                         android.app.ApplicationExitInfo.REASON_PERMISSION_CHANGE -> "Cambio de permisos"
-                        android.app.ApplicationExitInfo.REASON_FREEZER -> "Proceso finalizado por el sistema"
                         else -> "Otro motivo (código ${exit.reason})"
                     }
                     appendLine("Fecha: ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS Z", java.util.Locale.US).format(java.util.Date(exit.timestamp))}")
