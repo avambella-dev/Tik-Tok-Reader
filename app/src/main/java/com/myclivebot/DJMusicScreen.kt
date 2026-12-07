@@ -14,6 +14,7 @@ import android.webkit.WebViewClient
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -655,7 +656,15 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                     }
                 } else {
                     state.queue.forEachIndexed { index, track ->
-                        var coverRotationTarget by remember(track.videoId) { mutableFloatStateOf(0f) }
+                        key(track.videoId) {
+                        var previousIndex by remember { mutableIntStateOf(index) }
+                        val placementOffset by animateDpAsState(
+                            targetValue = ((previousIndex - index) * 88).dp,
+                            animationSpec = tween(durationMillis = 320),
+                            label = "queue-track-position"
+                        )
+                        LaunchedEffect(index) { previousIndex = index }
+                        var coverRotationTarget by remember { mutableFloatStateOf(0f) }
                         val coverRotation by animateFloatAsState(
                             targetValue = coverRotationTarget,
                             animationSpec = tween(durationMillis = 460),
@@ -663,6 +672,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                         )
                         Surface(
                             modifier = Modifier.fillMaxWidth()
+                                .offset(y = placementOffset)
                                 .animateContentSize(animationSpec = tween(280))
                                 .pointerInput(track.videoId, index, state.queue) {
                                     var accumulated = 0f
@@ -750,6 +760,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                                     }
                                 }
                             }
+                        }
                         }
                     }
                 }
