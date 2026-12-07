@@ -630,6 +630,7 @@ private fun BotApp(
     var autoCheckUpdatesOnOpen by remember { mutableStateOf(prefs.getBoolean("auto_update_check_on_open", true)) }
     var autoUpdateCheckPerformed by remember { mutableStateOf(false) }
     var diagnosticExportBusy by remember { mutableStateOf(false) }
+    var diagnosticExportError by remember { mutableStateOf("") }
     var appUpdateStatus by remember { mutableStateOf("Buscando actualizaciones oficiales…") }
     var appUpdateBusy by remember { mutableStateOf(false) }
     var showAppUpdateDialog by remember { mutableStateOf(false) }
@@ -725,6 +726,7 @@ private fun BotApp(
     fun exportDiagnosticReport() {
         updateScope.launch {
             diagnosticExportBusy = true
+            diagnosticExportError = ""
             try {
                 val reportFile = withContext(Dispatchers.IO) {
                     val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
@@ -746,7 +748,7 @@ private fun BotApp(
                     val report = buildString {
                         appendLine("TIK TOK READER — INFORME DE DIAGNÓSTICO")
                         appendLine("Generado: ${System.currentTimeMillis()}")
-                        appendLine("Aplicación: ${packageInfo.versionName} (${packageInfo.longVersionCode})")
+                        appendLine("Aplicación: ${packageInfo.versionName} (${packageInfo.versionCode})")
                         appendLine("Dispositivo: ${Build.MANUFACTURER} ${Build.MODEL}")
                         appendLine("Android: ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})")
                         appendLine("Estado LIVE: $status")
@@ -774,7 +776,7 @@ private fun BotApp(
                 }
                 context.startActivity(Intent.createChooser(shareIntent, "Compartir informe de diagnóstico"))
             } catch (error: Exception) {
-                appUpdateStatus = "No se pudo generar el informe: ${error.message ?: "error desconocido"}"
+                diagnosticExportError = "No se pudo generar el informe: ${error.message ?: "error desconocido"}"
             } finally {
                 diagnosticExportBusy = false
             }
@@ -1542,6 +1544,9 @@ private fun BotApp(
                                     if (diagnosticExportBusy) CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp)
                                     else Icon(Icons.Default.IosShare, contentDescription = null)
                                     Text(if (diagnosticExportBusy) "  GENERANDO INFORME…" else "  EXPORTAR INFORME DE DIAGNÓSTICO")
+                                }
+                                if (diagnosticExportError.isNotBlank()) {
+                                    Text(diagnosticExportError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }
