@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_label">CONFIGURAÇÕES</string>
+    <string name="settings_title">Configurações</string>
+    <string name="settings_search">Buscar configurações ou categorias</string>
+    <string name="settings_clear_search">Limpar busca</string>
+    <string name="settings_no_categories">Nenhuma categoria encontrada.</string>
+    <string name="settings_display">Tela e idioma</string>
+    <string name="settings_display_desc">Aparência, temas, AMOLED, idioma, cores e layout</string>
+    <string name="settings_storage">Armazenamento</string>
+    <string name="settings_storage_desc">Cache temporário, imagens e espaço usado</string>
+    <string name="settings_app">Aplicativo</string>
+    <string name="settings_app_desc">Atualizações e diagnóstico</string>
+    <string name="settings_voice">Provedor de voz</string>
+    <string name="settings_voice_desc">Mecanismos, vozes e catálogo de vozes</string>
+    <string name="settings_live">LIVE</string>
+    <string name="settings_live_desc">Comentários, moderação, presentes e automações</string>
+    <string name="settings_back_categories">Voltar às categorias</string>
+    <string name="settings_back_display">Voltar para Tela e idioma</string>
+    <string name="settings_appearance">Aparência</string>
+    <string name="settings_appearance_desc">Temas visuais e modo AMOLED</string>
+    <string name="settings_language">Idioma</string>
+    <string name="settings_language_desc">Escolha o idioma do aplicativo</string>
+    <string name="settings_language_current">Idioma do aplicativo</string>
+    <string name="settings_language_apply">A alteração é aplicada automaticamente. Algumas telas serão traduzidas gradualmente nas próximas atualizações.</string>
+    <string name="settings_appearance_header">Personalize o estilo visual de todo o aplicativo</string>
+    <string name="settings_themes_available">TEMAS DISPONÍVEIS</string>
+    <string name="settings_theme_saved">A seleção é salva automaticamente e aplicada em Home, Settings e DJ Music.</string>
+    <string name="settings_theme_selected">Tema selecionado</string>
+    <string name="settings_amoled">Modo AMOLED puro</string>
+    <string name="settings_amoled_desc">Use fundos totalmente pretos para reduzir a iluminação em telas AMOLED.</string>
+    <string name="settings_storage_header">Limpe arquivos temporários sem apagar suas configurações</string>
+    <string name="settings_storage_explain">Esta ação remove apenas o cache temporário e as imagens armazenadas pelo carregador. Não apaga preferências, perfis ou modelos de voz baixados.</string>
+    <string name="settings_clear_cache">LIMPAR CACHE</string>
+    <string name="settings_cache_cleared">Cache temporário limpo.</string>
+    <string name="settings_cache_failed">Não foi possível concluir a limpeza: %1$s</string>
+</resources>
