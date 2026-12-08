@@ -113,4 +113,21 @@
     <string name="panel_slow">بطيء</string>
     <string name="panel_fast">سريع</string>
     <string name="panel_test_voice">اختبار الصوت</string>
+    <string name="dj_studio_title">استوديو الموسيقى الخاص بك</string>
+    <string name="dj_studio_subtitle">YouTube · موسيقى للبث المباشر</string>
+    <string name="dj_access_label">إمكانية الوصول</string>
+    <string name="dj_access_all">الجميع</string>
+    <string name="dj_access_followers">المتابعون فقط</string>
+    <string name="dj_access_moderators">المشرفون فقط</string>
+    <string name="dj_quick_commands">أوامر سريعة</string>
+    <string name="dj_live_label">LIVE</string>
+    <string name="dj_search_youtube">البحث في YOUTUBE</string>
+    <string name="dj_search_question">ماذا تريد أن تستمع إليه؟</string>
+    <string name="dj_search_placeholder">الفنان أو الأغنية أو رابط YouTube</string>
+    <string name="dj_youtube_library">مكتبة YOUTUBE</string>
+    <string name="dj_discover_songs">اكتشف الأغاني</string>
+    <string name="dj_choose_track">اختر مقطعًا وأضفه إلى الاستوديو</string>
+    <string name="dj_searching_tracks">جارٍ البحث عن الأغاني والصور المصغرة وملفات الفنانين…</string>
+    <string name="dj_empty_search_title">أغنيتك التالية تبدأ من هنا</string>
+    <string name="dj_empty_search_desc">ابحث بالعنوان أو الفنان، أو الصق رابط YouTube.</string>
 </resources>
