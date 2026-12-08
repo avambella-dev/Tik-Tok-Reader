@@ -141,4 +141,16 @@
     <string name="dj_queue_description">次に再生する曲の順序を整理します</string>
     <string name="dj_clear_queue">クリア</string>
     <string name="dj_queue_empty">キューに曲はまだありません</string>
+    <string name="app_auto_update_help">無効にすると、新しいバージョンの通知は自動表示されません。いつでも手動で更新を確認できます。</string>
+    <string name="app_install_verification_help">ダウンロードはSHA-256で検証されます。Androidがインストール確認を表示し、署名が一致すればアプリのデータは保持されます。</string>
+    <string name="automation_custom_commands">カスタムコマンドを有効にする</string>
+    <string name="automation_command_help">各トリガーはコメントの先頭で認識されます。応答は端末上でのみ再生され、TikTokチャットには投稿されません。</string>
+    <string name="automation_welcome_toggle">各ユーザーの最初のコメントに歓迎メッセージを送る</string>
+    <string name="automation_welcome_label">歓迎メッセージ</string>
+    <string name="automation_welcome_help">{user} を使用できます。ユーザーと接続ごとに1回だけ実行されます。</string>
+    <string name="automation_gift_repeat_label">通知に必要な最小繰り返し回数（1～999）</string>
+    <string name="automation_gift_template_label">ギフト通知テンプレート（任意）</string>
+    <string name="automation_gift_template_placeholder">{user} がギフトを {count} 個送りました</string>
+    <string name="automation_gift_template_help">使用可能な変数：{user} と {count}。TikTokから受信した繰り返し回数を使用します。</string>
+    <string name="automation_gift_counter_help">通知にはWebcastイベントで提供された繰り返し回数のみを使用します。ギフト名やダイヤ数を作り出すことはありません。</string>
 </resources>
