@@ -141,4 +141,16 @@
     <string name="dj_queue_description">Organisez l’ordre des prochaines chansons</string>
     <string name="dj_clear_queue">Vider</string>
     <string name="dj_queue_empty">Aucune chanson dans la liste pour le moment</string>
+    <string name="app_auto_update_help">Si cette option est désactivée, l’avis de nouvelle version ne s’affichera pas automatiquement. Vous pouvez rechercher les mises à jour manuellement à tout moment.</string>
+    <string name="app_install_verification_help">Le téléchargement est vérifié par SHA-256. Android affichera la confirmation d’installation ; les données de l’application sont conservées si la signature correspond.</string>
+    <string name="automation_custom_commands">Activer les commandes personnalisées</string>
+    <string name="automation_command_help">Chaque déclencheur est reconnu au début du commentaire. La réponse est lue uniquement sur votre appareil et n’est pas publiée dans le chat TikTok.</string>
+    <string name="automation_welcome_toggle">Souhaiter la bienvenue au premier commentaire de chaque utilisateur</string>
+    <string name="automation_welcome_label">Message de bienvenue</string>
+    <string name="automation_welcome_help">Vous pouvez utiliser {user}. Le message est déclenché une fois par utilisateur et par connexion.</string>
+    <string name="automation_gift_repeat_label">Répétitions minimales pour déclencher une alerte (1–999)</string>
+    <string name="automation_gift_template_label">Modèle d’alerte de cadeau (facultatif)</string>
+    <string name="automation_gift_template_placeholder">{user} a envoyé {count} cadeaux</string>
+    <string name="automation_gift_template_help">Variables disponibles : {user} et {count}. Le compteur de répétition reçu de TikTok est utilisé.</string>
+    <string name="automation_gift_counter_help">L’alerte utilise uniquement le compteur de répétition fourni par l’événement Webcast. Aucun nom de cadeau ni nombre de diamants n’est inventé.</string>
 </resources>
