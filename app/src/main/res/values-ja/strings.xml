@@ -153,4 +153,14 @@
     <string name="automation_gift_template_placeholder">{user} がギフトを {count} 個送りました</string>
     <string name="automation_gift_template_help">使用可能な変数：{user} と {count}。TikTokから受信した繰り返し回数を使用します。</string>
     <string name="automation_gift_counter_help">通知にはWebcastイベントで提供された繰り返し回数のみを使用します。ギフト名やダイヤ数を作り出すことはありません。</string>
+    <string name="dj_shortcut_play_desc">一致する最初の曲を検索して追加します</string>
+    <string name="dj_shortcut_skip_desc">次の曲へスキップ · モデレーターのみ</string>
+    <string name="dj_clear_search">検索結果をクリア</string>
+    <string name="dj_duration_unavailable">再生時間はありません</string>
+    <string name="dj_view_profile">プロフィールを見る</string>
+    <string name="dj_in_studio">スタジオ内</string>
+    <string name="dj_youtube_player">YouTube公式プレーヤー</string>
+    <string name="dj_hold_drag_reorder">長押ししてドラッグすると移動できます</string>
+    <string name="dj_next_song">次の曲</string>
+    <string name="dj_cover_art">${title} のカバー画像</string>
 </resources>
