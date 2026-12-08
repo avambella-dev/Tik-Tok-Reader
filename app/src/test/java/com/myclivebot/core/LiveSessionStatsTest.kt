@@ -41,6 +41,32 @@ class LiveSessionStatsTest {
         assertEquals(listOf(20L, 5L), snapshot.topLikes.map { it.total })
     }
 
+    @Test fun donorAndLikeRankingsAreLimitedToTheTopTen() {
+        val stats = LiveSessionStats()
+        (1..12).forEach { number ->
+            stats.record(
+                LiveEvent(
+                    LiveEventType.GIFT, "Donor$number", "x$number",
+                    userId = "donor-$number", giftDiamondValue = 1L
+                )
+            )
+            stats.record(
+                LiveEvent(
+                    LiveEventType.LIKE, "Liker$number",
+                    userId = "liker-$number", likeCount = number.toLong()
+                )
+            )
+        }
+
+        val snapshot = stats.snapshot()
+        assertEquals(10, snapshot.topDonors.size)
+        assertEquals("Donor12", snapshot.topDonors.first().displayName)
+        assertEquals("Donor3", snapshot.topDonors.last().displayName)
+        assertEquals(10, snapshot.topLikes.size)
+        assertEquals("Liker12", snapshot.topLikes.first().displayName)
+        assertEquals("Liker3", snapshot.topLikes.last().displayName)
+    }
+
     @Test fun resetStartsACompletelyNewLiveSession() {
         val stats = LiveSessionStats()
         stats.record(LiveEvent(LiveEventType.GIFT, "Ana", "x3", userId = "ana", giftDiamondValue = 2L))
