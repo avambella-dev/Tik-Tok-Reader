@@ -149,6 +149,33 @@ class LiveAutomationTest {
         assertEquals("Gracias Mia_22 por los 5 regalos", GiftAlertRules.render(atThreshold, settings))
     }
 
+    @Test fun namedGiftAnnouncementsIncludeGiftUserAndPluralizedCount() {
+        assertEquals(
+            "Rosa. Ana te ha enviado 4 Rosas. Galaxia. Luis te ha enviado 1 Galaxia.",
+            GiftAlertRules.renderNamedBatch(
+                listOf(
+                    Triple("Ana", "Rosa", 4L),
+                    Triple("Luis", "Galaxia", 1L)
+                ),
+                overflowCount = 0L,
+                settings = ReaderSettings(readGifts = true)
+            )
+        )
+    }
+
+    @Test fun giftTemplateCanUseGiftNamePlaceholder() {
+        assertEquals(
+            "Ana envió 4 Rosas",
+            GiftAlertRules.render(
+                LiveEvent(LiveEventType.GIFT, "Ana", "x4", giftName = "Rosa"),
+                ReaderSettings(
+                    readGifts = true,
+                    giftAlertTemplate = "{user} envió {count} {gift}"
+                )
+            )
+        )
+    }
+
     @Test fun usernamesWithSymbolsUseGenericSpokenName() {
         assertEquals("Ana Pérez", ChatCommandParser.spokenUsername("Ana Pérez"))
         assertEquals("Ana_99", ChatCommandParser.spokenUsername("🔥Ana_99✨"))
@@ -255,7 +282,7 @@ class LiveAutomationTest {
             assertTrue(pipeline.onEvent(LiveEvent(LiveEventType.GIFT, "Luis", "x1", userId = "g2")))
             assertTrue(spoken.isEmpty())
             assertTrue(latch.await(2, TimeUnit.SECONDS))
-            assertEquals("Gracias Ana (x3), Luis por los 4 regalos", spoken.single())
+            assertEquals("regalo. Ana te ha enviado 3 regalos. regalo. Luis te ha enviado 1 regalo.", spoken.single())
         } finally {
             pipeline.close()
             queue.close()
@@ -291,7 +318,7 @@ class LiveAutomationTest {
                 LiveEvent(LiveEventType.GIFT, "Ana", "x3", userId = "g1", giftGroupId = "combo-1")
             ))
             assertTrue(latch.await(2, TimeUnit.SECONDS))
-            assertEquals("Gracias Ana (x3) por los 3 regalos", spoken.single())
+            assertEquals("regalo. Ana te ha enviado 3 regalos.", spoken.single())
         } finally {
             pipeline.close()
             queue.close()
