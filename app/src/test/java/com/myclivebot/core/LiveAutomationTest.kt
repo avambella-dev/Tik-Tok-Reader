@@ -163,6 +163,20 @@ class LiveAutomationTest {
         )
     }
 
+    @Test fun namedGiftBatchKeepsLaterSendersInsteadOfTruncatingTheSpeech() {
+        val lastSender = "UsuarioFinal" + "A".repeat(80)
+        val speech = GiftAlertRules.renderNamedBatch(
+            listOf(
+                Triple("Ana" + "B".repeat(80), "Galaxia", 1L),
+                Triple("Luis" + "C".repeat(80), "Rosita", 6L),
+                Triple(lastSender, "Quiéreme", 1L)
+            ),
+            overflowCount = 0L,
+            settings = ReaderSettings(readGifts = true)
+        )
+        assertTrue(speech!!.contains("$lastSender te ha enviado un Quiéreme."))
+    }
+
     @Test fun singleRoseUsesDiminutiveAndRepeatedRosesKeepTheSenderName() {
         assertEquals(
             "Erika te ha enviado una Rosita.",
