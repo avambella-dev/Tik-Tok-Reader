@@ -153,4 +153,14 @@
     <string name="automation_gift_template_placeholder">{user} 送出了 {count} 个礼物</string>
     <string name="automation_gift_template_help">可用变量：{user} 和 {count}。使用 TikTok 事件中收到的重复次数。</string>
     <string name="automation_gift_counter_help">提醒仅使用 Webcast 事件提供的重复次数，不会编造礼物名称或钻石数量。</string>
+    <string name="dj_shortcut_play_desc">搜索并添加第一个匹配的歌曲</string>
+    <string name="dj_shortcut_skip_desc">跳到下一首 · 仅管理员</string>
+    <string name="dj_clear_search">清除搜索结果</string>
+    <string name="dj_duration_unavailable">暂无时长信息</string>
+    <string name="dj_view_profile">查看资料</string>
+    <string name="dj_in_studio">在你的音乐工作室</string>
+    <string name="dj_youtube_player">YouTube 官方播放器</string>
+    <string name="dj_hold_drag_reorder">长按并拖动即可移动</string>
+    <string name="dj_next_song">下一首歌曲</string>
+    <string name="dj_cover_art">${title} 的封面</string>
 </resources>
