@@ -130,4 +130,15 @@
     <string name="dj_searching_tracks">Recherche de chansons, miniatures et profils d’artistes…</string>
     <string name="dj_empty_search_title">Votre prochaine chanson commence ici</string>
     <string name="dj_empty_search_desc">Recherchez par titre ou artiste, ou collez un lien YouTube.</string>
+    <string name="dj_current_playback">Lecture en cours</string>
+    <string name="dj_silent_title">Votre studio est silencieux</string>
+    <string name="dj_silent_desc">Lorsque vous choisirez une chanson, elle apparaîtra ici.</string>
+    <string name="dj_playing_now">EN COURS DE LECTURE</string>
+    <string name="dj_added_by">Ajoutée par %1$s</string>
+    <string name="dj_player_controls">COMMANDES DU LECTEUR</string>
+    <string name="dj_queue_management">GESTION DU STUDIO</string>
+    <string name="dj_waiting_list">Votre liste d’attente</string>
+    <string name="dj_queue_description">Organisez l’ordre des prochaines chansons</string>
+    <string name="dj_clear_queue">Vider</string>
+    <string name="dj_queue_empty">Aucune chanson dans la liste pour le moment</string>
 </resources>
