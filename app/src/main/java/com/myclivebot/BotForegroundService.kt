@@ -352,8 +352,8 @@ class BotForegroundService : Service() {
     }
 
     private fun startReader(username: String, settings: ReaderSettings) {
-        archiveLiveSession()
         val sessionToken = liveSessionGeneration.incrementAndGet()
+        archiveLiveSession()
         synchronized(commentSideEffectLock) { processedCommentSideEffects.clear() }
         connector?.disconnect()
         connector = null
@@ -679,8 +679,8 @@ class BotForegroundService : Service() {
     }
 
     override fun onDestroy() {
-        archiveLiveSession()
         liveSessionGeneration.incrementAndGet()
+        archiveLiveSession()
         connector?.disconnect()
         connector = null
         pipeline?.close()
