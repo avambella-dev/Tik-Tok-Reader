@@ -333,8 +333,12 @@ class LiveAutomationTest {
             assertTrue(spoken.isEmpty())
             assertTrue(latch.await(2, TimeUnit.SECONDS))
             assertEquals(
-                "Ana te ha enviado 3 Rositas. Ana te ha enviado una Galaxia. Luis te ha enviado una Galaxia.",
-                spoken.single()
+                listOf(
+                    "Ana te ha enviado 3 Rositas.",
+                    "Ana te ha enviado una Galaxia.",
+                    "Luis te ha enviado una Galaxia."
+                ),
+                spoken.toList()
             )
         } finally {
             pipeline.close()
@@ -442,11 +446,11 @@ class LiveAutomationTest {
 
             // A late repeat of the completed combo must not announce the same five again.
             assertFalse(pipeline.onEvent(fiveRoses.copy(receivedAt = fiveRoses.receivedAt + 1)))
-            // If TikTok advances the cumulative count, only the additional rose is announced.
+            // A later cumulative combo update announces the new total, not just the difference.
             assertTrue(pipeline.onEvent(fiveRoses.copy(detail = "x6", receivedAt = fiveRoses.receivedAt + 2)))
             assertTrue(latch.await(2, TimeUnit.SECONDS))
             assertEquals(
-                listOf("Ana te ha enviado 5 Rositas.", "Ana te ha enviado una Rosita."),
+                listOf("Ana te ha enviado 5 Rositas.", "Ana te ha enviado 6 Rositas."),
                 spoken.toList()
             )
         } finally {
