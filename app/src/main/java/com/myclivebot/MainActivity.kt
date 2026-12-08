@@ -11,6 +11,7 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -21,6 +22,8 @@ import android.os.Bundle
 import android.widget.ImageView
 import androidx.activity.ComponentActivity
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.core.content.FileProvider
+import android.content.ClipData
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
@@ -32,6 +35,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -45,7 +49,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import coil.compose.AsyncImage
+import coil.compose.SubcomposeAsyncImage
 import coil.imageLoader
+import coil.request.CachePolicy
 import coil.request.ImageRequest
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -60,7 +66,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -83,20 +94,28 @@ import java.io.File
 
 private data class LiveCommentUi(val id: String, val username: String, val message: String, val avatarUrl: String?, val replyToDisplayName: String?, val receivedAt: Long, val isModerator: Boolean = false, val isFollower: Boolean = false, val skipped: Boolean = false)
 private data class CustomCommandEntry(val title: String, val trigger: String, val response: String)
+private data class SettingsCategory(val id: String, val title: String, val description: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
 
 private fun tikTokAvatarImageRequest(context: Context, url: String?): ImageRequest? {
-    val safeUrl = url?.takeIf { it.startsWith("https://") } ?: return null
+    val safeUrl = url?.trim()?.takeIf { it.startsWith("https://") } ?: return null
     return ImageRequest.Builder(context)
         .data(safeUrl)
         .setHeader("Referer", "https://www.tiktok.com/")
         .setHeader("User-Agent", "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/130.0 Mobile Safari/537.36")
-        .memoryCacheKey("tiktok-profile-avatar-v2:$safeUrl")
-        .diskCacheKey("tiktok-profile-avatar-v2:$safeUrl")
+        .memoryCacheKey("tiktok-profile-avatar-v3:$safeUrl")
+        .diskCacheKey("tiktok-profile-avatar-v3:$safeUrl")
+        .memoryCachePolicy(CachePolicy.ENABLED)
+        .diskCachePolicy(CachePolicy.ENABLED)
+        .networkCachePolicy(CachePolicy.ENABLED)
         .crossfade(true)
         .build()
 }
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguages.wrapContext(newBase))
+    }
+
     private val readerStatus = mutableStateOf("Detenido")
     private val liveComments = mutableStateListOf<LiveCommentUi>()
     private val liveCommentIds = HashSet<String>()
@@ -341,9 +360,9 @@ class MainActivity : ComponentActivity() {
                                 modifier = Modifier.size(92.dp)
                             )
                             Spacer(Modifier.height(18.dp))
-                            Text("TikTok Live Reader", color = Color(0xFFE3E7EC), fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                            Text("Tik Tok Reader", color = Color(0xFFE3E7EC), fontSize = 23.sp, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(6.dp))
-                            Text("LECTOR INTELIGENTE DE DIRECTOS", color = Color(0xFF9AA3AE), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp)
+                            Text(stringResource(R.string.splash_tagline), color = Color(0xFF9AA3AE), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp)
                         }
                     }
                 }
@@ -458,7 +477,13 @@ private fun BotApp(
         if (!prefs.getBoolean("initial_setup_completed", false)) showInitialSetup = true
     }
     var selectedThemeId by remember { mutableStateOf(prefs.getString("appearance_theme", "obsidian") ?: "obsidian") }
-    val appTheme = AppThemePresets.byId(selectedThemeId)
+    var amoledEnabled by remember { mutableStateOf(prefs.getBoolean("amoled_mode", false)) }
+    val baseAppTheme = AppThemePresets.byId(selectedThemeId)
+    val appTheme = if (amoledEnabled) baseAppTheme.copy(
+        background = Color.Black,
+        panel = Color(0xFF050505),
+        gradient = listOf(Color.Black, Color(0xFF030303), Color.Black, Color(0xFF050505), Color.Black)
+    ) else baseAppTheme
 
     var username by remember { mutableStateOf("") }
     var recentUsernames by remember {
@@ -479,6 +504,7 @@ private fun BotApp(
     var profileLookupBusy by remember { mutableStateOf(false) }
     var profileIsLive by remember { mutableStateOf<Boolean?>(null) }
     var profileMenuExpanded by remember { mutableStateOf(false) }
+    var connectionsMenuExpanded by remember { mutableStateOf(false) }
     val recentLiveStatuses = remember { mutableStateMapOf<String, Boolean?>() }
     val normalizedProfileUsername = username.trim().removePrefix("@").substringBefore("/").trim()
     val cachedProfileAvatar = recentAvatarUrls[normalizedProfileUsername]
@@ -490,13 +516,26 @@ private fun BotApp(
     }
     LaunchedEffect(normalizedProfileUsername) {
         profileAvatarUrl = cachedProfileAvatar
+            ?: normalizedProfileUsername.takeIf { it.isNotBlank() }?.let { prefs.getString("profile_avatar_cache_$it", null) }
         profileIsLive = null
-        if (normalizedProfileUsername.isBlank()) profileLookupBusy = false else {
+        if (normalizedProfileUsername.isBlank()) {
+            profileLookupBusy = false
+        } else {
             profileLookupBusy = true
             delay(450)
             launch { profileIsLive = TikTokProfileLookup.fetchLiveStatus(normalizedProfileUsername) }
             val fetchedAvatar = TikTokProfileLookup.fetchAvatarUrl(normalizedProfileUsername)
-            if (fetchedAvatar != null) profileAvatarUrl = fetchedAvatar
+            if (!fetchedAvatar.isNullOrBlank()) {
+                profileAvatarUrl = fetchedAvatar
+                prefs.edit().putString("profile_avatar_cache_$normalizedProfileUsername", fetchedAvatar).apply()
+                if (recentUsernames.any { it.equals(normalizedProfileUsername, true) }) {
+                    recentAvatarUrls = recentAvatarUrls + (normalizedProfileUsername to fetchedAvatar)
+                    prefs.edit().putStringSet(
+                        "recent_user_avatars",
+                        recentAvatarUrls.map { (name, avatar) -> "$name\t$avatar" }.toSet()
+                    ).apply()
+                }
+            }
             profileLookupBusy = false
         }
     }
@@ -599,10 +638,21 @@ private fun BotApp(
     var showDeleteVoiceDialog by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showDjMusic by remember { mutableStateOf(false) }
+    var showPanel by remember { mutableStateOf(false) }
+    var selectedSettingsCategory by remember { mutableStateOf<String?>(null) }
+    var showAppearanceSubpage by remember { mutableStateOf(false) }
+    var appLanguageTag by remember { mutableStateOf(prefs.getString("app_language", "es") ?: "es") }
+    var languageMenuExpanded by remember { mutableStateOf(false) }
+    var settingsSearchQuery by remember { mutableStateOf("") }
+    var cacheClearedMessage by remember { mutableStateOf("") }
     var showComingSoonDialog by remember { mutableStateOf(false) }
     var comingSoonSection by remember { mutableStateOf("") }
     var appUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
-    var appUpdateStatus by remember { mutableStateOf("Buscando actualizaciones oficiales…") }
+    var autoCheckUpdatesOnOpen by remember { mutableStateOf(prefs.getBoolean("auto_update_check_on_open", true)) }
+    var autoUpdateCheckPerformed by remember { mutableStateOf(false) }
+    var diagnosticExportBusy by remember { mutableStateOf(false) }
+    var diagnosticExportError by remember { mutableStateOf("") }
+    var appUpdateStatus by remember { mutableStateOf(if (prefs.getBoolean("auto_update_check_on_open", true)) "Buscando actualizaciones oficiales…" else "Comprobación automática desactivada. Puedes comprobar manualmente.") }
     var appUpdateBusy by remember { mutableStateOf(false) }
     var showAppUpdateDialog by remember { mutableStateOf(false) }
     var downloadedUpdatePath by remember { mutableStateOf<String?>(null) }
@@ -684,6 +734,7 @@ private fun BotApp(
                 }
                 showAppUpdateDialog = latest != null
             } catch (error: Exception) {
+                DiagnosticsLogger.recordException(context, "Comprobación de actualizaciones", error)
                 appUpdate = null
                 downloadedUpdatePath = null
                 showAppUpdateDialog = false
@@ -694,13 +745,80 @@ private fun BotApp(
         }
     }
 
+    fun exportDiagnosticReport() {
+        updateScope.launch {
+            diagnosticExportBusy = true
+            diagnosticExportError = ""
+            try {
+                val reportFile = withContext(Dispatchers.IO) {
+                    val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
+                    val recentLogs = runCatching {
+                        ProcessBuilder("logcat", "-d", "-t", "250", "--pid=${android.os.Process.myPid()}")
+                            .redirectErrorStream(true)
+                            .start()
+                            .inputStream.bufferedReader().use { it.readText() }
+                    }.getOrElse { "No fue posible leer el registro local: ${it.message ?: "acceso no disponible"}" }
+                    val sensitiveLogLine = Regex("""(?i)(comment|username|display.?name|avatar|cookie|ttwid|authorization|token|password|secret|webhook|api[_-]?key)""")
+                    val sanitizedLogs = recentLogs.lineSequence()
+                        .map { line ->
+                            if (sensitiveLogLine.containsMatchIn(line)) "[REDACTED — línea con posible dato privado]"
+                            else line
+                        }
+                        .toList()
+                        .takeLast(250)
+                        .joinToString("\n")
+                    val exceptionReports = DiagnosticsLogger.readRecentExceptions(context)
+                    val report = buildString {
+                        appendLine("TIK TOK READER — INFORME DE DIAGNÓSTICO")
+                        appendLine("Generado: ${System.currentTimeMillis()}")
+                        appendLine("Aplicación: ${packageInfo.versionName} (${packageInfo.versionCode})")
+                        appendLine("Dispositivo: ${Build.MANUFACTURER} ${Build.MODEL}")
+                        appendLine("Android: ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})")
+                        appendLine("Estado LIVE: $status")
+                        appendLine("Proveedor de voz: $speechProvider")
+                        appendLine("Tema: $selectedThemeId")
+                        appendLine("Estado del actualizador: $appUpdateStatus")
+                        appendLine()
+                        appendLine("PRIVACIDAD")
+                        appendLine("Se filtran del registro líneas que contienen etiquetas habituales de nombres, comentarios, cookies o credenciales.")
+                        appendLine("Los informes de excepciones también se filtran y se guardan localmente en el almacenamiento privado de la app.")
+                        appendLine("Revisa el archivo antes de compartirlo para confirmar que no contiene información que prefieras mantener privada.")
+                        appendLine()
+                        appendLine("CIERRES INESPERADOS Y EXCEPCIONES (hasta 10 informes)")
+                        appendLine(exceptionReports)
+                        appendLine()
+                        appendLine("REGISTRO RECIENTE DE LA APP (hasta 250 líneas)")
+                        appendLine(sanitizedLogs.ifBlank { "No hay registros recientes disponibles." })
+                    }
+                    val directory = File(context.cacheDir, "diagnostics").apply { mkdirs() }
+                    File(directory, "tik-tok-reader-diagnostico-${System.currentTimeMillis()}.txt").apply { writeText(report) }
+                }
+                val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", reportFile)
+                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, "Informe de diagnóstico — Tik Tok Reader")
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    clipData = ClipData.newUri(context.contentResolver, "Informe de diagnóstico", uri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(Intent.createChooser(shareIntent, "Compartir informe de diagnóstico"))
+            } catch (error: Exception) {
+                DiagnosticsLogger.recordException(context, "Exportar informe de diagnóstico", error)
+                diagnosticExportError = "No se pudo generar el informe: ${error.message ?: "error desconocido"}"
+            } finally {
+                diagnosticExportBusy = false
+            }
+        }
+    }
+
     val updaterLifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     DisposableEffect(updaterLifecycleOwner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME && !appUpdateBusy) {
                 if (downloadedUpdatePath != null && (Build.VERSION.SDK_INT < 26 || context.packageManager.canRequestPackageInstalls())) {
                     startAppUpdate()
-                } else {
+                } else if (autoCheckUpdatesOnOpen && !autoUpdateCheckPerformed) {
+                    autoUpdateCheckPerformed = true
                     checkAppUpdateManually()
                 }
             }
@@ -826,10 +944,50 @@ private fun BotApp(
                 topBar = {
                     TopAppBar(
                         title = {
-                            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                Text("TIK TOK READER", fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleSmall, letterSpacing = 1.1.sp)
-                                Text(when (speechProvider) { "tikfinity" -> "TIKFINITY API · CONTROL EN VIVO"; "edge" -> "EDGE-TTS · CONTROL EN VIVO"; "tiktok" -> "TIKTOK TTS · CONTROL EN VIVO"; else -> "PIPER OFFLINE · CONTROL EN VIVO" }, style = MaterialTheme.typography.labelSmall, color = LocalAppThemeColors.current.secondary, letterSpacing = .8.sp)
+                            var animatedBrandTitle by remember { mutableStateOf("Tik Tok Reader") }
+                            LaunchedEffect(Unit) {
+                                val target = "Tik Tok Reader"
+                                val alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+                                val random = kotlin.random.Random(System.currentTimeMillis())
+                                repeat(22) {
+                                    val chars = target.toCharArray()
+                                    repeat(5) {
+                                        val index = random.nextInt(chars.size)
+                                        if (chars[index] != ' ') chars[index] = alphabet[random.nextInt(alphabet.length)]
+                                    }
+                                    animatedBrandTitle = String(chars)
+                                    delay(42)
+                                }
+                                val revealed = target.toCharArray()
+                                val order = target.indices.filter { target[it] != ' ' }.shuffled(random)
+                                for (index in order) {
+                                    revealed[index] = target[index]
+                                    animatedBrandTitle = String(revealed)
+                                    delay(48)
+                                }
+                                animatedBrandTitle = target
                             }
+                            Text(
+                                animatedBrandTitle,
+                                modifier = Modifier.graphicsLayer {
+                                    val motion = gradientPhase - .5f
+                                    rotationZ = motion * .65f
+                                    scaleX = 1f + (gradientPhase * .008f)
+                                    scaleY = 1f + (gradientPhase * .008f)
+                                },
+                                maxLines = 1,
+                                softWrap = false,
+                                fontWeight = FontWeight.Black,
+                                letterSpacing = (-.45).sp,
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    color = Color.White,
+                                    fontFamily = FontFamily.SansSerif,
+                                    shadow = Shadow(
+                                        color = Color(0xFF9B5CFF).copy(alpha = .45f + gradientPhase * .35f),
+                                        blurRadius = 7f + gradientPhase * 8f
+                                    )
+                                )
+                            )
                         },
                         actions = {
                             val profileAvatarScale by animateFloatAsState(
@@ -837,9 +995,95 @@ private fun BotApp(
                                 animationSpec = tween(durationMillis = 180),
                                 label = "profileAvatarPress"
                             )
-                            Box {
+                            Row(
+                                modifier = Modifier.padding(end = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Box {
+                                    Surface(
+                                        onClick = { connectionsMenuExpanded = !connectionsMenuExpanded },
+                                        modifier = Modifier.size(36.dp),
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = Color.White.copy(alpha = .045f),
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, appTheme.secondary.copy(alpha = .28f)),
+                                        shadowElevation = 5.dp
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(Icons.Default.Hub, contentDescription = stringResource(R.string.home_connections_accessibility), tint = appTheme.secondary, modifier = Modifier.size(18.dp))
+                                            Box(
+                                                Modifier.align(Alignment.BottomEnd).padding(5.dp).size(5.dp)
+                                                    .clip(CircleShape).background(Color(0xFF36D6A0))
+                                                    .border(1.dp, appTheme.panel, CircleShape)
+                                            )
+                                        }
+                                    }
+                                    DropdownMenu(
+                                        expanded = connectionsMenuExpanded,
+                                        onDismissRequest = { connectionsMenuExpanded = false },
+                                        modifier = Modifier
+                                            .background(
+                                                Brush.linearGradient(listOf(appTheme.panel, appTheme.surfaceVariant, appTheme.panel)),
+                                                RoundedCornerShape(20.dp)
+                                            )
+                                            .border(1.dp, appTheme.secondary.copy(alpha = .25f), RoundedCornerShape(20.dp))
+                                    ) {
+                                        Row(
+                                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(stringResource(R.string.home_connections), modifier = Modifier.weight(1f), color = appTheme.secondary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium, letterSpacing = 1.sp)
+                                            Text(stringResource(R.string.home_platforms), color = appTheme.muted, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                        HorizontalDivider(color = Color.White.copy(alpha = .10f))
+                                        DropdownMenuItem(
+                                            text = {
+                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                                    Image(painterResource(R.drawable.platform_tiktok), contentDescription = "TikTok", modifier = Modifier.size(23.dp))
+                                                    Text("TikTok", modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold)
+                                                    Icon(Icons.Default.CheckCircle, null, tint = appTheme.secondary, modifier = Modifier.size(18.dp))
+                                                }
+                                            },
+                                            onClick = { connectionsMenuExpanded = false }
+                                        )
+                                        DropdownMenuItem(
+                                            text = {
+                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                                    Image(painterResource(R.drawable.platform_twitch), contentDescription = "Twitch", modifier = Modifier.size(23.dp))
+                                                    Text("Twitch", modifier = Modifier.weight(1f), color = appTheme.muted)
+                                                    Text(stringResource(R.string.home_coming_soon), color = appTheme.muted, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                                }
+                                            },
+                                            enabled = false,
+                                            onClick = {}
+                                        )
+                                        DropdownMenuItem(
+                                            text = {
+                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                                    Image(painterResource(R.drawable.platform_kick), contentDescription = "Kick", modifier = Modifier.size(23.dp))
+                                                    Text("Kick", modifier = Modifier.weight(1f), color = appTheme.muted)
+                                                    Text(stringResource(R.string.home_coming_soon_badge), color = appTheme.muted, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                                }
+                                            },
+                                            enabled = false,
+                                            onClick = {}
+                                        )
+                                        DropdownMenuItem(
+                                            text = {
+                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                                    Image(painterResource(R.drawable.platform_youtube), contentDescription = "YouTube", modifier = Modifier.size(23.dp))
+                                                    Text("YouTube", modifier = Modifier.weight(1f), color = appTheme.muted)
+                                                    Text("PRÓXIMAMENTE", color = appTheme.muted, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                                }
+                                            },
+                                            enabled = false,
+                                            onClick = {}
+                                        )
+                                    }
+                                }
+                                Box {
                                 Surface(
-                                    modifier = Modifier.padding(end = 10.dp).size(44.dp)
+                                    modifier = Modifier.padding(end = 2.dp).size(44.dp)
                                         .graphicsLayer { scaleX = profileAvatarScale; scaleY = profileAvatarScale }
                                         .clickable { profileMenuExpanded = !profileMenuExpanded },
                                     shape = CircleShape,
@@ -849,7 +1093,7 @@ private fun BotApp(
                                     Box(contentAlignment = Alignment.Center) {
                                         if (!selectedProfileAvatar.isNullOrBlank()) AsyncImage(
                                             model = tikTokAvatarImageRequest(context, selectedProfileAvatar),
-                                            contentDescription = "Perfil seleccionado @$selectedProfileUsername",
+                                            contentDescription = stringResource(R.string.home_selected_profile_accessibility, selectedProfileUsername),
                                             modifier = Modifier.fillMaxSize().clip(CircleShape),
                                             contentScale = androidx.compose.ui.layout.ContentScale.Crop
                                         ) else Icon(Icons.Default.AccountCircle, null, tint = LocalAppThemeColors.current.secondary, modifier = Modifier.size(27.dp))
@@ -875,8 +1119,8 @@ private fun BotApp(
                                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
                                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                            Text("TUS PERFILES", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, letterSpacing = .9.sp)
-                                            Text("Cambia de cuenta al instante", color = appTheme.muted, style = MaterialTheme.typography.labelSmall)
+                                            Text(stringResource(R.string.home_profiles), color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, letterSpacing = .9.sp)
+                                            Text(stringResource(R.string.home_switch_account), color = appTheme.muted, style = MaterialTheme.typography.labelSmall)
                                         }
                                         Surface(shape = RoundedCornerShape(20.dp), color = appTheme.primary.copy(alpha = .16f), border = androidx.compose.foundation.BorderStroke(1.dp, appTheme.primary.copy(alpha = .30f))) {
                                             Text("${recentUsernames.size}/8", modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp), color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
@@ -884,7 +1128,7 @@ private fun BotApp(
                                     }
                                     HorizontalDivider(Modifier.padding(horizontal = 12.dp), color = Color.White.copy(alpha = .10f))
                                     if (recentUsernames.isEmpty()) DropdownMenuItem(
-                                        text = { Text("Agrega un perfil desde Conexión LIVE") },
+                                        text = { Text(stringResource(R.string.home_add_profile_connection)) },
                                         onClick = { profileMenuExpanded = false },
                                         enabled = false
                                     ) else recentUsernames.forEach { recent ->
@@ -900,11 +1144,12 @@ private fun BotApp(
                                                 }
                                             },
                                             trailingIcon = {
-                                                IconButton(onClick = { removeRecentProfile(recent) }) { Icon(Icons.Default.DeleteOutline, contentDescription = "Eliminar @$recent", tint = appTheme.muted) }
+                                                IconButton(onClick = { removeRecentProfile(recent) }) { Icon(Icons.Default.DeleteOutline, contentDescription = stringResource(R.string.home_delete_profile_accessibility, recent), tint = appTheme.muted) }
                                             },
                                             onClick = { selectedProfileUsername = recent; username = ""; profileMenuExpanded = false }
                                         )
                                     }
+                                }
                                 }
                             }
                         },
@@ -917,15 +1162,17 @@ private fun BotApp(
                 },
                 bottomBar = {
                     FloatingBottomNavigationBar(
-                        selectedHome = !showSettings && !showDjMusic,
+                        selectedHome = !showSettings && !showDjMusic && !showPanel,
                         selectedDjMusic = showDjMusic,
                         selectedSettings = showSettings,
-                        onHomeClick = { showSettings = false; showDjMusic = false },
-                        onDjMusicClick = { showSettings = false; showDjMusic = true },
-                        onSettingsClick = { showSettings = true; showDjMusic = false },
+                        selectedPanel = showPanel,
+                        onHomeClick = { showSettings = false; showDjMusic = false; showPanel = false },
+                        onDjMusicClick = { showSettings = false; showDjMusic = true; showPanel = false },
+                        onSettingsClick = { showSettings = true; showDjMusic = false; showPanel = false; selectedSettingsCategory = null; showAppearanceSubpage = false; settingsSearchQuery = "" },
                         onPanelClick = {
-                            comingSoonSection = "Panel"
-                            showComingSoonDialog = true
+                            showSettings = false
+                            showDjMusic = false
+                            showPanel = true
                         },
                         onSoundEffectsClick = {
                             comingSoonSection = "Sound Effects"
@@ -938,11 +1185,11 @@ private fun BotApp(
                     if (showComingSoonDialog) {
                         AlertDialog(
                             onDismissRequest = { showComingSoonDialog = false },
-                            title = { Text("Próximamente") },
-                            text = { Text("La sección $comingSoonSection estará disponible en una próxima actualización.") },
+                            title = { Text(stringResource(R.string.common_coming_soon)) },
+                            text = { Text(stringResource(R.string.common_coming_soon_desc, comingSoonSection)) },
                             confirmButton = {
                                 TextButton(onClick = { showComingSoonDialog = false }) {
-                                    Text("ENTENDIDO")
+                                    Text(stringResource(R.string.common_understood))
                                 }
                             },
                             containerColor = appTheme.panel,
@@ -956,176 +1203,572 @@ private fun BotApp(
                         Modifier.fillMaxSize().then(if (showDjMusic) Modifier else Modifier.alpha(0f))
                     )
                     Column(
-                        Modifier.fillMaxSize().then(if (showDjMusic || showSettings) Modifier else Modifier.verticalScroll(homeScrollState)).padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                        Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(0.dp)
                     ) {
                     if (showDjMusic) {
                         Spacer(Modifier.fillMaxSize())
-                    } else if (!showSettings) {
-                    GlassCard {
-                        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    } else if (showPanel) {
+                        Column(
+                            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                                .padding(horizontal = 20.dp, vertical = 18.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(LocalAppThemeColors.current.primary.copy(alpha = .18f)).border(1.dp, LocalAppThemeColors.current.primary.copy(alpha = .5f), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Default.GraphicEq, null, tint = LocalAppThemeColors.current.primary)
-                                }
+                                Icon(Icons.Default.Tune, contentDescription = null, tint = appTheme.secondary, modifier = Modifier.size(24.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text("CENTRO DE CONTROL", style = MaterialTheme.typography.labelSmall, color = LocalAppThemeColors.current.secondary, letterSpacing = 1.4.sp)
-                                    Text("Estado del lector", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                    Text(stringResource(R.string.settings_panel_title), color = appTheme.secondary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                    Text(stringResource(R.string.settings_panel_desc), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                                 }
-                                Box(Modifier.size(11.dp).graphicsLayer { scaleX = pulse; scaleY = pulse }.clip(RoundedCornerShape(50)).background(if (connected) LocalAppThemeColors.current.secondary else LocalAppThemeColors.current.primary))
                             }
-                            Text(status, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-                            Text("Lee el chat público del LIVE y convierte los comentarios en voz en tu dispositivo.", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Button(
-                                    onClick = {
-                                        val clean = selectedProfileUsername.trim().removePrefix("@").substringBefore("/")
-                                        when {
-                                            clean.isBlank() -> status = "Agrega y selecciona un perfil de TikTok"
-                                            !selectedProviderReady -> status = "Descarga primero la voz seleccionada"
-                                            else -> onStart(clean, buildReaderSettings())
+                            GlassCard {
+                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(stringResource(R.string.panel_volume), fontWeight = FontWeight.SemiBold)
+                                            Spacer(Modifier.weight(1f))
+                                            Text("${(volume * 100).toInt()}%", color = LocalAppThemeColors.current.secondary, fontWeight = FontWeight.Bold)
                                         }
-                                    },
-                                    modifier = Modifier.weight(1f).height(54.dp),
-                                    enabled = !downloading,
-                                    shape = RoundedCornerShape(17.dp)
-                                ) { Icon(Icons.Default.PlayArrow, null); Text(" INICIAR", fontWeight = FontWeight.Bold) }
-                                OutlinedButton(onClick = { onStop(); status = "Detenido" }, modifier = Modifier.weight(1f).height(54.dp), shape = RoundedCornerShape(17.dp)) {
-                                    Icon(Icons.Default.Stop, null); Text(" DETENER", fontWeight = FontWeight.Bold)
-                                }
-                            }
-                            HorizontalDivider(color = Color.White.copy(alpha = .09f))
-                        }
-                    }
-
-                    SectionHeader("01", "Conexión TikTok LIVE", "Agrega perfiles a tu selector superior")
-                    GlassCard {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Surface(modifier = Modifier.size(42.dp), shape = RoundedCornerShape(13.dp), color = appTheme.primary.copy(alpha = .14f)) {
-                                    Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.PersonAddAlt1, null, tint = appTheme.primary) }
-                                }
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text("Añadir una cuenta", color = Color.White, fontWeight = FontWeight.Bold)
-                                    Text("Busca el usuario y agrégalo a tu bandeja de perfiles.", color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
-                                }
-                            }
-                            OutlinedTextField(
-                                value = username,
-                                onValueChange = { username = it },
-                                label = { Text("Usuario de TikTok") },
-                                placeholder = { Text("@ejemplo_usuario") },
-                                leadingIcon = { Icon(Icons.Default.Search, null, tint = appTheme.secondary) },
-                                trailingIcon = { if (username.isNotBlank()) IconButton(onClick = { username = "" }) { Icon(Icons.Default.Close, contentDescription = "Limpiar búsqueda") } },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(16.dp)
-                            )
-                            if (normalizedProfileUsername.isNotBlank()) {
-                                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = Color.White.copy(alpha = .045f), border = androidx.compose.foundation.BorderStroke(1.dp, appTheme.primary.copy(alpha = .25f))) {
-                                    Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                        AsyncImage(model = tikTokAvatarImageRequest(context, profileAvatarUrl), contentDescription = "Avatar de @$normalizedProfileUsername", modifier = Modifier.size(58.dp).clip(CircleShape).background(appTheme.surfaceVariant), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            Text(
-                    text = "@$normalizedProfileUsername",
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                )
-                                            Text(when { profileLookupBusy -> "Buscando perfil…"; profileIsLive == true -> "● EN LIVE AHORA"; profileIsLive == false -> "FUERA DE LIVE"; else -> "Perfil listo para agregar" }, color = if (profileIsLive == true) Color(0xFFFF5555) else appTheme.muted, style = MaterialTheme.typography.labelSmall)
+                                        Slider(value = volume, onValueChange = { volume = it }, valueRange = 0f..1f)
+                                    }
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(stringResource(R.string.panel_reading_speed), fontWeight = FontWeight.SemiBold)
+                                            Spacer(Modifier.weight(1f))
+                                            Text(String.format(java.util.Locale.US, "%.2fx", speed), color = LocalAppThemeColors.current.secondary, fontWeight = FontWeight.Bold)
                                         }
-                                        FilledTonalIconButton(
-                                            onClick = { saveRecentProfile(normalizedProfileUsername, profileAvatarUrl) },
-                                            enabled = !profileLookupBusy && !recentUsernames.any { it.equals(normalizedProfileUsername, true) } && recentUsernames.size < 8,
-                                            modifier = Modifier.size(42.dp),
-                                            shape = RoundedCornerShape(13.dp),
-                                            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                                containerColor = Color(0xFF64D9C5),
-                                                contentColor = Color(0xFF10201F),
-                                                disabledContainerColor = Color.White.copy(alpha = .07f),
-                                                disabledContentColor = appTheme.muted
-                                            )
-                                        ) {
-                                            Icon(Icons.Default.Add, contentDescription = "Agregar perfil")
+                                        Slider(value = speed, onValueChange = { speed = it }, valueRange = 0.65f..1.5f)
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                            Text(stringResource(R.string.panel_slow), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.labelSmall)
+                                            Text(stringResource(R.string.panel_fast), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.labelSmall)
                                         }
                                     }
+                                    OutlinedButton(
+                                        onClick = { voiceMuted = !voiceMuted; onSetMuted(voiceMuted) },
+                                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                                        shape = RoundedCornerShape(15.dp)
+                                    ) {
+                                        Icon(if (voiceMuted) Icons.Default.VolumeOff else Icons.Default.VolumeMute, null)
+                                        Text(if (voiceMuted) "  " + stringResource(R.string.panel_enable_voice) else "  " + stringResource(R.string.panel_mute_voice))
+                                    }
+                                    OutlinedButton(
+                                        onClick = { onTestVoice(buildReaderSettings()) },
+                                        modifier = Modifier.fillMaxWidth().height(50.dp),
+                                        enabled = selectedProviderReady && !downloading,
+                                        shape = RoundedCornerShape(15.dp)
+                                    ) {
+                                        Icon(Icons.Default.VolumeUp, null)
+                                        Text("  " + stringResource(R.string.panel_test_voice))
+                                    }
                                 }
-                                if (recentUsernames.any { it.equals(normalizedProfileUsername, true) }) Text("Este perfil ya está en tu bandeja.", color = appTheme.muted, style = MaterialTheme.typography.labelSmall)
                             }
-                            Text("Tus perfiles guardados aparecen al tocar el avatar de la esquina superior. Los avatares se mantienen en caché.", color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
                         }
-                    }
-
-                    LiveChatPanel(
-                        liveComments = liveComments,
-                        onSkipComment = onSkipComment,
-                        onClearChat = onClearChat,
-                        modifier = Modifier
-                    )
-                    } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                    item {
-                        SectionHeader("01", "Apariencia y temas", "Personaliza el estilo visual de toda la aplicación")
-                    }
-                    item {
-                        GlassCard {
-                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Text("TEMAS DISPONIBLES", color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
-                                AppThemePresets.all.chunked(2).forEach { themeRow ->
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        themeRow.forEach { theme ->
-                                            val isSelected = selectedThemeId == theme.id
-                                            Surface(
-                                                onClick = {
-                                                    selectedThemeId = theme.id
-                                                    prefs.edit().putString("appearance_theme", theme.id).apply()
-                                                },
-                                                modifier = Modifier.weight(1f).heightIn(min = 112.dp),
-                                                color = if (isSelected) theme.primary.copy(alpha = .13f) else Color.White.copy(alpha = .035f),
-                                                shape = RoundedCornerShape(16.dp),
-                                                border = androidx.compose.foundation.BorderStroke(
-                                                    if (isSelected) 1.5.dp else 1.dp,
-                                                    if (isSelected) theme.primary.copy(alpha = .72f) else theme.glassBorder.copy(alpha = .55f)
+                    } else if (!showSettings) {
+                        Box(Modifier.fillMaxSize()) {
+                            // Decorative 3D glass orbit: background-only, no impact on LIVE logic.
+                            Box(
+                                Modifier.align(Alignment.TopEnd).offset(x = 92.dp, y = (-58).dp)
+                                    .size(238.dp)
+                                    .graphicsLayer {
+                                        rotationZ = gradientPhase * 360f
+                                        rotationX = 58f
+                                        cameraDistance = 22f * density
+                                    }
+                                    .border(
+                                        1.dp,
+                                        Brush.sweepGradient(
+                                            listOf(
+                                                appTheme.secondary.copy(alpha = .02f),
+                                                appTheme.secondary.copy(alpha = .55f),
+                                                Color.White.copy(alpha = .16f),
+                                                appTheme.primary.copy(alpha = .52f),
+                                                appTheme.secondary.copy(alpha = .02f)
+                                            )
+                                        ),
+                                        CircleShape
+                                    )
+                            ) {
+                                Box(
+                                    Modifier.align(Alignment.Center).size(174.dp)
+                                        .background(
+                                            Brush.radialGradient(
+                                                listOf(
+                                                    appTheme.secondary.copy(alpha = .23f),
+                                                    appTheme.primary.copy(alpha = .12f),
+                                                    Color.Transparent
                                                 )
+                                            ),
+                                            CircleShape
+                                        )
+                                        .border(1.dp, appTheme.secondary.copy(alpha = .12f), CircleShape)
+                                )
+                                Box(
+                                    Modifier.align(Alignment.Center).size(112.dp)
+                                        .background(
+                                            Brush.radialGradient(
+                                                listOf(Color.White.copy(alpha = .10f), appTheme.primary.copy(alpha = .09f), Color.Transparent)
+                                            ),
+                                            CircleShape
+                                        )
+                                )
+                            }
+                            Column(
+                                Modifier.fillMaxSize().verticalScroll(homeScrollState)
+                                    .padding(horizontal = 20.dp, vertical = 18.dp),
+                                verticalArrangement = Arrangement.spacedBy(22.dp)
+                            ) {
+                                // Home status and primary controls, kept directly on the full-screen background.
+                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Icon(Icons.Default.GraphicEq, null, tint = appTheme.secondary, modifier = Modifier.size(22.dp))
+                                        Text(stringResource(R.string.home_control_center), color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+                                        Spacer(Modifier.weight(1f))
+                                        Box(
+                                            Modifier.size(9.dp).graphicsLayer { scaleX = pulse; scaleY = pulse }
+                                                .clip(CircleShape)
+                                                .background(if (connected) appTheme.secondary else appTheme.primary)
+                                        )
+                                        Text(if (connected) "ACTIVO" else "EN ESPERA", color = if (connected) appTheme.secondary else appTheme.muted, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                    }
+                                    Text(status, style = MaterialTheme.typography.titleSmall, color = appTheme.secondary, fontWeight = FontWeight.SemiBold)
+                                    Surface(
+                                        shape = RoundedCornerShape(7.dp),
+                                        color = Color(0xFFFF4655).copy(alpha = .13f),
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFF6474).copy(alpha = .34f))
+                                    ) {
+                                        Text(
+                                            when (speechProvider) {
+                                                "tikfinity" -> "TIKFINITY API · CONTROL EN VIVO"
+                                                "edge" -> "EDGE-TTS · CONTROL EN VIVO"
+                                                "tiktok" -> "TIKTOK TTS · CONTROL EN VIVO"
+                                                else -> "PIPER OFFLINE · CONTROL EN VIVO"
+                                            },
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                            color = Color(0xFFFF7884),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = .65.sp
+                                        )
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        Surface(
+                                            onClick = {
+                                                val clean = selectedProfileUsername.trim().removePrefix("@").substringBefore("/")
+                                                when {
+                                                    clean.isBlank() -> status = "Agrega y selecciona un perfil de TikTok"
+                                                    !selectedProviderReady -> status = "Descarga primero la voz seleccionada"
+                                                    else -> onStart(clean, buildReaderSettings())
+                                                }
+                                            },
+                                            modifier = Modifier.weight(1f).height(58.dp),
+                                            enabled = !downloading,
+                                            shape = RoundedCornerShape(18.dp),
+                                            color = Color.Transparent,
+                                            border = androidx.compose.foundation.BorderStroke(1.dp, appTheme.secondary.copy(alpha = .58f)),
+                                            shadowElevation = 12.dp
+                                        ) {
+                                            Box(
+                                                Modifier.fillMaxSize().background(
+                                                    Brush.linearGradient(
+                                                        listOf(
+                                                            appTheme.primary.copy(alpha = .96f),
+                                                            appTheme.secondary.copy(alpha = .98f),
+                                                            appTheme.primary.copy(alpha = .88f)
+                                                        )
+                                                    )
+                                                ),
+                                                contentAlignment = Alignment.Center
                                             ) {
-                                                Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                        listOf(theme.background, theme.panel, theme.primary, theme.secondary).forEach { swatch ->
-                                                            Box(Modifier.size(13.dp).clip(RoundedCornerShape(50)).background(swatch))
-                                                        }
-                                                        Spacer(Modifier.weight(1f))
-                                                        if (isSelected) Icon(Icons.Default.CheckCircle, contentDescription = "Tema seleccionado", tint = theme.secondary, modifier = Modifier.size(17.dp))
+                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                                    Icon(Icons.Default.PlayArrow, null, tint = Color.White, modifier = Modifier.size(25.dp))
+                                                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                                        Text(stringResource(R.string.home_start_live), color = Color.White, fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelLarge, letterSpacing = .8.sp)
+                                                        Text(stringResource(R.string.home_live_connect), color = Color.White.copy(alpha = .78f), style = MaterialTheme.typography.labelSmall)
                                                     }
-                                                    Text(theme.name, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
-                                                    Text(theme.description, color = appTheme.muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
                                                 }
                                             }
                                         }
-                                        if (themeRow.size == 1) Spacer(Modifier.weight(1f))
+                                        Surface(
+                                            onClick = { onStop(); status = "Detenido" },
+                                            modifier = Modifier.weight(1f).height(58.dp),
+                                            shape = RoundedCornerShape(18.dp),
+                                            color = Color.White.copy(alpha = .035f),
+                                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFF6474).copy(alpha = .48f))
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxSize(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.Center
+                                            ) {
+                                                Icon(Icons.Default.StopCircle, null, tint = Color(0xFFFF7884), modifier = Modifier.size(24.dp))
+                                                Spacer(Modifier.width(9.dp))
+                                                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                                    Text(stringResource(R.string.home_stop_live), color = Color.White, fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelLarge, letterSpacing = .8.sp)
+                                                    Text(stringResource(R.string.home_live_disconnect), color = appTheme.muted, style = MaterialTheme.typography.labelSmall)
+                                                }
+                                            }
+                                        }
                                     }
                                 }
-                                Text("La selección se guarda automáticamente y se aplica en Home, Settings y DJ Music.", color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
+
+                                // Profile search stays fully functional; only its presentation is simplified.
+                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                        Text("01", color = appTheme.secondary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Black)
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text(stringResource(R.string.home_tiktok_connection), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                            Text(stringResource(R.string.home_search_add_profile), color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
+                                        }
+                                        Icon(Icons.Default.PersonSearch, null, tint = appTheme.secondary, modifier = Modifier.size(23.dp))
+                                    }
+                                    OutlinedTextField(
+                                        value = username,
+                                        onValueChange = { username = it },
+                                        label = { Text(stringResource(R.string.home_tiktok_username)) },
+                                        placeholder = { Text(stringResource(R.string.home_search_profile_placeholder)) },
+                                        leadingIcon = { Icon(Icons.Default.Search, null, tint = appTheme.secondary) },
+                                        trailingIcon = {
+                                            if (username.isNotBlank()) {
+                                                IconButton(onClick = { username = "" }) {
+                                                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.settings_clear_search))
+                                                }
+                                            }
+                                        },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(16.dp),
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedBorderColor = appTheme.secondary,
+                                            unfocusedBorderColor = appTheme.glassBorder.copy(alpha = .75f),
+                                            focusedContainerColor = Color.White.copy(alpha = .045f),
+                                            unfocusedContainerColor = Color.White.copy(alpha = .025f),
+                                            cursorColor = appTheme.secondary
+                                        )
+                                    )
+                                    if (normalizedProfileUsername.isNotBlank()) {
+                                        Row(
+                                            Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                        ) {
+                                            SubcomposeAsyncImage(
+                                                model = tikTokAvatarImageRequest(context, profileAvatarUrl),
+                                                contentDescription = "Avatar de @$normalizedProfileUsername",
+                                                modifier = Modifier.size(58.dp).clip(CircleShape)
+                                                    .background(appTheme.surfaceVariant),
+                                                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                                loading = {
+                                                    Icon(Icons.Default.AccountCircle, null, tint = appTheme.secondary, modifier = Modifier.fillMaxSize())
+                                                },
+                                                error = {
+                                                    Icon(Icons.Default.AccountCircle, null, tint = appTheme.secondary, modifier = Modifier.fillMaxSize())
+                                                }
+                                            )
+                                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                Text(
+                                                    "@$normalizedProfileUsername",
+                                                    color = Color.White,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    when {
+                                                        profileLookupBusy -> "Buscando perfil…"
+                                                        profileIsLive == true -> "● EN LIVE AHORA"
+                                                        profileIsLive == false -> "FUERA DE LIVE"
+                                                        else -> "Perfil listo para agregar"
+                                                    },
+                                                    color = if (profileIsLive == true) Color(0xFFFF5555) else appTheme.muted,
+                                                    style = MaterialTheme.typography.labelSmall
+                                                )
+                                            }
+                                            FilledTonalIconButton(
+                                                onClick = { saveRecentProfile(normalizedProfileUsername, profileAvatarUrl) },
+                                                enabled = !profileLookupBusy &&
+                                                    !recentUsernames.any { it.equals(normalizedProfileUsername, true) } &&
+                                                    recentUsernames.size < 8,
+                                                modifier = Modifier.size(42.dp),
+                                                shape = RoundedCornerShape(13.dp),
+                                                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                                    containerColor = Color(0xFF64D9C5),
+                                                    contentColor = Color(0xFF10201F),
+                                                    disabledContainerColor = Color.White.copy(alpha = .07f),
+                                                    disabledContentColor = appTheme.muted
+                                                )
+                                            ) {
+                                                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.home_add_profile_accessibility))
+                                            }
+                                        }
+                                        if (recentUsernames.any { it.equals(normalizedProfileUsername, true) }) {
+                                            Text(stringResource(R.string.home_profile_already_added), color = appTheme.muted, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
+                                    Text(
+                                        "Tus perfiles guardados aparecen al tocar el avatar de la esquina superior. Las fotos se conservan en caché.",
+                                        color = appTheme.muted,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+
+                                HorizontalDivider(color = Color.White.copy(alpha = .12f))
+                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                        Text("02", color = appTheme.secondary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Black)
+                                        Text(stringResource(R.string.home_live_chat), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                        Spacer(Modifier.weight(1f))
+                                        Icon(Icons.Default.Forum, null, tint = appTheme.secondary, modifier = Modifier.size(20.dp))
+                                    }
+                                    LiveChatPanel(
+                                        liveComments = liveComments,
+                                        onSkipComment = onSkipComment,
+                                        onClearChat = onClearChat,
+                                        modifier = Modifier
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                    item {
+                        val categories = listOf(
+                            SettingsCategory("display_language", stringResource(R.string.settings_display), stringResource(R.string.settings_display_desc), Icons.Default.Palette),
+                            SettingsCategory("storage", stringResource(R.string.settings_storage), stringResource(R.string.settings_storage_desc), Icons.Default.Storage),
+                            SettingsCategory("app", stringResource(R.string.settings_app), stringResource(R.string.settings_app_desc), Icons.Default.Settings),
+                            SettingsCategory("voice_provider", stringResource(R.string.settings_voice), stringResource(R.string.settings_voice_desc), Icons.Default.RecordVoiceOver),
+                            SettingsCategory("live", stringResource(R.string.settings_live), stringResource(R.string.settings_live_desc), Icons.Default.Forum)
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            if (selectedSettingsCategory == null) {
+                                Text(stringResource(R.string.settings_label), color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                                Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                                OutlinedTextField(
+                                    value = settingsSearchQuery,
+                                    onValueChange = { settingsSearchQuery = it },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(15.dp),
+                                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                                    placeholder = { Text(stringResource(R.string.settings_search)) },
+                                    trailingIcon = {
+                                        if (settingsSearchQuery.isNotBlank()) IconButton(onClick = { settingsSearchQuery = "" }) {
+                                            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.settings_clear_search))
+                                        }
+                                    }
+                                )
+                                categories.filter {
+                                    settingsSearchQuery.isBlank() ||
+                                        it.title.contains(settingsSearchQuery, true) ||
+                                        it.description.contains(settingsSearchQuery, true)
+                                }.forEach { category ->
+                                    Column(
+                                        Modifier.fillMaxWidth()
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .clickable { selectedSettingsCategory = category.id; showAppearanceSubpage = false; settingsSearchQuery = "" }
+                                            .padding(vertical = 11.dp)
+                                    ) {
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            Icon(category.icon, contentDescription = null, tint = appTheme.secondary, modifier = Modifier.size(23.dp))
+                                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                Text(category.title, fontWeight = FontWeight.SemiBold)
+                                                Text(category.description, color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
+                                            }
+                                            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = appTheme.muted)
+                                        }
+                                    }
+                                    HorizontalDivider(color = Color.White.copy(alpha = .075f))
+                                }
+                                if (categories.none { settingsSearchQuery.isBlank() || it.title.contains(settingsSearchQuery, true) || it.description.contains(settingsSearchQuery, true) }) {
+                                    Text(stringResource(R.string.settings_no_categories), color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
+                                }
+                            } else {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    IconButton(onClick = {
+                                        if (selectedSettingsCategory == "display_language" && showAppearanceSubpage) {
+                                            showAppearanceSubpage = false
+                                        } else {
+                                            selectedSettingsCategory = null
+                                            showAppearanceSubpage = false
+                                            settingsSearchQuery = ""
+                                        }
+                                    }) {
+                                        Icon(Icons.Default.ArrowBack, contentDescription = stringResource(if (showAppearanceSubpage) R.string.settings_back_display else R.string.settings_back_categories))
+                                    }
+                                    Column(Modifier.weight(1f)) {
+                                        Text(stringResource(R.string.settings_label), color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                        Text(
+                                            if (showAppearanceSubpage) stringResource(R.string.settings_appearance)
+                                            else categories.firstOrNull { it.id == selectedSettingsCategory }?.title.orEmpty(),
+                                            style = MaterialTheme.typography.titleLarge,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
+                    if (selectedSettingsCategory == "display_language" && !showAppearanceSubpage) {
+                        item {
+                            Column(
+                                Modifier.fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { showAppearanceSubpage = true }
+                                    .padding(vertical = 12.dp)
+                            ) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Icon(Icons.Default.Palette, contentDescription = null, tint = appTheme.secondary, modifier = Modifier.size(23.dp))
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text(stringResource(R.string.settings_appearance), fontWeight = FontWeight.SemiBold)
+                                        Text(stringResource(R.string.settings_appearance_desc), color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = appTheme.muted)
+                                }
+                            }
+                            HorizontalDivider(color = Color.White.copy(alpha = .075f))
+                        }
+                        item {
+                            SectionHeader("02", stringResource(R.string.settings_language), stringResource(R.string.settings_language_desc))
+                            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                Text(stringResource(R.string.settings_language_current), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.labelMedium)
+                                Box {
+                                    OutlinedButton(
+                                        onClick = { languageMenuExpanded = true },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(14.dp)
+                                    ) {
+                                        Text(
+                                            AppLanguages.supported.firstOrNull { it.tag == appLanguageTag }?.nativeName ?: "Español",
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Icon(Icons.Default.ExpandMore, contentDescription = null)
+                                    }
+                                    DropdownMenu(
+                                        expanded = languageMenuExpanded,
+                                        onDismissRequest = { languageMenuExpanded = false },
+                                        modifier = Modifier.heightIn(max = 420.dp)
+                                    ) {
+                                        AppLanguages.supported.forEach { language ->
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                        Text(language.nativeName, modifier = Modifier.weight(1f))
+                                                        if (language.tag == appLanguageTag) Icon(Icons.Default.Check, contentDescription = null, tint = appTheme.secondary)
+                                                    }
+                                                },
+                                                onClick = {
+                                                    languageMenuExpanded = false
+                                                    appLanguageTag = language.tag
+                                                    AppLanguages.apply(context, language.tag)
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                                Text(stringResource(R.string.settings_language_apply), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                    if (selectedSettingsCategory == "display_language" && showAppearanceSubpage) {
                     item {
-                        SectionHeader("02", "Actualizar aplicación", "Descarga la última versión oficial sin salir de TikLBot")
+                        SectionHeader("01", stringResource(R.string.settings_appearance), stringResource(R.string.settings_appearance_header))
                     }
                     item {
-                        GlassCard {
-                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(Modifier.fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                Text(stringResource(R.string.settings_themes_available), color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
+                                AppThemePresets.all.forEach { theme ->
+                                    val isSelected = selectedThemeId == theme.id
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth()
+                                            .clip(RoundedCornerShape(13.dp))
+                                            .clickable {
+                                                selectedThemeId = theme.id
+                                                prefs.edit().putString("appearance_theme", theme.id).apply()
+                                            }
+                                            .padding(horizontal = 5.dp, vertical = 9.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                            Text(theme.name, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                                            Text(theme.description, color = appTheme.muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
+                                        }
+                                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            listOf(theme.background, theme.panel, theme.primary, theme.secondary).forEach { swatch ->
+                                                Box(Modifier.size(13.dp).clip(CircleShape).background(swatch))
+                                            }
+                                            if (isSelected) Icon(Icons.Default.CheckCircle, contentDescription = stringResource(R.string.settings_theme_selected), tint = theme.secondary, modifier = Modifier.size(18.dp))
+                                        }
+                                    }
+                                    if (theme.id != AppThemePresets.all.last().id) {
+                                        HorizontalDivider(color = Color.White.copy(alpha = .07f))
+                                    }
+                                }
+                                Text(stringResource(R.string.settings_theme_saved), color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
+                                HorizontalDivider(color = Color.White.copy(alpha = .08f))
+                                SettingSwitch(stringResource(R.string.settings_amoled), amoledEnabled) {
+                                    amoledEnabled = it
+                                    prefs.edit().putBoolean("amoled_mode", it).apply()
+                                }
+                                Text(stringResource(R.string.settings_amoled_desc), color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                    }
+                    if (selectedSettingsCategory == "storage") {
+                        item {
+                            SectionHeader("02", stringResource(R.string.settings_storage), stringResource(R.string.settings_storage_header))
+                            Column(Modifier.fillMaxWidth()) {
+                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text(stringResource(R.string.settings_storage_explain), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                                    OutlinedButton(
+                                        onClick = {
+                                            runCatching {
+                                                context.cacheDir.deleteRecursively()
+                                                context.imageLoader.memoryCache?.clear()
+                                                context.imageLoader.diskCache?.clear()
+                                            }.onSuccess {
+                                                cacheClearedMessage = context.getString(R.string.settings_cache_cleared)
+                                            }.onFailure {
+                                                cacheClearedMessage = context.getString(R.string.settings_cache_failed, it.message ?: "unknown error")
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(14.dp)
+                                    ) {
+                                        Icon(Icons.Default.DeleteSweep, contentDescription = null)
+                                        Text("  " + stringResource(R.string.settings_clear_cache))
+                                    }
+                                    if (cacheClearedMessage.isNotBlank()) Text(cacheClearedMessage, color = LocalAppThemeColors.current.secondary, style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                    }
+                    if (selectedSettingsCategory == "app") {
+                    item {
+                        SectionHeader("02", stringResource(R.string.settings_updater_title), stringResource(R.string.settings_updater_desc))
+                    }
+                    item {
+                        Column(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Default.SystemUpdate, contentDescription = null, tint = LocalAppThemeColors.current.secondary)
                                     Spacer(Modifier.width(9.dp))
-                                    Text("ACTUALIZACIONES", color = LocalAppThemeColors.current.secondary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+                                    Text(stringResource(R.string.settings_updates_label), color = LocalAppThemeColors.current.secondary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
                                 }
                                 Text(appUpdate?.let { "Nueva versión ${it.versionName} (código ${it.versionCode})" } ?: if (appUpdateStatus.startsWith("No se pudo consultar")) "No se pudo comprobar la versión" else "Estado de actualización", fontWeight = FontWeight.SemiBold)
                                 Text(appUpdateStatus, color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                                SettingSwitch(stringResource(R.string.settings_auto_update), autoCheckUpdatesOnOpen) {
+                                    autoCheckUpdatesOnOpen = it
+                                    prefs.edit().putBoolean("auto_update_check_on_open", it).apply()
+                                    appUpdateStatus = if (it) "Comprobación automática activada." else "Comprobación automática desactivada. Puedes comprobar manualmente."
+                                }
+                                Text(stringResource(R.string.app_auto_update_help), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
                                 Button(
                                     onClick = { checkAppUpdateManually() },
                                     enabled = !appUpdateBusy,
@@ -1134,7 +1777,7 @@ private fun BotApp(
                                 ) {
                                     if (appUpdateBusy) CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp)
                                     else Icon(Icons.Default.Refresh, contentDescription = null)
-                                    Text(if (appUpdateBusy) "  COMPROBANDO…" else "  COMPROBAR ACTUALIZACIONES")
+                                    Text(if (appUpdateBusy) "  COMPROBANDO…" else "  " + stringResource(R.string.settings_check_updates))
                                 }
                                 if (appUpdate != null) {
                                     Button(
@@ -1147,62 +1790,83 @@ private fun BotApp(
                                         Text(if (downloadedUpdatePath == null) "  ACTUALIZAR DESDE LA APP" else "  INSTALAR ACTUALIZACIÓN")
                                     }
                                 }
-                                Text("La descarga se verifica mediante SHA-256. Android mostrará su confirmación de instalación; los datos de la app se conservan si la firma coincide.", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                                Text(stringResource(R.string.app_install_verification_help), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                                HorizontalDivider(color = Color.White.copy(alpha = .09f))
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                    Icon(Icons.Default.BugReport, contentDescription = null, tint = LocalAppThemeColors.current.secondary)
+                                    Text(stringResource(R.string.settings_diagnostics_label), color = LocalAppThemeColors.current.secondary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+                                }
+                                Text(stringResource(R.string.settings_diagnostics_desc), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                                Button(
+                                    onClick = { exportDiagnosticReport() },
+                                    enabled = !diagnosticExportBusy,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(14.dp)
+                                ) {
+                                    if (diagnosticExportBusy) CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp)
+                                    else Icon(Icons.Default.Share, contentDescription = null)
+                                    Text(if (diagnosticExportBusy) "  GENERANDO INFORME…" else "  " + stringResource(R.string.settings_export_diagnostics))
+                                }
+                                if (diagnosticExportError.isNotBlank()) {
+                                    Text(diagnosticExportError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                                }
                             }
                         }
                     }
+                    }
+                    if (selectedSettingsCategory == "live") {
                     item {
-                        SectionHeader("03", "Lectura y moderación", "Personaliza qué contenido se convierte en voz")
+                        SectionHeader("03", stringResource(R.string.settings_live_reading_title), stringResource(R.string.settings_live_reading_desc))
                     }
                     item {
-                        GlassCard {
-                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-                                SettingSwitch("Leer nombre del usuario", readUsername) { readUsername = it }
-                                SettingSwitch("Leer nombre de usuario de la cuenta (@usuario)", readAccountUsername) { readAccountUsername = it }
-                                Text("Desactivado: usa el nombre visible del perfil. Activado: pronuncia el identificador de la cuenta, por ejemplo karina_fu82.", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
-                                SettingSwitch("Leer solo el nombre (omitir comentarios)", onlyUsername) { onlyUsername = it }
-                                SettingSwitch("Ignorar emojis", ignoreEmojis) { ignoreEmojis = it }
-                                SettingSwitch("Ignorar símbolos y signos", ignoreSymbols) { ignoreSymbols = it }
-                                SettingSwitch("Leer solo comentarios de seguidores", followerOnlyChat) { followerOnlyChat = it }
-                                SettingSwitch("Avisar cuando alguien te siga", readFollows) { readFollows = it }
-                                SettingSwitch("Avisar cuando recibas regalos", readGifts) { readGifts = it }
+                        Column(Modifier.fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SettingSwitch(stringResource(R.string.live_read_username), readUsername) { readUsername = it }
+                                SettingSwitch(stringResource(R.string.live_read_account_username), readAccountUsername) { readAccountUsername = it }
+                                Text(stringResource(R.string.live_account_username_help), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                                SettingSwitch(stringResource(R.string.live_only_username), onlyUsername) { onlyUsername = it }
+                                SettingSwitch(stringResource(R.string.live_ignore_emojis), ignoreEmojis) { ignoreEmojis = it }
+                                SettingSwitch(stringResource(R.string.live_ignore_symbols), ignoreSymbols) { ignoreSymbols = it }
+                                SettingSwitch(stringResource(R.string.live_followers_only), followerOnlyChat) { followerOnlyChat = it }
+                                SettingSwitch(stringResource(R.string.live_alert_follows), readFollows) { readFollows = it }
+                                SettingSwitch(stringResource(R.string.live_alert_gifts), readGifts) { readGifts = it }
                                 HorizontalDivider(color = Color.White.copy(alpha = .09f))
-                                Text("ALERTAS DE ACTIVIDAD", color = LocalAppThemeColors.current.secondary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
-                                SettingSwitch("Avisar cuando compartan el LIVE (máx. 2 por usuario)", readShares) { readShares = it }
-                                if (readShares) SettingSwitch("Compartidos: solo seguidores", shareFollowerOnly) { shareFollowerOnly = it }
-                                SettingSwitch("Avisar cuando alguien se una al LIVE", readJoins) { readJoins = it }
-                                if (readJoins) SettingSwitch("Usuarios que se unen: solo seguidores", joinFollowerOnly) { joinFollowerOnly = it }
-                                SettingSwitch("Agradecer al usuario cada 1,000 me gusta", readLikes) { readLikes = it }
-                                Text("Los compartidos se anuncian hasta 2 veces por usuario en cada LIVE. Los me gusta se acumulan por usuario y la alerta puede repetirse después de 10 minutos.", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                                Text(stringResource(R.string.live_activity_alerts), color = LocalAppThemeColors.current.secondary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
+                                SettingSwitch(stringResource(R.string.live_alert_shares), readShares) { readShares = it }
+                                if (readShares) SettingSwitch(stringResource(R.string.live_shares_followers), shareFollowerOnly) { shareFollowerOnly = it }
+                                SettingSwitch(stringResource(R.string.live_alert_joins), readJoins) { readJoins = it }
+                                if (readJoins) SettingSwitch(stringResource(R.string.live_joins_followers), joinFollowerOnly) { joinFollowerOnly = it }
+                                SettingSwitch(stringResource(R.string.live_alert_likes), readLikes) { readLikes = it }
+                                Text(stringResource(R.string.live_alerts_help), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
                                 if (speechProvider == "piper") {
-                                    SettingSwitch("Cambiar de voz Piper aleatoriamente", randomVoices) { randomVoices = it }
-                                    Text("El modo aleatorio alterna entre las voces Piper descargadas. Si solo tienes una instalada, utilizará esa.", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                                    SettingSwitch(stringResource(R.string.live_random_piper), randomVoices) { randomVoices = it }
+                                    Text(stringResource(R.string.live_random_piper_help), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
                                 }
-                                Text("El filtro de seguidores depende del estado que TikTok incluya en cada comentario; si no llega ese dato, el comentario se descarta por seguridad.", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                                Text(stringResource(R.string.live_follower_filter_help), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
                                 HorizontalDivider(color = Color.White.copy(alpha = .09f))
                                 EditableStringList(
-                                    title = "Palabras bloqueadas",
-                                    placeholder = "Añadir palabra",
+                                    title = stringResource(R.string.live_blocked_words),
+                                    placeholder = stringResource(R.string.live_add_word),
                                     items = splitList(blockedWords),
                                     onItemsChange = { blockedWords = it.joinToString("\n") }
                                 )
                                 EditableStringList(
-                                    title = "Usuarios que el bot no leerá",
-                                    placeholder = "@usuario",
+                                    title = stringResource(R.string.live_ignored_users),
+                                    placeholder = stringResource(R.string.live_username_placeholder),
                                     items = splitList(ignoredUsers),
                                     onItemsChange = { ignoredUsers = it.joinToString("\n") }
                                 )
-                                OutlinedTextField(value = maxQueue, onValueChange = { maxQueue = it.filter(Char::isDigit).take(3) }, label = { Text("Tamaño de cola (5–100)") }, leadingIcon = { Icon(Icons.Default.Queue, null, tint = LocalAppThemeColors.current.primary) }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(16.dp))
+                                OutlinedTextField(value = maxQueue, onValueChange = { maxQueue = it.filter(Char::isDigit).take(3) }, label = { Text(stringResource(R.string.live_queue_size)) }, leadingIcon = { Icon(Icons.Default.Queue, null, tint = LocalAppThemeColors.current.primary) }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(16.dp))
                             }
                         }
                     }
                     item {
-                        SectionHeader("04", "Automatizaciones del chat", "Comandos locales, bienvenida y alertas avanzadas")
+                        SectionHeader("04", stringResource(R.string.settings_chat_automation_title), stringResource(R.string.settings_chat_automation_desc))
                     }
                     item {
-                        GlassCard {
-                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-                                SettingSwitch("Activar comandos personalizados", customCommandsEnabled) { customCommandsEnabled = it }
+                        Column(Modifier.fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SettingSwitch(stringResource(R.string.automation_custom_commands), customCommandsEnabled) { customCommandsEnabled = it }
                                 CustomCommandEditor(
                                     commands = customCommandEntries,
                                     onCommandsChange = { updated ->
@@ -1210,14 +1874,14 @@ private fun BotApp(
                                         customCommandsText = updated.joinToString("\n") { "${it.trigger}=${it.response}" }
                                     }
                                 )
-                                Text("Cada activador se reconoce al inicio del comentario. La respuesta se reproduce solo en tu dispositivo; no se publica en el chat de TikTok.", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                                Text(stringResource(R.string.automation_command_help), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
                                 HorizontalDivider(color = Color.White.copy(alpha = .09f))
-                                SettingSwitch("Dar bienvenida al primer comentario de cada usuario", welcomeEnabled) { welcomeEnabled = it }
+                                SettingSwitch(stringResource(R.string.automation_welcome_toggle), welcomeEnabled) { welcomeEnabled = it }
                                 OutlinedTextField(
                                     value = welcomeTemplate,
                                     onValueChange = { welcomeTemplate = it.take(280) },
-                                    label = { Text("Mensaje de bienvenida") },
-                                    supportingText = { Text("Puedes usar {user}. Se activa una vez por usuario y conexión.") },
+                                    label = { Text(stringResource(R.string.automation_welcome_label)) },
+                                    supportingText = { Text(stringResource(R.string.automation_welcome_help)) },
                                     modifier = Modifier.fillMaxWidth(),
                                     singleLine = false,
                                     minLines = 2,
@@ -1227,7 +1891,7 @@ private fun BotApp(
                                 OutlinedTextField(
                                     value = giftMinimumRepeat,
                                     onValueChange = { giftMinimumRepeat = it.filter(Char::isDigit).take(3) },
-                                    label = { Text("Repeticiones mínimas para alertar (1–999)") },
+                                    label = { Text(stringResource(R.string.automation_gift_repeat_label)) },
                                     modifier = Modifier.fillMaxWidth(),
                                     singleLine = true,
                                     shape = RoundedCornerShape(16.dp)
@@ -1235,23 +1899,25 @@ private fun BotApp(
                                 OutlinedTextField(
                                     value = giftAlertTemplate,
                                     onValueChange = { giftAlertTemplate = it.take(280) },
-                                    label = { Text("Plantilla de alerta de regalo (opcional)") },
-                                    placeholder = { Text("{user} envió {count} regalos") },
-                                    supportingText = { Text("Variables disponibles: {user} y {count}. Se usa el contador de repetición recibido de TikTok.") },
+                                    label = { Text(stringResource(R.string.automation_gift_template_label)) },
+                                    placeholder = { Text(stringResource(R.string.automation_gift_template_placeholder)) },
+                                    supportingText = { Text(stringResource(R.string.automation_gift_template_help)) },
                                     modifier = Modifier.fillMaxWidth(),
                                     minLines = 2,
                                     shape = RoundedCornerShape(16.dp)
                                 )
-                                Text("La alerta usa únicamente el contador de repetición disponible en el evento Webcast. No se inventan nombres de regalos ni valores de diamantes.", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                                Text(stringResource(R.string.automation_gift_counter_help), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
+                    }
+                    if (selectedSettingsCategory == "voice_provider") {
                     item {
-                        SectionHeader("05", "Proveedor de voz", "Elige el motor que leerá los comentarios")
+                        SectionHeader("05", stringResource(R.string.settings_voice_provider_title), stringResource(R.string.settings_voice_provider_desc))
                     }
                     item {
-                        GlassCard {
-                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                     listOf("piper" to "Piper", "tikfinity" to "TikFinity", "edge" to "Edge", "tiktok" to "TikTok").forEach { (provider, label) ->
                                         Button(
@@ -1276,10 +1942,10 @@ private fun BotApp(
                     }
                     item {
                         if (speechProvider == "piper") {
-                        SectionHeader("06", "Catálogo de voces Piper", "Modelos descargables · síntesis completamente local")
-                        GlassCard {
-                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Text("SELECCIONA UNA VOZ", color = LocalAppThemeColors.current.secondary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
+                        SectionHeader("06", stringResource(R.string.voice_piper_catalog), stringResource(R.string.voice_piper_catalog_desc))
+                        Column(Modifier.fillMaxWidth()) {
+                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                Text(stringResource(R.string.voice_select), color = LocalAppThemeColors.current.secondary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
                                 OutlinedButton(
                                     onClick = { voiceMenuExpanded = true },
                                     modifier = Modifier.fillMaxWidth().height(54.dp),
@@ -1292,7 +1958,7 @@ private fun BotApp(
                                 if (voiceMenuExpanded) {
                                     AlertDialog(
                                         onDismissRequest = { voiceMenuExpanded = false },
-                                        title = { Text("Seleccionar voz") },
+                                        title = { Text(stringResource(R.string.voice_select_dialog)) },
                                         text = {
                                             Column(
                                                 Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
@@ -1319,26 +1985,26 @@ private fun BotApp(
                                                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                                                 Text(voice.name, fontWeight = FontWeight.SemiBold)
                                                                 Text(voice.description, style = MaterialTheme.typography.bodySmall, color = LocalAppThemeColors.current.muted)
-                                                                Text(if (installed) "INSTALADA" else "NO INSTALADA", style = MaterialTheme.typography.labelSmall, color = if (installed) LocalAppThemeColors.current.secondary else LocalAppThemeColors.current.muted)
+                                                                Text(if (installed) stringResource(R.string.voice_installed) else stringResource(R.string.voice_not_installed), style = MaterialTheme.typography.labelSmall, color = if (installed) LocalAppThemeColors.current.secondary else LocalAppThemeColors.current.muted)
                                                             }
-                                                            if (voice.id == voiceId) Icon(Icons.Default.CheckCircle, contentDescription = "Seleccionada", tint = LocalAppThemeColors.current.secondary)
+                                                            if (voice.id == voiceId) Icon(Icons.Default.CheckCircle, contentDescription = stringResource(R.string.voice_selected_accessibility), tint = LocalAppThemeColors.current.secondary)
                                                         }
                                                     }
                                                 }
                                             }
                                         },
                                         confirmButton = {
-                                            TextButton(onClick = { voiceMenuExpanded = false }) { Text("CERRAR") }
+                                            TextButton(onClick = { voiceMenuExpanded = false }) { Text(stringResource(R.string.common_close)) }
                                         }
                                     )
                                 }
                                 Text(selectedVoice.description, color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
                                 if (!selectedVoice.official) {
-                                    Text("Voz comunitaria experimental. El modelo se descarga gratis desde su repositorio, pero su licencia y calidad pueden variar; no se incluye en la APK.", color = Color(0xFFFFD18A), style = MaterialTheme.typography.bodySmall)
+                                    Text(stringResource(R.string.voice_community_notice), color = Color(0xFFFFD18A), style = MaterialTheme.typography.bodySmall)
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Surface(color = if (voiceInstalled) LocalAppThemeColors.current.secondary.copy(alpha = .16f) else LocalAppThemeColors.current.primary.copy(alpha = .16f), shape = RoundedCornerShape(50)) {
-                                        Text(if (voiceInstalled) "INSTALADA" else "NO INSTALADA", modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), color = if (voiceInstalled) LocalAppThemeColors.current.secondary else LocalAppThemeColors.current.primary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                        Text(if (voiceInstalled) stringResource(R.string.voice_installed) else stringResource(R.string.voice_not_installed), modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), color = if (voiceInstalled) LocalAppThemeColors.current.secondary else LocalAppThemeColors.current.primary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                     }
                                     Spacer(Modifier.weight(1f))
                                     if (!voiceInstalled) {
@@ -1365,7 +2031,7 @@ private fun BotApp(
                                         ) {
                                             if (downloading) CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp)
                                             else Icon(Icons.Default.Download, null)
-                                            Text(if (downloading) " ${downloadProgress}%" else " DESCARGAR")
+                                            Text(if (downloading) " ${downloadProgress}%" else " " + stringResource(R.string.voice_download))
                                         }
                                     }
                                 }
@@ -1392,17 +2058,17 @@ private fun BotApp(
                                         shape = RoundedCornerShape(14.dp)
                                     ) {
                                         Icon(Icons.Default.Delete, null)
-                                        Text("  ELIMINAR VOZ")
+                                        Text("  " + stringResource(R.string.voice_delete))
                                     }
-                                    if (connected) Text("Detén el LIVE antes de eliminar modelos de voz.", color = Color(0xFFFFA6A6), style = MaterialTheme.typography.bodySmall)
+                                    if (connected) Text(stringResource(R.string.voice_stop_live_before_delete), color = Color(0xFFFFA6A6), style = MaterialTheme.typography.bodySmall)
                                 }
                                 if (voiceError.isNotBlank()) Text(voiceError, color = if (voiceInstalled) LocalAppThemeColors.current.secondary else Color(0xFFFFA6A6), style = MaterialTheme.typography.bodySmall)
-                                Text("El catálogo incluye voces oficiales de México, España y Argentina, además de voces comunitarias experimentales.", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                                Text(stringResource(R.string.voice_catalog_note), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
                                 if (showDeleteVoiceDialog) {
                                     AlertDialog(
                                         onDismissRequest = { showDeleteVoiceDialog = false },
-                                        title = { Text("Eliminar voz") },
-                                        text = { Text("¿Quieres eliminar ${selectedVoice.name} de este dispositivo? Podrás descargarla nuevamente cuando quieras.") },
+                                        title = { Text(stringResource(R.string.voice_delete_title)) },
+                                        text = { Text(stringResource(R.string.voice_delete_confirm, selectedVoice.name)) },
                                         confirmButton = {
                                             TextButton(
                                                 onClick = {
@@ -1414,10 +2080,10 @@ private fun BotApp(
                                                         } else voiceError = error
                                                     }
                                                 }
-                                            ) { Text("ELIMINAR", color = Color(0xFFFF6B75)) }
+                                            ) { Text(stringResource(R.string.voice_delete), color = Color(0xFFFF6B75)) }
                                         },
                                         dismissButton = {
-                                            TextButton(onClick = { showDeleteVoiceDialog = false }) { Text("CANCELAR") }
+                                            TextButton(onClick = { showDeleteVoiceDialog = false }) { Text(stringResource(R.string.common_cancel)) }
                                         }
                                     )
                                 }
@@ -1425,10 +2091,10 @@ private fun BotApp(
                         }
     
                         } else {
-                            SectionHeader("06", "Voces API", when (speechProvider) { "tikfinity" -> "TikFinity · generación de audio por internet"; "edge" -> "Edge-TTS · voces neuronales de Microsoft"; else -> "TikTok TTS · voces de TikTok" })
-                            GlassCard {
-                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    Text("SELECCIONA UNA VOZ API", color = LocalAppThemeColors.current.secondary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
+                            SectionHeader("06", stringResource(R.string.voice_api_title), when (speechProvider) { "tikfinity" -> stringResource(R.string.voice_tikfinity_desc); "edge" -> stringResource(R.string.voice_edge_desc); else -> stringResource(R.string.voice_tiktok_desc) })
+                            Column(Modifier.fillMaxWidth()) {
+                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                    Text(stringResource(R.string.voice_select_api), color = LocalAppThemeColors.current.secondary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
                                     OutlinedButton(
                                         onClick = { apiVoiceMenuExpanded = true },
                                         modifier = Modifier.fillMaxWidth().height(54.dp),
@@ -1442,7 +2108,7 @@ private fun BotApp(
                                     if (apiVoiceMenuExpanded) {
                                         AlertDialog(
                                             onDismissRequest = { apiVoiceMenuExpanded = false },
-                                            title = { Text("Voces API · ${when (speechProvider) { "tikfinity" -> "TikFinity"; "edge" -> "Edge-TTS"; else -> "TikTok TTS" }}") },
+                                            title = { Text(stringResource(R.string.voice_api_dialog_title, when (speechProvider) { "tikfinity" -> "TikFinity"; "edge" -> "Edge-TTS"; else -> "TikTok TTS" })) },
                                             text = {
                                                 Column(
                                                     Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
@@ -1474,18 +2140,18 @@ private fun BotApp(
                                                 }
                                             },
                                             confirmButton = {
-                                                TextButton(onClick = { apiVoiceMenuExpanded = false }) { Text("CERRAR") }
+                                                TextButton(onClick = { apiVoiceMenuExpanded = false }) { Text(stringResource(R.string.common_close_upper)) }
                                             }
                                         )
                                     }
                                     if (speechProvider == "tikfinity") {
-                                        SettingSwitch("Usar voces aleatorias", apiRandomVoice) { apiRandomVoice = it }
+                                        SettingSwitch(stringResource(R.string.voice_random_enabled), apiRandomVoice) { apiRandomVoice = it }
                                         Text("Cada comentario utilizará una voz TikFinity aleatoria del catálogo.", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
                                         OutlinedTextField(
                                             value = tikFinityChannelId,
                                             onValueChange = { tikFinityChannelId = it.filter(Char::isDigit).take(24) },
-                                            label = { Text("Channel ID de TikFinity") },
-                                            supportingText = { Text("Valor predeterminado: 0") },
+                                            label = { Text(stringResource(R.string.voice_tikfinity_channel_id)) },
+                                            supportingText = { Text(stringResource(R.string.common_default_value_zero)) },
                                             modifier = Modifier.fillMaxWidth(),
                                             singleLine = true,
                                             shape = RoundedCornerShape(15.dp)
@@ -1496,51 +2162,6 @@ private fun BotApp(
                             }
                         }
                     }
-                    item {
-                        SectionHeader("07", "Controles de voz", "Ajusta la reproducción a tu gusto")
-                    }
-                    item {
-                        GlassCard {
-                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text("Volumen", fontWeight = FontWeight.SemiBold)
-                                        Spacer(Modifier.weight(1f))
-                                        Text("${(volume * 100).toInt()}%", color = LocalAppThemeColors.current.secondary, fontWeight = FontWeight.Bold)
-                                    }
-                                    Slider(value = volume, onValueChange = { volume = it }, valueRange = 0f..1f)
-                                }
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text("Velocidad de lectura", fontWeight = FontWeight.SemiBold)
-                                        Spacer(Modifier.weight(1f))
-                                        Text(String.format(java.util.Locale.US, "%.2fx", speed), color = LocalAppThemeColors.current.secondary, fontWeight = FontWeight.Bold)
-                                    }
-                                    Slider(value = speed, onValueChange = { speed = it }, valueRange = 0.65f..1.5f)
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        Text("Lenta", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.labelSmall)
-                                        Text("Rápida", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.labelSmall)
-                                    }
-                                }
-                                OutlinedButton(
-                                    onClick = { voiceMuted = !voiceMuted; onSetMuted(voiceMuted) },
-                                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                                    shape = RoundedCornerShape(15.dp)
-                                ) {
-                                    Icon(if (voiceMuted) Icons.Default.VolumeOff else Icons.Default.VolumeMute, null)
-                                    Text(if (voiceMuted) "  ACTIVAR VOZ" else "  SILENCIAR VOZ")
-                                }
-                                OutlinedButton(
-                                    onClick = { onTestVoice(buildReaderSettings()) },
-                                    modifier = Modifier.fillMaxWidth().height(50.dp),
-                                    enabled = selectedProviderReady && !downloading,
-                                    shape = RoundedCornerShape(15.dp)
-                                ) {
-                                    Icon(Icons.Default.VolumeUp, null)
-                                    Text("  PROBAR VOZ")
-                                }
-                            }
-                        }
                     }
                     item {
                         Column(
@@ -1567,7 +2188,7 @@ private fun BotApp(
                                 letterSpacing = .4.sp
                             )
                             Text(
-                                "TIK TOK READER  •  v0.13.20",
+                                "TIK TOK READER  •  v0.13.21",
                                 color = LocalAppThemeColors.current.muted.copy(alpha = .7f),
                                 style = MaterialTheme.typography.labelSmall,
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -1720,7 +2341,7 @@ private fun BotApp(
                                     shape = RoundedCornerShape(15.dp),
                                     border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = .18f))
                                 ) {
-                                    Text("MÁS TARDE", color = Color(0xFFD4DCE5))
+                                    Text(stringResource(R.string.common_later), color = Color(0xFFD4DCE5))
                                 }
                                 Button(
                                     onClick = { startAppUpdate() },
@@ -1773,10 +2394,9 @@ private fun LiveChatPanel(
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionHeader("LIVE", "Comentarios del directo", "Mensajes recibidos en tiempo real")
-        GlassCard {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("CHAT EN VIVO", color = LocalAppThemeColors.current.secondary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
+                    Text(stringResource(R.string.home_live_chat_title), color = LocalAppThemeColors.current.secondary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
                     Spacer(Modifier.weight(1f))
                     Text("${liveComments.size} mensajes", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.labelSmall)
                     IconButton(
@@ -1786,7 +2406,7 @@ private fun LiveChatPanel(
                     ) {
                         Icon(
                             Icons.Default.DeleteOutline,
-                            contentDescription = "Limpiar chat",
+                            contentDescription = stringResource(R.string.home_clean_chat),
                             tint = if (liveComments.isNotEmpty()) LocalAppThemeColors.current.muted else LocalAppThemeColors.current.muted.copy(alpha = .35f),
                             modifier = Modifier.size(18.dp)
                         )
@@ -1866,7 +2486,6 @@ private fun LiveChatPanel(
                         }
                     }
                 }
-            }
         }
     }
     }
@@ -1876,6 +2495,7 @@ private fun FloatingBottomNavigationBar(
     selectedHome: Boolean,
     selectedDjMusic: Boolean,
     selectedSettings: Boolean,
+    selectedPanel: Boolean,
     onHomeClick: () -> Unit,
     onDjMusicClick: () -> Unit,
     onSettingsClick: () -> Unit,
@@ -1934,7 +2554,7 @@ private fun FloatingBottomNavigationBar(
             )
             FloatingBottomNavigationItem(
                 modifier = Modifier.weight(1f),
-                selected = false,
+                selected = selectedPanel,
                 selectedColor = appTheme.secondary,
                 inactiveColor = appTheme.muted,
                 indicatorColor = appTheme.primary,
@@ -2000,16 +2620,8 @@ private fun FloatingBottomNavigationItem(
 
 @Composable
 private fun GlassCard(content: @Composable ColumnScope.() -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth().shadow(14.dp, RoundedCornerShape(22.dp))
-            .border(1.dp, Brush.linearGradient(listOf(LocalAppThemeColors.current.primary.copy(alpha = .30f), LocalAppThemeColors.current.secondary.copy(alpha = .20f), Color.White.copy(alpha = .10f))), RoundedCornerShape(22.dp))
-            .animateContentSize(),
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = LocalAppThemeColors.current.panel,
-            contentColor = Color(0xFFF4F1FF)
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    Column(
+        modifier = Modifier.fillMaxWidth().animateContentSize(),
         content = content
     )
 }
@@ -2044,6 +2656,7 @@ private fun CustomCommandEditor(
     var response by remember { mutableStateOf("") }
     var validation by remember { mutableStateOf("") }
     var editingTrigger by remember { mutableStateOf<String?>(null) }
+    val duplicateCommandError = stringResource(R.string.command_duplicate_error)
 
     fun clearEditor() {
         title = ""
@@ -2054,20 +2667,20 @@ private fun CustomCommandEditor(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        Text("TUS COMANDOS", color = LocalAppThemeColors.current.secondary, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(R.string.command_section_title), color = LocalAppThemeColors.current.secondary, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge)
         OutlinedTextField(
             value = title, onValueChange = { title = it.take(40) },
-            label = { Text("Título del comando") }, modifier = Modifier.fillMaxWidth(),
+            label = { Text(stringResource(R.string.command_field_title)) }, modifier = Modifier.fillMaxWidth(),
             singleLine = true, shape = RoundedCornerShape(14.dp)
         )
         OutlinedTextField(
             value = trigger, onValueChange = { trigger = it.lowercase().filter { ch -> ch.isLetterOrDigit() || ch == '_' || ch == '!' }.take(25) },
-            label = { Text("Activador (ej. !discord)") }, modifier = Modifier.fillMaxWidth(),
+            label = { Text(stringResource(R.string.command_field_trigger)) }, modifier = Modifier.fillMaxWidth(),
             singleLine = true, shape = RoundedCornerShape(14.dp)
         )
         OutlinedTextField(
             value = response, onValueChange = { response = it.take(280) },
-            label = { Text("Respuesta que dirá la voz") }, modifier = Modifier.fillMaxWidth(),
+            label = { Text(stringResource(R.string.command_field_response)) }, modifier = Modifier.fillMaxWidth(),
             minLines = 2, shape = RoundedCornerShape(14.dp)
         )
         if (validation.isNotBlank()) Text(validation, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -2081,7 +2694,7 @@ private fun CustomCommandEditor(
                 val key = trigger.trim()
                 val duplicate = commands.any { it.trigger == key && it.trigger != editingTrigger }
                 if (duplicate) {
-                    validation = "Ya existe un comando con ese activador."
+                    validation = duplicateCommandError
                 } else {
                     val entry = CustomCommandEntry(title.trim(), key, response.trim())
                     onCommandsChange(commands.filterNot { it.trigger == editingTrigger || it.trigger == key } + entry)
@@ -2091,7 +2704,7 @@ private fun CustomCommandEditor(
         ) {
             Icon(Icons.Default.Save, contentDescription = null)
             Spacer(Modifier.width(8.dp))
-            Text(if (editingTrigger == null) "Guardar comando" else "Guardar cambios")
+            Text(if (editingTrigger == null) stringResource(R.string.command_save) else stringResource(R.string.command_save_changes))
         }
         if (editingTrigger != null) {
             OutlinedButton(
@@ -2100,7 +2713,7 @@ private fun CustomCommandEditor(
             ) {
                 Icon(Icons.Default.Close, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text("Cancelar edición")
+                Text(stringResource(R.string.command_cancel_edit))
             }
         }
         commands.forEach { command ->
@@ -2120,21 +2733,21 @@ private fun CustomCommandEditor(
                             validation = ""
                             editingTrigger = command.trigger
                         }) {
-                            Icon(Icons.Default.Edit, contentDescription = "Editar comando", tint = LocalAppThemeColors.current.secondary)
+                            Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.command_edit), tint = LocalAppThemeColors.current.secondary)
                         }
                         IconButton(onClick = {
                             if (editingTrigger == command.trigger) clearEditor()
                             onCommandsChange(commands.filterNot { it.trigger == command.trigger })
                         }) {
-                            Icon(Icons.Default.DeleteOutline, contentDescription = "Eliminar comando", tint = LocalAppThemeColors.current.muted)
+                            Icon(Icons.Default.DeleteOutline, contentDescription = stringResource(R.string.command_delete), tint = LocalAppThemeColors.current.muted)
                         }
                     }
                     Text(command.response, color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
-        if (commands.isEmpty()) Text("Aún no hay comandos guardados.", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
-        Text("${commands.size}/40 comandos", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.labelSmall)
+        if (commands.isEmpty()) Text(stringResource(R.string.command_empty), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.command_count, commands.size), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.labelSmall)
     }
 }
 
@@ -2168,10 +2781,10 @@ private fun EditableStringList(
                     onItemsChange(items + value)
                     draft = ""
                 }
-            ) { Icon(Icons.Default.Add, contentDescription = "Añadir") }
+            ) { Icon(Icons.Default.Add, contentDescription = stringResource(R.string.command_add)) }
         }
         if (items.isEmpty()) {
-            Text("Todavía no hay elementos en esta lista.", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.command_list_empty), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 items.forEach { item ->
@@ -2186,7 +2799,7 @@ private fun EditableStringList(
                         ) {
                             Text(item, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                             IconButton(onClick = { onItemsChange(items.filterNot { it == item }) }) {
-                                Icon(Icons.Default.Close, contentDescription = "Eliminar $item", tint = LocalAppThemeColors.current.muted)
+                                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_remove_item_accessibility, item), tint = LocalAppThemeColors.current.muted)
                             }
                         }
                     }
@@ -2198,9 +2811,22 @@ private fun EditableStringList(
 
 @Composable
 private fun SettingSwitch(title: String, checked: Boolean, onChecked: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
-        Switch(checked = checked, onCheckedChange = onChecked)
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 38.dp).padding(vertical = 1.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(
+            title,
+            modifier = Modifier.weight(1f),
+            fontWeight = FontWeight.Medium,
+            style = MaterialTheme.typography.bodyMedium
+        )
+        Switch(
+            checked = checked,
+            onCheckedChange = onChecked,
+            modifier = Modifier.height(34.dp)
+        )
     }
 }
 
@@ -2233,120 +2859,155 @@ private fun InitialSetupDialog(onFinish: () -> Unit) {
         onDismissRequest = onFinish,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        // Match the dialog's system bars to the welcome background so Android
+        // does not show contrasting horizontal edges above or below this screen.
+        val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
+        SideEffect {
+            dialogWindow?.let { window ->
+                val welcomeBarColor = android.graphics.Color.rgb(16, 21, 29)
+                window.statusBarColor = welcomeBarColor
+                window.navigationBarColor = welcomeBarColor
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    window.navigationBarDividerColor = welcomeBarColor
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    window.isNavigationBarContrastEnforced = false
+                    window.isStatusBarContrastEnforced = false
+                }
+            }
+        }
         Surface(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).widthIn(max = 430.dp)
-                .heightIn(max = 690.dp),
-            shape = RoundedCornerShape(28.dp),
+            modifier = Modifier.fillMaxSize(),
+            shape = androidx.compose.ui.graphics.RectangleShape,
             color = Color(0xFF10151D),
-            border = androidx.compose.foundation.BorderStroke(
-                1.dp,
-                Brush.linearGradient(listOf(Color(0xFF64D9C5).copy(alpha = .65f), Color.White.copy(alpha = .12f), Color(0xFF75A9FF).copy(alpha = .35f)))
-            ),
-            shadowElevation = 24.dp
+            shadowElevation = 0.dp
         ) {
             Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(22.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                Modifier.fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(horizontal = 24.dp)
             ) {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    AsyncImage(
-                        model = "https://avatars.githubusercontent.com/u/319782514?v=4",
-                        contentDescription = "Avatar de GitHub avambella-dev",
-                        modifier = Modifier.size(82.dp).clip(CircleShape)
-                            .border(2.dp, Brush.linearGradient(listOf(Color(0xFF64D9C5), Color(0xFF75A9FF))), CircleShape),
-                        contentScale = androidx.compose.ui.layout.ContentScale.Crop
-                    )
-                }
-                var greetingVisible by remember { mutableStateOf(false) }
-                var soyVisible by remember { mutableStateOf(false) }
-                var nameVisibleChars by remember { mutableStateOf(0) }
-                val welcomeName = "A. Vambella Dev"
-                LaunchedEffect(Unit) {
-                    delay(70)
-                    greetingVisible = true
-                    delay(320)
-                    soyVisible = true
-                    for (index in 1..welcomeName.length) {
-                        nameVisibleChars = index
-                        delay(65)
+                Column(
+                    Modifier.weight(1f).fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(top = 16.dp, bottom = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        AsyncImage(
+                            model = "https://avatars.githubusercontent.com/u/319782514?v=4",
+                            contentDescription = "Avatar de GitHub avambella-dev",
+                            modifier = Modifier.size(76.dp).clip(CircleShape)
+                                .border(2.dp, Brush.linearGradient(listOf(Color(0xFF64D9C5), Color(0xFF75A9FF))), CircleShape),
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                        )
                     }
-                }
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text(
-                        text = if (greetingVisible) "Hola," else " ",
-                        color = Color(0xFF8DE5D5),
-                        fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.titleLarge,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    var greetingVisible by remember { mutableStateOf(false) }
+                    var soyVisible by remember { mutableStateOf(false) }
+                    var nameVisibleChars by remember { mutableStateOf(0) }
+                    val welcomeName = "A. Vambella Dev"
+                    LaunchedEffect(Unit) {
+                        delay(70)
+                        greetingVisible = true
+                        delay(320)
+                        soyVisible = true
+                        for (index in 1..welcomeName.length) {
+                            nameVisibleChars = index
+                            delay(65)
+                        }
+                    }
+                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(
+                            text = if (greetingVisible) "Hola," else " ",
+                            color = Color(0xFF8DE5D5),
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleLarge,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (soyVisible) {
+                                Text(
+                                    "Soy ",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.SemiBold,
+                                    style = MaterialTheme.typography.headlineSmall
+                                )
+                                Text(
+                                    welcomeName.take(nameVisibleChars),
+                                    color = Color.White,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                        Text("Bienvenido a Tik Tok Reader", color = Color(0xFF8DE5D5), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            "Vamos a preparar tu teléfono para mantener la lectura LIVE estable, incluso cuando la pantalla esté apagada.",
+                            color = Color(0xFFADB8C7), style = MaterialTheme.typography.bodySmall,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                    }
+                    HorizontalDivider(color = Color.White.copy(alpha = .10f))
+                    Text("CONFIGURACIÓN INICIAL", color = Color(0xFF8DE5D5), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium, letterSpacing = 1.1.sp)
+                    InitialSetupRow(
+                        icon = Icons.Default.Notifications,
+                        title = "Notificaciones",
+                        description = "Permite ver el estado del servicio mientras Tik Tok Reader funciona.",
+                        status = if (notificationsGranted) "Configurado" else "Pendiente",
+                        complete = notificationsGranted,
+                        actionLabel = "ABRIR",
+                        onClick = { openInitialSetupSettings(context, Settings.ACTION_APP_NOTIFICATION_SETTINGS) }
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (soyVisible) {
+                    InitialSetupRow(
+                        icon = Icons.Default.Settings,
+                        title = "Actividad en segundo plano",
+                        description = "Revisa los ajustes de batería y selecciona 'Sin restricciones' o permite la actividad en segundo plano. El modo Ahorro/Optimizado no se marca como permiso activo.",
+                        status = if (backgroundAllowed) "Sin restricciones" else "Ahorro o restricción activa",
+                        complete = backgroundAllowed,
+                        actionLabel = "ABRIR AJUSTES",
+                        onClick = { openInitialSetupSettings(context, Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }
+                    )
+                    Surface(color = Color.White.copy(alpha = .045f), shape = RoundedCornerShape(16.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+                            Icon(Icons.Default.Info, contentDescription = null, tint = Color(0xFF8DE5D5), modifier = Modifier.size(19.dp))
                             Text(
-                                "Soy ",
-                                color = Color.White,
-                                fontWeight = FontWeight.SemiBold,
-                                style = MaterialTheme.typography.headlineSmall
-                            )
-                            Text(
-                                welcomeName.take(nameVisibleChars),
-                                color = Color.White,
-                                fontWeight = FontWeight.ExtraBold,
-                                style = MaterialTheme.typography.headlineSmall,
-                                maxLines = 1
+                                "Después, vuelve a Home, selecciona tu perfil de TikTok y pulsa Iniciar LIVE. En algunos teléfonos también existe un ajuste de inicio automático del fabricante.",
+                                color = Color(0xFFADB8C7), style = MaterialTheme.typography.bodySmall
                             )
                         }
                     }
-                    Text("Bienvenido a Tik Tok Reader", color = Color(0xFF8DE5D5), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        "Vamos a preparar tu teléfono para mantener la lectura LIVE estable, incluso cuando la pantalla esté apagada.",
-                        color = Color(0xFFADB8C7), style = MaterialTheme.typography.bodySmall,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                    )
                 }
-                HorizontalDivider(color = Color.White.copy(alpha = .10f))
-                Text("CONFIGURACIÓN INICIAL", color = Color(0xFF8DE5D5), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium, letterSpacing = 1.1.sp)
-                InitialSetupRow(
-                    icon = Icons.Default.Notifications,
-                    title = "Notificaciones",
-                    description = "Permite ver el estado del servicio mientras Tik Tok Reader funciona.",
-                    status = if (notificationsGranted) "Configurado" else "Pendiente",
-                    complete = notificationsGranted,
-                    actionLabel = "ABRIR",
-                    onClick = { openInitialSetupSettings(context, Settings.ACTION_APP_NOTIFICATION_SETTINGS) }
-                )
-                InitialSetupRow(
-                    icon = Icons.Default.Settings,
-                    title = "Actividad en segundo plano",
-                    description = "Revisa los ajustes de batería y selecciona 'Sin restricciones' o permite la actividad en segundo plano. El modo Ahorro/Optimizado no se marca como permiso activo.",
-                    status = if (backgroundAllowed) "Sin restricciones" else "Ahorro o restricción activa",
-                    complete = backgroundAllowed,
-                    actionLabel = "ABRIR AJUSTES",
-                    onClick = { openInitialSetupSettings(context, Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }
-                )
-                Surface(color = Color.White.copy(alpha = .045f), shape = RoundedCornerShape(16.dp)) {
-                    Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
-                        Icon(Icons.Default.Info, contentDescription = null, tint = Color(0xFF8DE5D5), modifier = Modifier.size(19.dp))
-                        Text(
-                            "Después, vuelve a Home, selecciona tu perfil de TikTok y pulsa Iniciar LIVE. En algunos teléfonos también existe un ajuste de inicio automático del fabricante.",
-                            color = Color(0xFFADB8C7), style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                }
-                Button(
-                    onClick = onFinish,
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
-                    shape = RoundedCornerShape(15.dp)
+                Column(
+                    Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
-                    Text("LISTO, CONTINUAR", fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.width(8.dp))
-                    Icon(Icons.Default.ArrowForward, contentDescription = null)
-                }
-                TextButton(onClick = onFinish, modifier = Modifier.fillMaxWidth()) {
-                    Text("CONFIGURAR MÁS TARDE", color = Color(0xFFADB8C7))
+                    Button(
+                        onClick = onFinish,
+                        modifier = Modifier.fillMaxWidth().height(54.dp),
+                        shape = RoundedCornerShape(17.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF16A34A),
+                            contentColor = Color.White
+                        ),
+                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp, pressedElevation = 1.dp)
+                    ) {
+                        Text("LISTO, CONTINUAR", fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.width(8.dp))
+                        Icon(Icons.Default.ArrowForward, contentDescription = null)
+                    }
+                    TextButton(
+                        onClick = onFinish,
+                        modifier = Modifier.fillMaxWidth().height(44.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFB8C4D1))
+                    ) {
+                        Text("CONFIGURAR MÁS TARDE", fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
         }
