@@ -1762,7 +1762,7 @@ private fun BotApp(
                                     prefs.edit().putBoolean("auto_update_check_on_open", it).apply()
                                     appUpdateStatus = if (it) "Comprobación automática activada." else "Comprobación automática desactivada. Puedes comprobar manualmente."
                                 }
-                                Text("Si lo desactivas, no aparecerá automáticamente el aviso de nueva versión. Puedes comprobarla manualmente cuando quieras.", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                                Text(stringResource(R.string.app_auto_update_help), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
                                 Button(
                                     onClick = { checkAppUpdateManually() },
                                     enabled = !appUpdateBusy,
@@ -1784,7 +1784,7 @@ private fun BotApp(
                                         Text(if (downloadedUpdatePath == null) "  ACTUALIZAR DESDE LA APP" else "  INSTALAR ACTUALIZACIÓN")
                                     }
                                 }
-                                Text("La descarga se verifica mediante SHA-256. Android mostrará su confirmación de instalación; los datos de la app se conservan si la firma coincide.", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                                Text(stringResource(R.string.app_install_verification_help), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
                                 HorizontalDivider(color = Color.White.copy(alpha = .09f))
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                                     Icon(Icons.Default.BugReport, contentDescription = null, tint = LocalAppThemeColors.current.secondary)
@@ -1860,7 +1860,7 @@ private fun BotApp(
                     item {
                         Column(Modifier.fillMaxWidth()) {
                             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                SettingSwitch("Activar comandos personalizados", customCommandsEnabled) { customCommandsEnabled = it }
+                                SettingSwitch(stringResource(R.string.automation_custom_commands), customCommandsEnabled) { customCommandsEnabled = it }
                                 CustomCommandEditor(
                                     commands = customCommandEntries,
                                     onCommandsChange = { updated ->
@@ -1868,14 +1868,14 @@ private fun BotApp(
                                         customCommandsText = updated.joinToString("\n") { "${it.trigger}=${it.response}" }
                                     }
                                 )
-                                Text("Cada activador se reconoce al inicio del comentario. La respuesta se reproduce solo en tu dispositivo; no se publica en el chat de TikTok.", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                                Text(stringResource(R.string.automation_command_help), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
                                 HorizontalDivider(color = Color.White.copy(alpha = .09f))
-                                SettingSwitch("Dar bienvenida al primer comentario de cada usuario", welcomeEnabled) { welcomeEnabled = it }
+                                SettingSwitch(stringResource(R.string.automation_welcome_toggle), welcomeEnabled) { welcomeEnabled = it }
                                 OutlinedTextField(
                                     value = welcomeTemplate,
                                     onValueChange = { welcomeTemplate = it.take(280) },
-                                    label = { Text("Mensaje de bienvenida") },
-                                    supportingText = { Text("Puedes usar {user}. Se activa una vez por usuario y conexión.") },
+                                    label = { Text(stringResource(R.string.automation_welcome_label)) },
+                                    supportingText = { Text(stringResource(R.string.automation_welcome_help)) },
                                     modifier = Modifier.fillMaxWidth(),
                                     singleLine = false,
                                     minLines = 2,
@@ -1885,7 +1885,7 @@ private fun BotApp(
                                 OutlinedTextField(
                                     value = giftMinimumRepeat,
                                     onValueChange = { giftMinimumRepeat = it.filter(Char::isDigit).take(3) },
-                                    label = { Text("Repeticiones mínimas para alertar (1–999)") },
+                                    label = { Text(stringResource(R.string.automation_gift_repeat_label)) },
                                     modifier = Modifier.fillMaxWidth(),
                                     singleLine = true,
                                     shape = RoundedCornerShape(16.dp)
@@ -1893,14 +1893,14 @@ private fun BotApp(
                                 OutlinedTextField(
                                     value = giftAlertTemplate,
                                     onValueChange = { giftAlertTemplate = it.take(280) },
-                                    label = { Text("Plantilla de alerta de regalo (opcional)") },
-                                    placeholder = { Text("{user} envió {count} regalos") },
-                                    supportingText = { Text("Variables disponibles: {user} y {count}. Se usa el contador de repetición recibido de TikTok.") },
+                                    label = { Text(stringResource(R.string.automation_gift_template_label)) },
+                                    placeholder = { Text(stringResource(R.string.automation_gift_template_placeholder)) },
+                                    supportingText = { Text(stringResource(R.string.automation_gift_template_help)) },
                                     modifier = Modifier.fillMaxWidth(),
                                     minLines = 2,
                                     shape = RoundedCornerShape(16.dp)
                                 )
-                                Text("La alerta usa únicamente el contador de repetición disponible en el evento Webcast. No se inventan nombres de regalos ni valores de diamantes.", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                                Text(stringResource(R.string.automation_gift_counter_help), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
