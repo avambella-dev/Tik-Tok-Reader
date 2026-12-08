@@ -194,4 +194,11 @@
     <string name="home_search_profile_placeholder">@示例用户名</string>
     <string name="home_clean_chat">清空聊天</string>
     <string name="common_remove_item_accessibility">删除 %1$s</string>
+    <string name="home_start_live">开始</string>
+    <string name="home_stop_live">停止</string>
+    <string name="home_coming_soon_badge">即将推出</string>
+    <string name="home_profile_already_added">此资料已在你的列表中。</string>
+    <string name="home_live_chat_title">直播聊天</string>
+    <string name="splash_tagline">智能直播阅读器</string>
+    <string name="common_later">稍后</string>
 </resources>
