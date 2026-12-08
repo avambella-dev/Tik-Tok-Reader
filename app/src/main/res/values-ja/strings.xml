@@ -130,4 +130,15 @@
     <string name="dj_searching_tracks">曲、サムネイル、アーティストのプロフィールを検索中…</string>
     <string name="dj_empty_search_title">次の曲はここから</string>
     <string name="dj_empty_search_desc">曲名やアーティストで検索するか、YouTubeリンクを貼り付けてください。</string>
+    <string name="dj_current_playback">現在の再生</string>
+    <string name="dj_silent_title">スタジオは無音です</string>
+    <string name="dj_silent_desc">曲を選ぶと、ここに表示されます。</string>
+    <string name="dj_playing_now">再生中</string>
+    <string name="dj_added_by">追加者：%1$s</string>
+    <string name="dj_player_controls">プレーヤー操作</string>
+    <string name="dj_queue_management">スタジオの管理</string>
+    <string name="dj_waiting_list">再生待ちリスト</string>
+    <string name="dj_queue_description">次に再生する曲の順序を整理します</string>
+    <string name="dj_clear_queue">クリア</string>
+    <string name="dj_queue_empty">キューに曲はまだありません</string>
 </resources>
