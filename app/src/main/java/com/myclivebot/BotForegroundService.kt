@@ -373,6 +373,8 @@ class BotForegroundService : Service() {
         val livePipeline = CommentPipeline(CommentFilter(), speechQueue!!, settings)
         pipeline = livePipeline
         liveSessionStats = LiveSessionStats()
+        liveSessionStartedAt = System.currentTimeMillis()
+        liveSessionUsername = username.trim().removePrefix("@")
         publishPanelStats()
         val liveConnector = TikTokLiveConnector(
             onComment = { comment ->
