@@ -1560,14 +1560,13 @@ private fun BotApp(
                                         it.title.contains(settingsSearchQuery, true) ||
                                         it.description.contains(settingsSearchQuery, true)
                                 }.forEach { category ->
-                                    Surface(
-                                        onClick = { selectedSettingsCategory = category.id; showAppearanceSubpage = false; settingsSearchQuery = "" },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        color = Color.White.copy(alpha = .035f),
-                                        shape = RoundedCornerShape(17.dp),
-                                        border = androidx.compose.foundation.BorderStroke(1.dp, appTheme.glassBorder.copy(alpha = .55f))
+                                    Column(
+                                        Modifier.fillMaxWidth()
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .clickable { selectedSettingsCategory = category.id; showAppearanceSubpage = false; settingsSearchQuery = "" }
+                                            .padding(vertical = 11.dp)
                                     ) {
-                                        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                             Icon(category.icon, contentDescription = null, tint = appTheme.secondary, modifier = Modifier.size(23.dp))
                                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                                 Text(category.title, fontWeight = FontWeight.SemiBold)
@@ -1576,6 +1575,7 @@ private fun BotApp(
                                             Icon(Icons.Default.ChevronRight, contentDescription = null, tint = appTheme.muted)
                                         }
                                     }
+                                    HorizontalDivider(color = Color.White.copy(alpha = .075f))
                                 }
                                 if (categories.none { settingsSearchQuery.isBlank() || it.title.contains(settingsSearchQuery, true) || it.description.contains(settingsSearchQuery, true) }) {
                                     Text(stringResource(R.string.settings_no_categories), color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
@@ -1608,14 +1608,13 @@ private fun BotApp(
                     }
                     if (selectedSettingsCategory == "display_language" && !showAppearanceSubpage) {
                         item {
-                            Surface(
-                                onClick = { showAppearanceSubpage = true },
-                                modifier = Modifier.fillMaxWidth(),
-                                color = Color.White.copy(alpha = .035f),
-                                shape = RoundedCornerShape(17.dp),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, appTheme.glassBorder.copy(alpha = .55f))
+                            Column(
+                                Modifier.fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { showAppearanceSubpage = true }
+                                    .padding(vertical = 12.dp)
                             ) {
-                                Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Icon(Icons.Default.Palette, contentDescription = null, tint = appTheme.secondary, modifier = Modifier.size(23.dp))
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                         Text(stringResource(R.string.settings_appearance), fontWeight = FontWeight.SemiBold)
@@ -1624,6 +1623,7 @@ private fun BotApp(
                                     Icon(Icons.Default.ChevronRight, contentDescription = null, tint = appTheme.muted)
                                 }
                             }
+                            HorizontalDivider(color = Color.White.copy(alpha = .075f))
                         }
                         item {
                             SectionHeader("02", stringResource(R.string.settings_language), stringResource(R.string.settings_language_desc))
@@ -1672,7 +1672,7 @@ private fun BotApp(
                         SectionHeader("01", stringResource(R.string.settings_appearance), stringResource(R.string.settings_appearance_header))
                     }
                     item {
-                        GlassCard {
+                        Column(Modifier.fillMaxWidth()) {
                             Column(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                 Text(stringResource(R.string.settings_themes_available), color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
                                 AppThemePresets.all.forEach { theme ->
@@ -1717,7 +1717,7 @@ private fun BotApp(
                     if (selectedSettingsCategory == "storage") {
                         item {
                             SectionHeader("02", stringResource(R.string.settings_storage), stringResource(R.string.settings_storage_header))
-                            GlassCard {
+                            Column(Modifier.fillMaxWidth()) {
                                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Text(stringResource(R.string.settings_storage_explain), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
                                     OutlinedButton(
@@ -1748,7 +1748,7 @@ private fun BotApp(
                         SectionHeader("02", "Actualizar aplicación", "Descarga la última versión oficial de Tik Tok Reader")
                     }
                     item {
-                        GlassCard {
+                        Column(Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Default.SystemUpdate, contentDescription = null, tint = LocalAppThemeColors.current.secondary)
@@ -1813,7 +1813,7 @@ private fun BotApp(
                         SectionHeader("03", "Lectura y moderación", "Personaliza qué contenido se convierte en voz")
                     }
                     item {
-                        GlassCard {
+                        Column(Modifier.fillMaxWidth()) {
                             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 SettingSwitch("Leer nombre del usuario", readUsername) { readUsername = it }
                                 SettingSwitch("Leer nombre de usuario de la cuenta (@usuario)", readAccountUsername) { readAccountUsername = it }
@@ -1858,7 +1858,7 @@ private fun BotApp(
                         SectionHeader("04", "Automatizaciones del chat", "Comandos locales, bienvenida y alertas avanzadas")
                     }
                     item {
-                        GlassCard {
+                        Column(Modifier.fillMaxWidth()) {
                             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 SettingSwitch("Activar comandos personalizados", customCommandsEnabled) { customCommandsEnabled = it }
                                 CustomCommandEditor(
@@ -1910,7 +1910,7 @@ private fun BotApp(
                         SectionHeader("05", "Proveedor de voz", "Elige el motor que leerá los comentarios")
                     }
                     item {
-                        GlassCard {
+                        Column(Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                     listOf("piper" to "Piper", "tikfinity" to "TikFinity", "edge" to "Edge", "tiktok" to "TikTok").forEach { (provider, label) ->
@@ -1937,7 +1937,7 @@ private fun BotApp(
                     item {
                         if (speechProvider == "piper") {
                         SectionHeader("06", "Catálogo de voces Piper", "Modelos descargables · síntesis completamente local")
-                        GlassCard {
+                        Column(Modifier.fillMaxWidth()) {
                             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                 Text("SELECCIONA UNA VOZ", color = LocalAppThemeColors.current.secondary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
                                 OutlinedButton(
@@ -2086,7 +2086,7 @@ private fun BotApp(
     
                         } else {
                             SectionHeader("06", "Voces API", when (speechProvider) { "tikfinity" -> "TikFinity · generación de audio por internet"; "edge" -> "Edge-TTS · voces neuronales de Microsoft"; else -> "TikTok TTS · voces de TikTok" })
-                            GlassCard {
+                            Column(Modifier.fillMaxWidth()) {
                                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                     Text("SELECCIONA UNA VOZ API", color = LocalAppThemeColors.current.secondary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
                                     OutlinedButton(
@@ -2805,7 +2805,7 @@ private fun EditableStringList(
 @Composable
 private fun SettingSwitch(title: String, checked: Boolean, onChecked: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 42.dp),
+        Modifier.fillMaxWidth().heightIn(min = 38.dp).padding(vertical = 1.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -2818,7 +2818,7 @@ private fun SettingSwitch(title: String, checked: Boolean, onChecked: (Boolean) 
         Switch(
             checked = checked,
             onCheckedChange = onChecked,
-            modifier = Modifier.height(38.dp)
+            modifier = Modifier.height(34.dp)
         )
     }
 }
