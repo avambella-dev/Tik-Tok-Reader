@@ -1314,6 +1314,16 @@ private fun BotApp(
                                                     Text("ÚLTIMOS SEGUIDORES", color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                                     Text(session.recentFollowers.joinToString("  ·  "), style = MaterialTheme.typography.bodySmall)
                                                 }
+                                                if (session.topLikes.isNotEmpty()) {
+                                                    Text("TOP DE LIKES", color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                                    session.topLikes.forEachIndexed { index, liker ->
+                                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                            Text("#${index + 1}", color = appTheme.secondary, fontWeight = FontWeight.Bold)
+                                                            Text(liker.displayName, modifier = Modifier.weight(1f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                                            Text(String.format(java.util.Locale.US, "%,d", liker.total), fontWeight = FontWeight.Bold)
+                                                        }
+                                                    }
+                                                }
                                                 if (session.topDonors.isNotEmpty()) {
                                                     Text("TOP DONADORES", color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                                     session.topDonors.asReversed().forEachIndexed { index, donor ->
