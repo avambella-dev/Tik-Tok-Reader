@@ -163,4 +163,22 @@
     <string name="dj_hold_drag_reorder">Mantén pulsado y desliza para mover</string>
     <string name="dj_next_song">Siguiente canción</string>
     <string name="dj_cover_art">Carátula de ${title}</string>
+    <string name="command_section_title">TUS COMANDOS</string>
+    <string name="command_field_title">Título del comando</string>
+    <string name="command_field_trigger">Activador (ej. !discord)</string>
+    <string name="command_field_response">Respuesta que dirá la voz</string>
+    <string name="command_duplicate_error">Ya existe un comando con ese activador.</string>
+    <string name="command_save">Guardar comando</string>
+    <string name="command_save_changes">Guardar cambios</string>
+    <string name="command_cancel_edit">Cancelar edición</string>
+    <string name="command_edit">Editar comando</string>
+    <string name="command_delete">Eliminar comando</string>
+    <string name="command_empty">Aún no hay comandos guardados.</string>
+    <string name="command_count">%1$d/40 comandos</string>
+    <string name="command_add">Añadir</string>
+    <string name="command_list_empty">Todavía no hay elementos en esta lista.</string>
+    <string name="panel_enable_voice">ACTIVAR VOZ</string>
+    <string name="panel_mute_voice">SILENCIAR VOZ</string>
+    <string name="common_coming_soon">Próximamente</string>
+    <string name="common_understood">ENTENDIDO</string>
 </resources>
