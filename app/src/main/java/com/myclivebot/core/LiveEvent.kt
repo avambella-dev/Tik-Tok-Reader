@@ -9,5 +9,6 @@ data class LiveEvent(
     val receivedAt: Long = System.currentTimeMillis(),
     val userId: String = "",
     val isFollower: Boolean? = null,
-    val giftGroupId: String = ""
+    val giftGroupId: String = "",
+    val giftName: String = ""
 )

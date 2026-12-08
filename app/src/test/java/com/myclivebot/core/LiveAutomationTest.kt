@@ -149,6 +149,81 @@ class LiveAutomationTest {
         assertEquals("Gracias Mia_22 por los 5 regalos", GiftAlertRules.render(atThreshold, settings))
     }
 
+    @Test fun namedGiftAnnouncementsIncludeGiftUserAndPluralizedCount() {
+        assertEquals(
+            "Ana te ha enviado 4 Rositas. Luis te ha enviado una Galaxia.",
+            GiftAlertRules.renderNamedBatch(
+                listOf(
+                    Triple("Ana", "Rosa", 4L),
+                    Triple("Luis", "Galaxia", 1L)
+                ),
+                overflowCount = 0L,
+                settings = ReaderSettings(readGifts = true)
+            )
+        )
+    }
+
+    @Test fun namedGiftBatchKeepsLaterSendersInsteadOfTruncatingTheSpeech() {
+        val lastSender = "UsuarioFinal" + "A".repeat(80)
+        val speech = GiftAlertRules.renderNamedBatch(
+            listOf(
+                Triple("Ana" + "B".repeat(80), "Galaxia", 1L),
+                Triple("Luis" + "C".repeat(80), "Rosita", 6L),
+                Triple(lastSender, "Quiéreme", 1L)
+            ),
+            overflowCount = 0L,
+            settings = ReaderSettings(readGifts = true)
+        )
+        assertTrue(speech!!.contains("$lastSender te ha enviado un Quiéreme."))
+    }
+
+    @Test fun singleRoseUsesDiminutiveAndRepeatedRosesKeepTheSenderName() {
+        assertEquals(
+            "Erika te ha enviado una Rosita.",
+            GiftAlertRules.render(
+                LiveEvent(LiveEventType.GIFT, "Erika", "x1", giftName = "Rose"),
+                ReaderSettings(readGifts = true)
+            )
+        )
+        assertEquals(
+            "Erika te ha enviado 6 Rositas.",
+            GiftAlertRules.render(
+                LiveEvent(LiveEventType.GIFT, "Erika", "x6", giftName = "Rosa"),
+                ReaderSettings(readGifts = true)
+            )
+        )
+    }
+
+    @Test fun commonGiftNamesAreNormalizedForSpanishSpeech() {
+        assertEquals(
+            "Erika te ha enviado un Quiéreme.",
+            GiftAlertRules.render(
+                LiveEvent(LiveEventType.GIFT, "Erika", "x1", giftName = "Quiereme"),
+                ReaderSettings(readGifts = true)
+            )
+        )
+        assertEquals(
+            "Luis te ha enviado 2 Galaxias.",
+            GiftAlertRules.render(
+                LiveEvent(LiveEventType.GIFT, "Luis", "x2", giftName = "Galaxy"),
+                ReaderSettings(readGifts = true)
+            )
+        )
+    }
+
+    @Test fun giftTemplateCanUseGiftNamePlaceholder() {
+        assertEquals(
+            "Ana envió 4 Rositas",
+            GiftAlertRules.render(
+                LiveEvent(LiveEventType.GIFT, "Ana", "x4", giftName = "Rosa"),
+                ReaderSettings(
+                    readGifts = true,
+                    giftAlertTemplate = "{user} envió {count} {gift}"
+                )
+            )
+        )
+    }
+
     @Test fun usernamesWithSymbolsUseGenericSpokenName() {
         assertEquals("Ana Pérez", ChatCommandParser.spokenUsername("Ana Pérez"))
         assertEquals("Ana_99", ChatCommandParser.spokenUsername("🔥Ana_99✨"))
@@ -184,11 +259,12 @@ class LiveAutomationTest {
         try {
             assertTrue(pipeline.onEvent(LiveEvent(LiveEventType.FOLLOW, "🔥Ana_99✨", userId = "follow-1")))
             assertTrue(pipeline.onEvent(LiveEvent(LiveEventType.GIFT, "♡", userId = "gift-1")))
-            // Both alerts wait for their quiet window instead of speaking immediately.
-            assertTrue(spoken.isEmpty())
+            // Standalone gifts are announced immediately; follow alerts keep their quiet window.
+            assertTrue(spoken.contains("usuario te ha enviado un regalo."))
+            assertFalse(spoken.contains("Gracias por seguirme, Ana_99"))
             assertTrue(spokenLatch.await(2, TimeUnit.SECONDS))
             assertTrue(spoken.contains("Gracias por seguirme, Ana_99"))
-            assertTrue(spoken.contains("Gracias usuario por tu regalo"))
+            assertTrue(spoken.contains("usuario te ha enviado un regalo."))
         } finally {
             pipeline.close()
             queue.close()
@@ -250,12 +326,50 @@ class LiveAutomationTest {
             giftBatchWindowMs = 150L
         )
         try {
-            assertTrue(pipeline.onEvent(LiveEvent(LiveEventType.GIFT, "Ana", "x2", userId = "g1")))
-            assertTrue(pipeline.onEvent(LiveEvent(LiveEventType.GIFT, "Ana", "x1", userId = "g1")))
-            assertTrue(pipeline.onEvent(LiveEvent(LiveEventType.GIFT, "Luis", "x1", userId = "g2")))
+            assertTrue(pipeline.onEvent(LiveEvent(LiveEventType.GIFT, "Ana", "x2", userId = "g1", giftGroupId = "combo-rosa", giftName = "Rosa")))
+            assertTrue(pipeline.onEvent(LiveEvent(LiveEventType.GIFT, "Ana", "x3", userId = "g1", giftGroupId = "combo-rosa", giftName = "Rosa")))
+            assertTrue(pipeline.onEvent(LiveEvent(LiveEventType.GIFT, "Ana", "x1", userId = "g1", giftGroupId = "combo-galaxia-ana", giftName = "Galaxia")))
+            assertTrue(pipeline.onEvent(LiveEvent(LiveEventType.GIFT, "Luis", "x1", userId = "g2", giftGroupId = "combo-galaxia-luis", giftName = "Galaxia")))
             assertTrue(spoken.isEmpty())
             assertTrue(latch.await(2, TimeUnit.SECONDS))
-            assertEquals("Gracias Ana (x3), Luis por los 4 regalos", spoken.single())
+            assertEquals(
+                "Ana te ha enviado 3 Rositas. Ana te ha enviado una Galaxia. Luis te ha enviado una Galaxia.",
+                spoken.single()
+            )
+        } finally {
+            pipeline.close()
+            queue.close()
+            scope.cancel()
+        }
+    }
+
+    @Test fun standaloneSingleGiftIsAnnouncedImmediatelyWithoutWaitingForComboWindow() {
+        val spoken = Collections.synchronizedList(mutableListOf<String>())
+        val latch = CountDownLatch(1)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val engine = object : SpeechEngine {
+            override suspend fun initialize() = Unit
+            override suspend fun speak(text: String) {
+                spoken += text
+                latch.countDown()
+            }
+            override suspend fun stop() = Unit
+        }
+        val queue = SpeechQueueWorker(engine, scope, capacity = 4)
+        val pipeline = CommentPipeline(
+            CommentFilter(), queue, ReaderSettings(readGifts = true),
+            giftBatchWindowMs = 60_000L
+        )
+        try {
+            // An active combo stays pending while a separate one-off gift is announced.
+            assertTrue(pipeline.onEvent(
+                LiveEvent(LiveEventType.GIFT, "Ana", "x2", userId = "combo-user", giftGroupId = "combo-pending", giftName = "Rose")
+            ))
+            assertTrue(pipeline.onEvent(
+                LiveEvent(LiveEventType.GIFT, "Erika", "x1", userId = "single-gift", giftName = "Rose")
+            ))
+            assertTrue(latch.await(2, TimeUnit.SECONDS))
+            assertEquals(listOf("Erika te ha enviado una Rosita."), spoken.toList())
         } finally {
             pipeline.close()
             queue.close()
@@ -291,7 +405,50 @@ class LiveAutomationTest {
                 LiveEvent(LiveEventType.GIFT, "Ana", "x3", userId = "g1", giftGroupId = "combo-1")
             ))
             assertTrue(latch.await(2, TimeUnit.SECONDS))
-            assertEquals("Gracias Ana (x3) por los 3 regalos", spoken.single())
+            assertEquals("Ana te ha enviado 3 regalos.", spoken.single())
+        } finally {
+            pipeline.close()
+            queue.close()
+            scope.cancel()
+        }
+    }
+
+    @Test fun completedGiftComboUpdatesAreDeduplicatedAndOnlyAnnounceNewIncrement() {
+        val spoken = Collections.synchronizedList(mutableListOf<String>())
+        val latch = CountDownLatch(2)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val engine = object : SpeechEngine {
+            override suspend fun initialize() = Unit
+            override suspend fun speak(text: String) {
+                spoken += text
+                latch.countDown()
+            }
+            override suspend fun stop() = Unit
+        }
+        val queue = SpeechQueueWorker(engine, scope, capacity = 4)
+        val pipeline = CommentPipeline(
+            CommentFilter(), queue, ReaderSettings(readGifts = true),
+            giftBatchWindowMs = 40L
+        )
+        val fiveRoses = LiveEvent(
+            LiveEventType.GIFT, "Ana", "x5", userId = "gift-ana",
+            giftGroupId = "combo-five-roses", giftName = "Rosa"
+        )
+        try {
+            assertTrue(pipeline.onEvent(fiveRoses))
+            val firstDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2)
+            while (spoken.isEmpty() && System.nanoTime() < firstDeadline) Thread.sleep(5)
+            assertEquals(listOf("Ana te ha enviado 5 Rositas."), spoken.toList())
+
+            // A late repeat of the completed combo must not announce the same five again.
+            assertFalse(pipeline.onEvent(fiveRoses.copy(receivedAt = fiveRoses.receivedAt + 1)))
+            // If TikTok advances the cumulative count, only the additional rose is announced.
+            assertTrue(pipeline.onEvent(fiveRoses.copy(detail = "x6", receivedAt = fiveRoses.receivedAt + 2)))
+            assertTrue(latch.await(2, TimeUnit.SECONDS))
+            assertEquals(
+                listOf("Ana te ha enviado 5 Rositas.", "Ana te ha enviado una Rosita."),
+                spoken.toList()
+            )
         } finally {
             pipeline.close()
             queue.close()
@@ -450,7 +607,7 @@ class LiveAutomationTest {
             tracker.render(event, settings)
         )
         tracker.rollbackIfNotQueued(event)
-        val retry = event.copy(detail = "1", receivedAt = 10_001L)
+        val retry = event.copy(receivedAt = 10_001L)
         assertEquals(
             "Gracias por dar me gusta @Astrid, tu apoyo es importante",
             tracker.render(retry, settings)

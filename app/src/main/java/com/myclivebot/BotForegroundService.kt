@@ -380,8 +380,7 @@ class BotForegroundService : Service() {
             },
             onStatus = ::updateStatus,
             onEvent = { event ->
-                livePipeline.onEvent(event)
-                publishLiveStatsIfDue()
+                livePipeline.handleEvent(event).also { publishLiveStatsIfDue() }
             },
             cookieFallback = { TikTokWebViewCookieProvider(this).acquireTtwid() }
         )

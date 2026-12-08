@@ -31,6 +31,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.rememberScrollState
@@ -243,7 +244,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text("DJ MUSIC", color = palette.secondary, style = MaterialTheme.typography.labelMedium)
-                            Text(stringResource(R.string.dj_studio_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.dj_studio_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                             Text(stringResource(R.string.dj_studio_subtitle), color = palette.muted, style = MaterialTheme.typography.bodySmall)
                         }
                         Box {
@@ -253,23 +254,36 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                                 label = "accessArrowRotation"
                             )
                             Surface(
+                                modifier = Modifier.width(150.dp),
                                 color = Color.White.copy(alpha = if (accessMenu) .075f else .025f),
                                 shape = RoundedCornerShape(14.dp),
                                 border = BorderStroke(1.dp, palette.glassBorder.copy(alpha = if (accessMenu) .9f else .45f))
                             ) {
                                 TextButton(
                                     onClick = { accessMenu = !accessMenu },
-                                    contentPadding = PaddingValues(horizontal = 11.dp, vertical = 7.dp),
+                                    modifier = Modifier.fillMaxWidth(),
+                                    contentPadding = PaddingValues(horizontal = 9.dp, vertical = 7.dp),
                                     colors = ButtonDefaults.textButtonColors(contentColor = palette.secondary)
                                 ) {
-                                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        Text(stringResource(R.string.dj_access_label), style = MaterialTheme.typography.labelSmall, color = palette.muted)
-                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalAlignment = Alignment.End,
+                                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
+                                        Text(stringResource(R.string.dj_access_label), style = MaterialTheme.typography.labelSmall, color = palette.muted, maxLines = 1)
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
                                             Text(
                                                 when { state.moderatorsOnly -> context.getString(R.string.dj_access_moderators); state.followersOnly -> context.getString(R.string.dj_access_followers); else -> context.getString(R.string.dj_access_all) },
+                                                modifier = Modifier.weight(1f),
                                                 style = MaterialTheme.typography.labelMedium,
                                                 fontWeight = FontWeight.Bold,
-                                                modifier = Modifier.animateContentSize()
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                             Icon(
                                                 Icons.Default.ExpandMore,

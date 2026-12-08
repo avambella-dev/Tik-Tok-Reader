@@ -7,10 +7,77 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CommentPipelineReliabilityTest {
+    @Test fun consecutiveCommentsFromSameUserAreBothQueuedEvenWhenTextRepeats() {
+        val spoken = mutableListOf<String>()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val engine = object : SpeechEngine {
+            override suspend fun initialize() = Unit
+            override suspend fun speak(text: String) { spoken += text }
+            override suspend fun stop() = Unit
+        }
+        val queue = SpeechQueueWorker(engine, scope, capacity = 5)
+        val pipeline = CommentPipeline(CommentFilter(), queue, ReaderSettings(readUsername = false))
+        try {
+            val first = LiveComment("same-user", "Ana", "hola", id = "comment-1")
+            val second = LiveComment("same-user", "Ana", "hola", id = "comment-2")
+            assertEquals(CommentHandlingResult.ACCEPTED, pipeline.onComment(first))
+            assertEquals(CommentHandlingResult.ACCEPTED, pipeline.onComment(second))
+            assertEquals(listOf("hola", "hola"), spoken)
+        } finally {
+            pipeline.close()
+            queue.close()
+            scope.cancel()
+        }
+    }
+
+    @Test fun distinctPayloadsWithTheSameTransportIdHaveDifferentDeduplicationKeys() {
+        val first = webcastMessageDeduplicationKey(42L, "WebcastChatMessage", "hola".toByteArray())
+        val retransmission = webcastMessageDeduplicationKey(42L, "WebcastChatMessage", "hola".toByteArray())
+        val secondComment = webcastMessageDeduplicationKey(42L, "WebcastChatMessage", "buenas".toByteArray())
+        assertEquals(first, retransmission)
+        assertNotEquals(first, secondComment)
+    }
+
+    @Test fun joinAlertReturnsRetryWhenPriorityQueueIsFullAndCanBeAcceptedLater() {
+        val gate = CompletableDeferred<Unit>()
+        val spoken = mutableListOf<String>()
+        val started = java.util.concurrent.CountDownLatch(1)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val engine = object : SpeechEngine {
+            override suspend fun initialize() = Unit
+            override suspend fun speak(text: String) {
+                if (text == "bloqueo") {
+                    started.countDown()
+                    gate.await()
+                }
+                spoken += text
+            }
+            override suspend fun stop() = Unit
+        }
+        val queue = SpeechQueueWorker(engine, scope, capacity = 4, priorityCapacity = 1)
+        val pipeline = CommentPipeline(CommentFilter(), queue, ReaderSettings(readJoins = true))
+        val join = LiveEvent(LiveEventType.JOIN, "Ana", userId = "join-ana")
+        try {
+            assertTrue(queue.enqueue("bloqueo", priority = true))
+            assertTrue(started.await(2, java.util.concurrent.TimeUnit.SECONDS))
+            assertTrue(queue.enqueue("ocupado", priority = true))
+            assertEquals(CommentHandlingResult.RETRY, pipeline.handleEvent(join))
+            gate.complete(Unit)
+            assertEquals(CommentHandlingResult.ACCEPTED, pipeline.handleEvent(join))
+            assertTrue(spoken.contains("@Ana se ha unido al live"))
+        } finally {
+            gate.complete(Unit)
+            pipeline.close()
+            queue.close()
+            scope.cancel()
+        }
+    }
+
     private fun engine(blockFirst: CompletableDeferred<Unit>? = null) = object : SpeechEngine {
         private var first = true
         override suspend fun initialize() = Unit

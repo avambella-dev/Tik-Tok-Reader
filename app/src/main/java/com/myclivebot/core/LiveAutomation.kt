@@ -110,11 +110,7 @@ class WelcomeMessageTracker {
         comment.userId.ifBlank { comment.displayName }.trim().lowercase(Locale.ROOT)
 }
 
-/**
- * Gift metadata currently available to the app is the repeat count encoded in the
- * existing Webcast event detail (for example, "x5"). Gift names and diamond values
- * are intentionally not fabricated.
- */
+/** Gift repeat counts and names are read from the original TikTok Webcast gift event. */
 object GiftAlertRules {
     fun repeatCount(event: LiveEvent): Int =
         event.detail.removePrefix("x").toIntOrNull()?.coerceAtLeast(1) ?: 1
@@ -128,17 +124,92 @@ object GiftAlertRules {
         if (!shouldAnnounce(event, settings)) return null
         val name = ChatCommandParser.spokenUsername(event.displayName).ifBlank { "usuario" }
         val count = repeatCount(event)
-        val defaultTemplate = if (count == 1) "{user} te envió un regalo" else "{user} te envió {count} regalos"
-        val template = settings.giftAlertTemplate.ifBlank { defaultTemplate }
-        return template
-            .replace("{user}", name, ignoreCase = true)
-            .replace("{count}", count.toString(), ignoreCase = true)
-            .trim()
-            .take(280)
-            .takeIf { it.isNotBlank() }
+        val gift = giftNameForSpeech(event.giftName)
+        val spokenGift = if (count == 1) gift else pluralizeGiftName(gift)
+        val giftPhrase = formatGiftPhrase(gift, count.toLong())
+        val template = settings.giftAlertTemplate
+        val speech = if (template.isBlank()) {
+            "$name te ha enviado $giftPhrase."
+        } else {
+            template
+                .replace("{user}", name, ignoreCase = true)
+                .replace("{count}", count.toString(), ignoreCase = true)
+                .replace("{gift}", spokenGift, ignoreCase = true)
+                .replace("{gift_phrase}", giftPhrase, ignoreCase = true)
+                .trim()
+        }
+        return speech.take(280).takeIf { it.isNotBlank() }
     }
 
     /** Renders one grouped announcement after the quiet window closes. */
+    /**
+     * Builds one named announcement per distinct user/gift pair. Gift names are
+     * supplied by TikTok metadata; missing names fall back to the neutral "regalo".
+     */
+    fun renderNamedBatch(
+        items: List<Triple<String, String, Long>>,
+        overflowCount: Long,
+        settings: ReaderSettings
+    ): String? {
+        if (!settings.readGifts || items.isEmpty() && overflowCount <= 0L) return null
+        val announcements = items.take(1000).mapNotNull { (rawUser, rawGift, rawCount) ->
+            val user = ChatCommandParser.spokenUsername(rawUser)
+            val gift = giftNameForSpeech(rawGift)
+            val count = rawCount.coerceAtLeast(1L)
+            val pluralGift = if (count == 1L) gift else pluralizeGiftName(gift)
+            val phrase = formatGiftPhrase(gift, count)
+            val template = settings.giftAlertTemplate
+            val speech = if (template.isNotBlank()) {
+                template
+                    .replace("{user}", user, ignoreCase = true)
+                    .replace("{count}", count.toString(), ignoreCase = true)
+                    .replace("{gift}", pluralGift, ignoreCase = true)
+                    .replace("{gift_phrase}", phrase, ignoreCase = true)
+                    .trim()
+            } else {
+                "$user te ha enviado $phrase."
+            }
+            speech.take(280).takeIf { it.isNotBlank() }
+        }
+        val extra = if (overflowCount > 0L) "Además, se recibieron $overflowCount regalos más." else null
+        return (announcements + listOfNotNull(extra))
+            .joinToString(" ")
+            .takeIf { it.isNotBlank() }
+    }
+
+    private fun giftNameForSpeech(rawName: String): String {
+        val cleaned = ChatCommandParser.spokenUsername(rawName)
+            .replace(Regex("\\s+"), " ")
+            .trim()
+        if (cleaned == "usuario") return "regalo"
+        return when (cleaned.lowercase(Locale.ROOT)) {
+            "rose", "roses", "rosa", "rosas" -> "Rosita"
+            "galaxy" -> "Galaxia"
+            "quereme", "quiereme", "quiéreme" -> "Quiéreme"
+            else -> cleaned
+        }
+    }
+
+    private fun formatGiftPhrase(name: String, count: Long): String {
+        val article = when (name.lowercase(Locale.ROOT)) {
+            "rosita", "galaxia", "rosa", "mariposa", "corona" -> "una"
+            "regalo", "león", "leon", "corazón", "corazon", "quiéreme" -> "un"
+            else -> if (name.lastOrNull()?.lowercaseChar() == 'o') "un" else "una"
+        }
+        return if (count == 1L) "$article $name" else count.toString() + " " + pluralizeGiftName(name)
+    }
+
+    private fun pluralizeGiftName(name: String): String {
+        val normalized = name.trim()
+        if (normalized.isBlank()) return "regalos"
+        val last = normalized.last().lowercaseChar()
+        return when {
+            last == 'z' -> normalized.dropLast(1) + "ces"
+            last in "aeiouáéíóú" -> normalized + "s"
+            else -> normalized + "es"
+        }
+    }
+
     fun renderBatch(
         items: List<Pair<String, Long>>,
         totalCount: Long,
@@ -276,6 +347,8 @@ class LikeAlertTracker {
     fun rollbackIfNotQueued(event: LiveEvent) {
         val state = likesByUser[userKey(event)] ?: return
         if (state.pendingAnnouncementAt == event.receivedAt) {
+            val increment = event.detail.toLongOrNull()?.coerceAtLeast(1L) ?: 1L
+            state.total = (state.total - increment).coerceAtLeast(0L)
             state.lastAnnouncementAt = state.previousAnnouncementAt
             state.previousAnnouncementAt = Long.MIN_VALUE
             state.pendingAnnouncementAt = null

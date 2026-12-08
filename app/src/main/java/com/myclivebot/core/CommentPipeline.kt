@@ -54,6 +54,8 @@ class CommentPipeline(
     // A follower is announced at most once during this LIVE session, even across batches.
     private val announcedFollows = LinkedHashSet<String>()
     private val pendingGifts = LinkedHashMap<String, GiftBatchItem>()
+    // Keep completed combo counts briefly so late cumulative updates cannot replay a spoken batch.
+    private val announcedGiftGroups = LinkedHashMap<String, AnnouncedGiftGroup>()
     private var pendingGiftOverflowUsers = 0
     private var pendingGiftOverflowCount = 0L
     private var followFlush: ScheduledFuture<*>? = null
@@ -62,8 +64,14 @@ class CommentPipeline(
 
     private data class GiftBatchItem(
         val displayName: String,
+        val giftName: String,
         var count: Long,
         val groupCounts: MutableMap<String, Long> = LinkedHashMap()
+    )
+
+    private data class AnnouncedGiftGroup(
+        val count: Long,
+        val announcedAtMs: Long
     )
 
     companion object {
@@ -72,6 +80,8 @@ class CommentPipeline(
         const val DEFAULT_ALERT_RETRY_DELAY_MS = 500L
         private const val MAX_BATCH_USERS = 1_000
         private const val MAX_GIFT_GROUPS_PER_USER = 512
+        private const val MAX_ANNOUNCED_GIFT_GROUPS = 10_000
+        private const val ANNOUNCED_GIFT_GROUP_TTL_MS = 30L * 60L * 1_000L
         private const val MAX_ANNOUNCED_FOLLOWERS = 10_000
         private const val MAX_NAMES_IN_ALERT = 3
     }
@@ -175,99 +185,139 @@ class CommentPipeline(
         return CommentHandlingResult.ACCEPTED
     }
 
-    fun onEvent(event: LiveEvent): Boolean {
+    /** Compatibility helper for callers/tests that only need a queued/not-queued answer. */
+    fun onEvent(event: LiveEvent): Boolean = handleEvent(event) == CommentHandlingResult.ACCEPTED
+
+    /** Distinguishes intentionally filtered events from events that must be retried by TikTok. */
+    fun handleEvent(event: LiveEvent): CommentHandlingResult {
         eventsReceived.incrementAndGet()
-        if (closed) return false
+        if (closed) return CommentHandlingResult.RETRY
         val current = settings.get()
-        val queued = when (event.type) {
-            LiveEventType.FOLLOW -> queueFollow(event, current)
-            LiveEventType.GIFT -> queueGift(event, current)
+        val outcome = when (event.type) {
+            LiveEventType.FOLLOW -> queueFollowResult(event, current)
+            LiveEventType.GIFT -> queueGiftResult(event, current)
             LiveEventType.SHARE -> {
-                val speech = shareAlertTracker.render(event, current).orEmpty()
-                if (speech.isBlank()) false else {
+                val speech = shareAlertTracker.render(event, current)
+                if (speech.isNullOrBlank()) CommentHandlingResult.FILTERED else {
                     val accepted = speechQueue.enqueue(speech, priority = true)
-                    if (accepted) shareAlertTracker.confirmQueued(event)
-                    else shareAlertTracker.rollbackIfNotQueued(event)
-                    accepted
+                    if (accepted) {
+                        shareAlertTracker.confirmQueued(event)
+                        CommentHandlingResult.ACCEPTED
+                    } else {
+                        shareAlertTracker.rollbackIfNotQueued(event)
+                        CommentHandlingResult.RETRY
+                    }
                 }
             }
             LiveEventType.JOIN -> {
-                val speech = if (current.readJoins &&
-                    (!current.joinFollowerOnly || event.isFollower == true)
-                ) {
-                    "@${ChatCommandParser.spokenUsername(event.displayName).removePrefix("@")} se ha unido al live"
-                } else ""
-                speech.isNotBlank() && speechQueue.enqueue(speech, priority = true)
+                if (!current.readJoins || current.joinFollowerOnly && event.isFollower != true) {
+                    CommentHandlingResult.FILTERED
+                } else {
+                    val speech = "@${ChatCommandParser.spokenUsername(event.displayName).removePrefix("@")} se ha unido al live"
+                    if (speechQueue.enqueue(speech, priority = true)) CommentHandlingResult.ACCEPTED
+                    else CommentHandlingResult.RETRY
+                }
             }
             LiveEventType.LIKE -> {
-                val speech = likeAlertTracker.render(event, current).orEmpty()
-                if (speech.isBlank()) false else {
+                val speech = likeAlertTracker.render(event, current)
+                if (speech.isNullOrBlank()) CommentHandlingResult.FILTERED else {
                     val accepted = speechQueue.enqueue(speech, priority = true)
-                    if (accepted) likeAlertTracker.confirmQueued(event)
-                    else likeAlertTracker.rollbackIfNotQueued(event)
-                    accepted
+                    if (accepted) {
+                        likeAlertTracker.confirmQueued(event)
+                        CommentHandlingResult.ACCEPTED
+                    } else {
+                        likeAlertTracker.rollbackIfNotQueued(event)
+                        CommentHandlingResult.RETRY
+                    }
                 }
             }
         }
-        if (queued) eventsQueued.incrementAndGet()
-        return queued
+        if (outcome == CommentHandlingResult.ACCEPTED) eventsQueued.incrementAndGet()
+        return outcome
     }
 
-    private fun queueFollow(event: LiveEvent, current: ReaderSettings): Boolean {
-        if (!current.readFollows) return false
+    private fun queueFollowResult(event: LiveEvent, current: ReaderSettings): CommentHandlingResult {
+        if (!current.readFollows) return CommentHandlingResult.FILTERED
         val name = ChatCommandParser.spokenUsername(event.displayName)
         val key = event.userId.trim().ifBlank { event.displayName.trim().lowercase() }
-        if (key.isBlank()) return false
+        if (key.isBlank()) return CommentHandlingResult.FILTERED
         synchronized(alertLock) {
-            if (closed || pendingFollows.containsKey(key) || announcedFollows.contains(key)) return false
-            // Bound each batch without counting untracked IDs: otherwise duplicate
-            // overflow events can inflate the spoken follower total.
-            if (pendingFollows.size >= MAX_BATCH_USERS) return false
+            if (closed) return CommentHandlingResult.RETRY
+            if (pendingFollows.containsKey(key) || announcedFollows.contains(key)) {
+                return CommentHandlingResult.FILTERED
+            }
+            // A full pending batch is temporary backpressure: let the connector retry this event.
+            if (pendingFollows.size >= MAX_BATCH_USERS) return CommentHandlingResult.RETRY
             pendingFollows[key] = name
-            // Only a genuinely new follower extends the quiet window.
             scheduleFollowFlushLocked(followBatchWindowMs.coerceAtLeast(0L))
         }
-        return true
+        return CommentHandlingResult.ACCEPTED
     }
 
-    private fun queueGift(event: LiveEvent, current: ReaderSettings): Boolean {
-        if (!GiftAlertRules.shouldAnnounce(event, current)) return false
+    private fun queueGiftResult(event: LiveEvent, current: ReaderSettings): CommentHandlingResult {
+        if (!GiftAlertRules.shouldAnnounce(event, current)) return CommentHandlingResult.FILTERED
         val name = ChatCommandParser.spokenUsername(event.displayName)
         val key = event.userId.trim().ifBlank { event.displayName.trim().lowercase() }
-        if (key.isBlank()) return false
+        if (key.isBlank()) return CommentHandlingResult.FILTERED
         val count = GiftAlertRules.repeatCount(event).toLong()
+        val groupId = event.giftGroupId.trim()
+        val giftName = event.giftName.trim().ifBlank { "regalo" }
+        // Standalone gifts bypass the combo batch, so they are spoken immediately
+        // without flushing or interrupting another user's active gift streak.
+        if (groupId.isBlank()) {
+            val speech = GiftAlertRules.renderNamedBatch(
+                listOf(Triple(name, giftName, count)),
+                overflowCount = 0L,
+                settings = current
+            )
+            return if (speech != null && speechQueue.enqueue(speech, priority = true)) {
+                CommentHandlingResult.ACCEPTED
+            } else {
+                CommentHandlingResult.RETRY
+            }
+        }
         synchronized(alertLock) {
-            if (closed) return false
-            val groupId = event.giftGroupId.trim()
-            val existing = pendingGifts[key]
+            if (closed) return CommentHandlingResult.RETRY
+            pruneAnnouncedGiftGroupsLocked(System.currentTimeMillis())
+            val batchKey = "$key|" + giftName.lowercase()
+            val groupKey = "$batchKey|$groupId"
+            val existing = pendingGifts[batchKey]
+            val previousGroupCount = existing?.groupCounts?.get(groupId)
+                ?: announcedGiftGroups[groupKey]?.count
             var added = false
+            var duplicateCumulativeUpdate = false
+
             if (existing != null) {
-                if (groupId.isBlank()) {
-                    existing.count = addGiftCounts(existing.count, count)
-                    added = true
-                } else {
-                    val previousGroupCount = existing.groupCounts[groupId]
-                    when {
-                        previousGroupCount == null -> {
-                            // Once the per-user combo map is full, ignore unseen combo IDs
-                            // rather than adding counts that could be duplicated by later updates.
-                            if (existing.groupCounts.size < MAX_GIFT_GROUPS_PER_USER) {
-                                existing.groupCounts[groupId] = count
-                                existing.count = addGiftCounts(existing.count, count)
-                                added = true
-                            }
-                        }
-                        count > previousGroupCount -> {
+                when {
+                    previousGroupCount == null -> {
+                        if (existing.groupCounts.size < MAX_GIFT_GROUPS_PER_USER) {
                             existing.groupCounts[groupId] = count
-                            existing.count = addGiftCounts(existing.count, count - previousGroupCount)
+                            existing.count = addGiftCounts(existing.count, count)
                             added = true
                         }
                     }
+                    count > previousGroupCount -> {
+                        existing.groupCounts[groupId] = count
+                        existing.count = addGiftCounts(existing.count, count - previousGroupCount)
+                        added = true
+                    }
+                    else -> duplicateCumulativeUpdate = true
+                }
+            } else if (previousGroupCount != null) {
+                if (count > previousGroupCount && pendingGifts.size < MAX_BATCH_USERS) {
+                    val groupCounts = LinkedHashMap<String, Long>()
+                    groupCounts[groupId] = count
+                    pendingGifts[batchKey] = GiftBatchItem(
+                        name, giftName, count - previousGroupCount, groupCounts
+                    )
+                    added = true
+                } else {
+                    duplicateCumulativeUpdate = count <= previousGroupCount
                 }
             } else if (pendingGifts.size < MAX_BATCH_USERS) {
-                val groupCounts: MutableMap<String, Long> = LinkedHashMap()
-                if (groupId.isNotBlank()) groupCounts[groupId] = count
-                pendingGifts[key] = GiftBatchItem(name, count, groupCounts)
+                val groupCounts = LinkedHashMap<String, Long>()
+                groupCounts[groupId] = count
+                pendingGifts[batchKey] = GiftBatchItem(name, giftName, count, groupCounts)
                 added = true
             } else {
                 pendingGiftOverflowUsers++
@@ -276,15 +326,29 @@ class CommentPipeline(
                 } else pendingGiftOverflowCount + count
                 added = true
             }
-            if (!added) return false
-            // Duplicate cumulative updates for the same combo do not extend the quiet window.
+
+            if (!added) {
+                return if (duplicateCumulativeUpdate) CommentHandlingResult.FILTERED
+                else CommentHandlingResult.RETRY
+            }
+            // Combo gifts wait briefly so cumulative repeat updates can be counted together.
             scheduleGiftFlushLocked(giftBatchWindowMs.coerceAtLeast(0L))
         }
-        return true
+        return CommentHandlingResult.ACCEPTED
     }
 
     private fun addGiftCounts(current: Long, increment: Long): Long =
         if (Long.MAX_VALUE - current < increment) Long.MAX_VALUE else current + increment
+
+    private fun pruneAnnouncedGiftGroupsLocked(nowMs: Long) {
+        val iterator = announcedGiftGroups.entries.iterator()
+        while (iterator.hasNext()) {
+            val entry = iterator.next()
+            if (nowMs - entry.value.announcedAtMs > ANNOUNCED_GIFT_GROUP_TTL_MS) {
+                iterator.remove()
+            }
+        }
+    }
 
     private fun scheduleFollowFlushLocked(delayMs: Long) {
         followFlush?.cancel(false)
@@ -334,17 +398,28 @@ class CommentPipeline(
                 pendingGiftOverflowCount = 0L
                 return
             }
-            val items = pendingGifts.values.map { it.displayName to it.count }
-            val totalCount = pendingGifts.values.fold(pendingGiftOverflowCount) { total, item ->
-                if (Long.MAX_VALUE - total < item.count) Long.MAX_VALUE else total + item.count
+            val items = pendingGifts.values.map {
+                Triple(it.displayName, it.giftName, it.count)
             }
-            val speech = GiftAlertRules.renderBatch(
+            val speech = GiftAlertRules.renderNamedBatch(
                 items,
-                totalCount,
-                pendingGiftOverflowUsers,
+                pendingGiftOverflowCount,
                 settings.get()
             )
             if (speech != null && speechQueue.enqueue(speech, priority = true)) {
+                val nowMs = System.currentTimeMillis()
+                pendingGifts.forEach { (batchKey, item) ->
+                    item.groupCounts.forEach { (groupId, count) ->
+                        announcedGiftGroups["$batchKey|$groupId"] = AnnouncedGiftGroup(count, nowMs)
+                    }
+                }
+                while (announcedGiftGroups.size > MAX_ANNOUNCED_GIFT_GROUPS) {
+                    val iterator = announcedGiftGroups.entries.iterator()
+                    if (iterator.hasNext()) {
+                        iterator.next()
+                        iterator.remove()
+                    } else break
+                }
                 pendingGifts.clear()
                 pendingGiftOverflowUsers = 0
                 pendingGiftOverflowCount = 0L
@@ -365,6 +440,7 @@ class CommentPipeline(
             pendingFollows.clear()
             announcedFollows.clear()
             pendingGifts.clear()
+            announcedGiftGroups.clear()
             pendingGiftOverflowUsers = 0
             pendingGiftOverflowCount = 0L
         }
