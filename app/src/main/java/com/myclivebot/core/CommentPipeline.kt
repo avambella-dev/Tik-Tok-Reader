@@ -284,37 +284,47 @@ class CommentPipeline(
             val batchKey = "$key|" + giftName.lowercase()
             val groupKey = "$batchKey|$groupId"
             val existing = pendingGifts[batchKey]
-            val previousGroupCount = existing?.groupCounts?.get(groupId)
-                ?: announcedGiftGroups[groupKey]?.count
+            val pendingGroupCount = existing?.groupCounts?.get(groupId)
+            val announcedGroupCount = if (pendingGroupCount == null) {
+                announcedGiftGroups[groupKey]?.count
+            } else null
             var added = false
             var duplicateCumulativeUpdate = false
 
             if (existing != null) {
                 when {
-                    previousGroupCount == null -> {
+                    pendingGroupCount != null && count > pendingGroupCount -> {
+                        // This combo is still in the current, not-yet-spoken batch:
+                        // replace its cumulative total by adding only the difference.
+                        existing.groupCounts[groupId] = count
+                        existing.count = addGiftCounts(existing.count, count - pendingGroupCount)
+                        added = true
+                    }
+                    pendingGroupCount != null -> duplicateCumulativeUpdate = true
+                    announcedGroupCount != null && count > announcedGroupCount -> {
+                        // A previous batch was already spoken. Announce the new
+                        // cumulative combo total (e.g. 3 -> 7 means say 7, not 4).
                         if (existing.groupCounts.size < MAX_GIFT_GROUPS_PER_USER) {
                             existing.groupCounts[groupId] = count
                             existing.count = addGiftCounts(existing.count, count)
                             added = true
                         }
                     }
-                    count > previousGroupCount -> {
+                    announcedGroupCount != null -> duplicateCumulativeUpdate = true
+                    existing.groupCounts.size < MAX_GIFT_GROUPS_PER_USER -> {
                         existing.groupCounts[groupId] = count
-                        existing.count = addGiftCounts(existing.count, count - previousGroupCount)
+                        existing.count = addGiftCounts(existing.count, count)
                         added = true
                     }
-                    else -> duplicateCumulativeUpdate = true
                 }
-            } else if (previousGroupCount != null) {
-                if (count > previousGroupCount && pendingGifts.size < MAX_BATCH_USERS) {
+            } else if (announcedGroupCount != null) {
+                if (count > announcedGroupCount && pendingGifts.size < MAX_BATCH_USERS) {
                     val groupCounts = LinkedHashMap<String, Long>()
                     groupCounts[groupId] = count
-                    pendingGifts[batchKey] = GiftBatchItem(
-                        name, giftName, count - previousGroupCount, groupCounts
-                    )
+                    pendingGifts[batchKey] = GiftBatchItem(name, giftName, count, groupCounts)
                     added = true
                 } else {
-                    duplicateCumulativeUpdate = count <= previousGroupCount
+                    duplicateCumulativeUpdate = count <= announcedGroupCount
                 }
             } else if (pendingGifts.size < MAX_BATCH_USERS) {
                 val groupCounts = LinkedHashMap<String, Long>()
