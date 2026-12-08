@@ -2858,18 +2858,14 @@ private fun InitialSetupDialog(onFinish: () -> Unit) {
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).widthIn(max = 430.dp)
-                .heightIn(max = 690.dp),
-            shape = RoundedCornerShape(28.dp),
+            modifier = Modifier.fillMaxSize(),
+            shape = androidx.compose.foundation.shape.RectangleShape,
             color = Color(0xFF10151D),
-            border = androidx.compose.foundation.BorderStroke(
-                1.dp,
-                Brush.linearGradient(listOf(Color(0xFF64D9C5).copy(alpha = .65f), Color.White.copy(alpha = .12f), Color(0xFF75A9FF).copy(alpha = .35f)))
-            ),
-            shadowElevation = 24.dp
+            shadowElevation = 0.dp
         ) {
             Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(22.dp),
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp, vertical = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
