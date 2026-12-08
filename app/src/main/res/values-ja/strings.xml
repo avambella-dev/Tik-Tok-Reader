@@ -181,4 +181,17 @@
     <string name="panel_mute_voice">音声をミュート</string>
     <string name="common_coming_soon">近日公開</string>
     <string name="common_understood">了解</string>
+    <string name="common_coming_soon_desc">%1$s セクションは今後のアップデートで利用可能になります。</string>
+    <string name="voice_random_enabled">ランダムな音声を使用</string>
+    <string name="voice_tikfinity_channel_id">TikFinity チャンネル ID</string>
+    <string name="common_default_value_zero">既定値：0</string>
+    <string name="common_close_upper">閉じる</string>
+    <string name="voice_selected_accessibility">選択済み</string>
+    <string name="home_connections_accessibility">接続</string>
+    <string name="home_selected_profile_accessibility">選択中のプロフィール @%1$s</string>
+    <string name="home_delete_profile_accessibility">@%1$s を削除</string>
+    <string name="home_add_profile_accessibility">プロフィールを追加</string>
+    <string name="home_search_profile_placeholder">@ユーザー名</string>
+    <string name="home_clean_chat">チャットをクリア</string>
+    <string name="common_remove_item_accessibility">%1$s を削除</string>
 </resources>
