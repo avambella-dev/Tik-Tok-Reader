@@ -413,6 +413,49 @@ class LiveAutomationTest {
         }
     }
 
+    @Test fun completedGiftComboUpdatesAreDeduplicatedAndOnlyAnnounceNewIncrement() {
+        val spoken = Collections.synchronizedList(mutableListOf<String>())
+        val latch = CountDownLatch(2)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val engine = object : SpeechEngine {
+            override suspend fun initialize() = Unit
+            override suspend fun speak(text: String) {
+                spoken += text
+                latch.countDown()
+            }
+            override suspend fun stop() = Unit
+        }
+        val queue = SpeechQueueWorker(engine, scope, capacity = 4)
+        val pipeline = CommentPipeline(
+            CommentFilter(), queue, ReaderSettings(readGifts = true),
+            giftBatchWindowMs = 40L
+        )
+        val fiveRoses = LiveEvent(
+            LiveEventType.GIFT, "Ana", "x5", userId = "gift-ana",
+            giftGroupId = "combo-five-roses", giftName = "Rosa"
+        )
+        try {
+            assertTrue(pipeline.onEvent(fiveRoses))
+            val firstDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2)
+            while (spoken.isEmpty() && System.nanoTime() < firstDeadline) Thread.sleep(5)
+            assertEquals(listOf("Ana te ha enviado 5 Rositas."), spoken.toList())
+
+            // A late repeat of the completed combo must not announce the same five again.
+            assertFalse(pipeline.onEvent(fiveRoses.copy(receivedAt = fiveRoses.receivedAt + 1)))
+            // If TikTok advances the cumulative count, only the additional rose is announced.
+            assertTrue(pipeline.onEvent(fiveRoses.copy(detail = "x6", receivedAt = fiveRoses.receivedAt + 2)))
+            assertTrue(latch.await(2, TimeUnit.SECONDS))
+            assertEquals(
+                listOf("Ana te ha enviado 5 Rositas.", "Ana te ha enviado una Rosita."),
+                spoken.toList()
+            )
+        } finally {
+            pipeline.close()
+            queue.close()
+            scope.cancel()
+        }
+    }
+
     @Test fun groupedGiftTemplateRetainsUserAndCountPlaceholders() {
         assertEquals(
             "Gracias Ana (x2), Luis por los 3 regalos",

@@ -54,6 +54,8 @@ class CommentPipeline(
     // A follower is announced at most once during this LIVE session, even across batches.
     private val announcedFollows = LinkedHashSet<String>()
     private val pendingGifts = LinkedHashMap<String, GiftBatchItem>()
+    // Keep completed combo counts briefly so late cumulative updates cannot replay a spoken batch.
+    private val announcedGiftGroups = LinkedHashMap<String, AnnouncedGiftGroup>()
     private var pendingGiftOverflowUsers = 0
     private var pendingGiftOverflowCount = 0L
     private var followFlush: ScheduledFuture<*>? = null
@@ -67,12 +69,19 @@ class CommentPipeline(
         val groupCounts: MutableMap<String, Long> = LinkedHashMap()
     )
 
+    private data class AnnouncedGiftGroup(
+        val count: Long,
+        val announcedAtMs: Long
+    )
+
     companion object {
         const val DEFAULT_FOLLOW_BATCH_WINDOW_MS = 4_000L
         const val DEFAULT_GIFT_BATCH_WINDOW_MS = 3_000L
         const val DEFAULT_ALERT_RETRY_DELAY_MS = 500L
         private const val MAX_BATCH_USERS = 1_000
         private const val MAX_GIFT_GROUPS_PER_USER = 512
+        private const val MAX_ANNOUNCED_GIFT_GROUPS = 10_000
+        private const val ANNOUNCED_GIFT_GROUP_TTL_MS = 30L * 60L * 1_000L
         private const val MAX_ANNOUNCED_FOLLOWERS = 10_000
         private const val MAX_NAMES_IN_ALERT = 3
     }
@@ -269,35 +278,45 @@ class CommentPipeline(
         }
         synchronized(alertLock) {
             if (closed) return CommentHandlingResult.RETRY
+            pruneAnnouncedGiftGroupsLocked(System.currentTimeMillis())
             val batchKey = "$key|" + giftName.lowercase()
+            val groupKey = "$batchKey|$groupId"
             val existing = pendingGifts[batchKey]
+            val previousGroupCount = existing?.groupCounts?.get(groupId)
+                ?: announcedGiftGroups[groupKey]?.count
             var added = false
             var duplicateCumulativeUpdate = false
+
             if (existing != null) {
-                if (groupId.isBlank()) {
-                    existing.count = addGiftCounts(existing.count, count)
-                    added = true
-                } else {
-                    val previousGroupCount = existing.groupCounts[groupId]
-                    when {
-                        previousGroupCount == null -> {
-                            if (existing.groupCounts.size < MAX_GIFT_GROUPS_PER_USER) {
-                                existing.groupCounts[groupId] = count
-                                existing.count = addGiftCounts(existing.count, count)
-                                added = true
-                            }
-                        }
-                        count > previousGroupCount -> {
+                when {
+                    previousGroupCount == null -> {
+                        if (existing.groupCounts.size < MAX_GIFT_GROUPS_PER_USER) {
                             existing.groupCounts[groupId] = count
-                            existing.count = addGiftCounts(existing.count, count - previousGroupCount)
+                            existing.count = addGiftCounts(existing.count, count)
                             added = true
                         }
-                        else -> duplicateCumulativeUpdate = true
                     }
+                    count > previousGroupCount -> {
+                        existing.groupCounts[groupId] = count
+                        existing.count = addGiftCounts(existing.count, count - previousGroupCount)
+                        added = true
+                    }
+                    else -> duplicateCumulativeUpdate = true
+                }
+            } else if (previousGroupCount != null) {
+                if (count > previousGroupCount && pendingGifts.size < MAX_BATCH_USERS) {
+                    val groupCounts = LinkedHashMap<String, Long>()
+                    groupCounts[groupId] = count
+                    pendingGifts[batchKey] = GiftBatchItem(
+                        name, giftName, count - previousGroupCount, groupCounts
+                    )
+                    added = true
+                } else {
+                    duplicateCumulativeUpdate = count <= previousGroupCount
                 }
             } else if (pendingGifts.size < MAX_BATCH_USERS) {
-                val groupCounts: MutableMap<String, Long> = LinkedHashMap()
-                if (groupId.isNotBlank()) groupCounts[groupId] = count
+                val groupCounts = LinkedHashMap<String, Long>()
+                groupCounts[groupId] = count
                 pendingGifts[batchKey] = GiftBatchItem(name, giftName, count, groupCounts)
                 added = true
             } else {
@@ -307,6 +326,7 @@ class CommentPipeline(
                 } else pendingGiftOverflowCount + count
                 added = true
             }
+
             if (!added) {
                 return if (duplicateCumulativeUpdate) CommentHandlingResult.FILTERED
                 else CommentHandlingResult.RETRY
@@ -314,11 +334,19 @@ class CommentPipeline(
             // Combo gifts wait briefly so cumulative repeat updates can be counted together.
             scheduleGiftFlushLocked(giftBatchWindowMs.coerceAtLeast(0L))
         }
-        return CommentHandlingResult.ACCEPTED
-    }
 
     private fun addGiftCounts(current: Long, increment: Long): Long =
         if (Long.MAX_VALUE - current < increment) Long.MAX_VALUE else current + increment
+
+    private fun pruneAnnouncedGiftGroupsLocked(nowMs: Long) {
+        val iterator = announcedGiftGroups.entries.iterator()
+        while (iterator.hasNext()) {
+            val entry = iterator.next()
+            if (nowMs - entry.value.announcedAtMs > ANNOUNCED_GIFT_GROUP_TTL_MS) {
+                iterator.remove()
+            }
+        }
+    }
 
     private fun scheduleFollowFlushLocked(delayMs: Long) {
         followFlush?.cancel(false)
@@ -377,6 +405,19 @@ class CommentPipeline(
                 settings.get()
             )
             if (speech != null && speechQueue.enqueue(speech, priority = true)) {
+                val nowMs = System.currentTimeMillis()
+                pendingGifts.forEach { (batchKey, item) ->
+                    item.groupCounts.forEach { (groupId, count) ->
+                        announcedGiftGroups["$batchKey|$groupId"] = AnnouncedGiftGroup(count, nowMs)
+                    }
+                }
+                while (announcedGiftGroups.size > MAX_ANNOUNCED_GIFT_GROUPS) {
+                    val iterator = announcedGiftGroups.entries.iterator()
+                    if (iterator.hasNext()) {
+                        iterator.next()
+                        iterator.remove()
+                    } else break
+                }
                 pendingGifts.clear()
                 pendingGiftOverflowUsers = 0
                 pendingGiftOverflowCount = 0L
@@ -397,6 +438,7 @@ class CommentPipeline(
             pendingFollows.clear()
             announcedFollows.clear()
             pendingGifts.clear()
+            announcedGiftGroups.clear()
             pendingGiftOverflowUsers = 0
             pendingGiftOverflowCount = 0L
         }
