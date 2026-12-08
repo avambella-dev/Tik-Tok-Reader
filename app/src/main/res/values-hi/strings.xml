@@ -113,4 +113,21 @@
     <string name="panel_slow">धीमा</string>
     <string name="panel_fast">तेज़</string>
     <string name="panel_test_voice">आवाज़ जाँचें</string>
+    <string name="dj_studio_title">आपका म्यूज़िक स्टूडियो</string>
+    <string name="dj_studio_subtitle">YouTube · आपके LIVE के लिए संगीत</string>
+    <string name="dj_access_label">एक्सेस</string>
+    <string name="dj_access_all">सभी</string>
+    <string name="dj_access_followers">केवल फ़ॉलोअर्स</string>
+    <string name="dj_access_moderators">केवल मॉडरेटर</string>
+    <string name="dj_quick_commands">त्वरित कमांड</string>
+    <string name="dj_live_label">LIVE</string>
+    <string name="dj_search_youtube">YOUTUBE पर खोजें</string>
+    <string name="dj_search_question">आप क्या सुनना चाहेंगे?</string>
+    <string name="dj_search_placeholder">कलाकार, गाना या YouTube लिंक</string>
+    <string name="dj_youtube_library">YOUTUBE लाइब्रेरी</string>
+    <string name="dj_discover_songs">गाने खोजें</string>
+    <string name="dj_choose_track">ट्रैक चुनें और अपने स्टूडियो में जोड़ें</string>
+    <string name="dj_searching_tracks">गाने, थंबनेल और कलाकार प्रोफ़ाइल खोज रहे हैं…</string>
+    <string name="dj_empty_search_title">आपका अगला गाना यहाँ से शुरू होता है</string>
+    <string name="dj_empty_search_desc">शीर्षक या कलाकार से खोजें, या YouTube लिंक पेस्ट करें।</string>
 </resources>
