@@ -347,6 +347,8 @@ class LikeAlertTracker {
     fun rollbackIfNotQueued(event: LiveEvent) {
         val state = likesByUser[userKey(event)] ?: return
         if (state.pendingAnnouncementAt == event.receivedAt) {
+            val increment = event.detail.toLongOrNull()?.coerceAtLeast(1L) ?: 1L
+            state.total = (state.total - increment).coerceAtLeast(0L)
             state.lastAnnouncementAt = state.previousAnnouncementAt
             state.previousAnnouncementAt = Long.MIN_VALUE
             state.pendingAnnouncementAt = null

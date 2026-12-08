@@ -258,6 +258,7 @@ class CommentPipeline(
             val batchKey = "$key|" + giftName.lowercase()
             val existing = pendingGifts[batchKey]
             var added = false
+            var duplicateCumulativeUpdate = false
             if (existing != null) {
                 if (groupId.isBlank()) {
                     existing.count = addGiftCounts(existing.count, count)
@@ -277,6 +278,7 @@ class CommentPipeline(
                             existing.count = addGiftCounts(existing.count, count - previousGroupCount)
                             added = true
                         }
+                        else -> duplicateCumulativeUpdate = true
                     }
                 }
             } else if (pendingGifts.size < MAX_BATCH_USERS) {
@@ -291,7 +293,10 @@ class CommentPipeline(
                 } else pendingGiftOverflowCount + count
                 added = true
             }
-            if (!added) return CommentHandlingResult.RETRY
+            if (!added) {
+                return if (duplicateCumulativeUpdate) CommentHandlingResult.FILTERED
+                else CommentHandlingResult.RETRY
+            }
             scheduleGiftFlushLocked(giftBatchWindowMs.coerceAtLeast(0L))
         }
         return CommentHandlingResult.ACCEPTED

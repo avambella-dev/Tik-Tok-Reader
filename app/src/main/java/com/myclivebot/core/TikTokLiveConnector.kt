@@ -775,6 +775,6 @@ private fun readProtoVarint(bytes: ByteArray, start: Int): Pair<Long, Int> {
 internal fun webcastMessageDeduplicationKey(messageId: Long, type: String, payload: ByteArray): String {
     if (messageId == 0L) return ""
     val digest = MessageDigest.getInstance("SHA-256").digest(payload)
-        .joinToString("") { byte -> "%02x".format(byte) }
+        .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
     return "$messageId:$type:$digest"
 }
