@@ -20,6 +20,9 @@ import com.myclivebot.core.TikTokTtsVoiceCatalog
 import com.myclivebot.core.LocalBridgeServer
 import com.myclivebot.core.LiveComment
 import com.myclivebot.core.LiveSessionStats
+import com.myclivebot.LiveHistoryRecord
+import com.myclivebot.HistoryRankEntry
+import com.myclivebot.LiveHistoryStore
 import com.myclivebot.core.DjMusicController
 import com.myclivebot.core.PiperSpeechEngine
 import com.myclivebot.core.PiperVoiceCatalog
@@ -48,6 +51,7 @@ class BotForegroundService : Service() {
         const val ACTION_COMMENT_SKIPPED = "com.myclivebot.COMMENT_SKIPPED"
         const val ACTION_PANEL_STATS = "com.myclivebot.PANEL_STATS"
         const val EXTRA_PANEL_STATS = "panel_live_stats"
+        const val ACTION_HISTORY_UPDATED = "com.myclivebot.HISTORY_UPDATED"
         const val ACTION_SET_MUTE = "com.myclivebot.SET_MUTE"
         const val EXTRA_MUTED = "voice_muted"
         const val ACTION_STATUS = "com.myclivebot.STATUS"
@@ -113,6 +117,8 @@ class BotForegroundService : Service() {
     @Volatile private var voiceMuted: Boolean = false
     private var pipeline: CommentPipeline? = null
     private var liveSessionStats: LiveSessionStats? = null
+    private var liveSessionStartedAt: Long = 0L
+    private var liveSessionUsername: String = ""
     @Volatile private var lastKnownStatus: String = "Detenido"
     @Volatile private var lastStatsPublishAt: Long = 0L
     private var isolatedVoiceTests = 0
@@ -154,7 +160,10 @@ class BotForegroundService : Service() {
                 releaseLiveWakeLock()
                 pipeline?.close()
                 pipeline = null
+                archiveLiveSession()
                 liveSessionStats = null
+                liveSessionStartedAt = 0L
+                liveSessionUsername = ""
                 publishPanelStats()
                 activeSettings = null
                 updateStatus("Detenido")
@@ -199,6 +208,7 @@ class BotForegroundService : Service() {
                     .putExtra(EXTRA_STATUS, status)
                     .putExtra(EXTRA_MUTED, voiceMuted))
                 publishPanelStats()
+                publishHistoryUpdated()
                 if (activeSettings == null && isolatedVoiceTests == 0) stopSelf(startId)
             }
 
@@ -342,6 +352,7 @@ class BotForegroundService : Service() {
     }
 
     private fun startReader(username: String, settings: ReaderSettings) {
+        archiveLiveSession()
         val sessionToken = liveSessionGeneration.incrementAndGet()
         synchronized(commentSideEffectLock) { processedCommentSideEffects.clear() }
         connector?.disconnect()
@@ -373,6 +384,8 @@ class BotForegroundService : Service() {
                     // enter the speech queue, and never repeat either side effect on retry.
                     val firstDelivery = claimCommentSideEffects(comment, sessionToken)
                     if (firstDelivery && liveSessionGeneration.get() == sessionToken) {
+                        liveSessionStats?.recordComment()
+                        publishPanelStats()
                         runCatching { DjMusicController.handleLiveComment(comment) }
                     }
                     val outcome = try {
@@ -416,6 +429,10 @@ class BotForegroundService : Service() {
         val snapshot = liveSessionStats?.snapshot()
         val payload = JSONObject()
             .put("totalLikes", snapshot?.totalLikes ?: 0L)
+            .put("commentsReceived", snapshot?.commentsReceived ?: 0L)
+            .put("newFollowers", snapshot?.newFollowers ?: 0L)
+            .put("shares", snapshot?.shares ?: 0L)
+            .put("totalDiamonds", snapshot?.totalDiamonds ?: 0L)
         fun encode(entries: List<com.myclivebot.core.LiveRankEntry>): JSONArray {
             val array = JSONArray()
             entries.forEach { entry ->
@@ -430,10 +447,42 @@ class BotForegroundService : Service() {
         }
         payload.put("topDonors", encode(snapshot?.topDonors.orEmpty()))
         payload.put("topLikes", encode(snapshot?.topLikes.orEmpty()))
+        payload.put("recentFollowers", JSONArray().also { array ->
+            snapshot?.recentFollowers.orEmpty().forEach(array::put)
+        })
         sendBroadcast(
             Intent(ACTION_PANEL_STATS).setPackage(packageName)
                 .putExtra(EXTRA_PANEL_STATS, payload.toString())
         )
+    }
+
+    private fun archiveLiveSession() {
+        val stats = liveSessionStats ?: return
+        val startedAt = liveSessionStartedAt
+        if (startedAt <= 0L) return
+        val snapshot = stats.snapshot()
+        runCatching {
+            LiveHistoryStore(this).save(
+                LiveHistoryRecord(
+                    startedAt = startedAt,
+                    endedAt = System.currentTimeMillis(),
+                    username = liveSessionUsername,
+                    commentsReceived = snapshot.commentsReceived,
+                    newFollowers = snapshot.newFollowers,
+                    shares = snapshot.shares,
+                    totalLikes = snapshot.totalLikes,
+                    totalDiamonds = snapshot.totalDiamonds,
+                    recentFollowers = snapshot.recentFollowers,
+                    topDonors = snapshot.topDonors.map { HistoryRankEntry(it.displayName, it.total) },
+                    topLikes = snapshot.topLikes.map { HistoryRankEntry(it.displayName, it.total) }
+                )
+            )
+            publishHistoryUpdated()
+        }
+    }
+
+    private fun publishHistoryUpdated() {
+        sendBroadcast(Intent(ACTION_HISTORY_UPDATED).setPackage(packageName))
     }
 
     private fun ensureSpeechQueue(capacity: Int, settings: ReaderSettings) {
@@ -628,6 +677,7 @@ class BotForegroundService : Service() {
     }
 
     override fun onDestroy() {
+        archiveLiveSession()
         liveSessionGeneration.incrementAndGet()
         connector?.disconnect()
         connector = null
