@@ -62,6 +62,7 @@ class CommentPipeline(
 
     private data class GiftBatchItem(
         val displayName: String,
+        val giftName: String,
         var count: Long,
         val groupCounts: MutableMap<String, Long> = LinkedHashMap()
     )
@@ -239,7 +240,9 @@ class CommentPipeline(
         synchronized(alertLock) {
             if (closed) return false
             val groupId = event.giftGroupId.trim()
-            val existing = pendingGifts[key]
+            val giftName = event.giftName.trim().ifBlank { "regalo" }
+            val batchKey = "$key|" + giftName.lowercase()
+            val existing = pendingGifts[batchKey]
             var added = false
             if (existing != null) {
                 if (groupId.isBlank()) {
@@ -267,7 +270,7 @@ class CommentPipeline(
             } else if (pendingGifts.size < MAX_BATCH_USERS) {
                 val groupCounts: MutableMap<String, Long> = LinkedHashMap()
                 if (groupId.isNotBlank()) groupCounts[groupId] = count
-                pendingGifts[key] = GiftBatchItem(name, count, groupCounts)
+                pendingGifts[batchKey] = GiftBatchItem(name, giftName, count, groupCounts)
                 added = true
             } else {
                 pendingGiftOverflowUsers++
@@ -334,14 +337,12 @@ class CommentPipeline(
                 pendingGiftOverflowCount = 0L
                 return
             }
-            val items = pendingGifts.values.map { it.displayName to it.count }
-            val totalCount = pendingGifts.values.fold(pendingGiftOverflowCount) { total, item ->
-                if (Long.MAX_VALUE - total < item.count) Long.MAX_VALUE else total + item.count
+            val items = pendingGifts.values.map {
+                Triple(it.displayName, it.giftName, it.count)
             }
-            val speech = GiftAlertRules.renderBatch(
+            val speech = GiftAlertRules.renderNamedBatch(
                 items,
-                totalCount,
-                pendingGiftOverflowUsers,
+                pendingGiftOverflowCount,
                 settings.get()
             )
             if (speech != null && speechQueue.enqueue(speech, priority = true)) {
