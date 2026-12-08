@@ -66,6 +66,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.graphics.Shadow
@@ -91,6 +92,7 @@ import java.io.File
 
 private data class LiveCommentUi(val id: String, val username: String, val message: String, val avatarUrl: String?, val replyToDisplayName: String?, val receivedAt: Long, val isModerator: Boolean = false, val isFollower: Boolean = false, val skipped: Boolean = false)
 private data class CustomCommandEntry(val title: String, val trigger: String, val response: String)
+private data class SettingsCategory(val id: String, val title: String, val description: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
 
 private fun tikTokAvatarImageRequest(context: Context, url: String?): ImageRequest? {
     val safeUrl = url?.trim()?.takeIf { it.startsWith("https://") } ?: return null
@@ -633,6 +635,8 @@ private fun BotApp(
     var showPanel by remember { mutableStateOf(false) }
     var selectedSettingsCategory by remember { mutableStateOf<String?>(null) }
     var showAppearanceSubpage by remember { mutableStateOf(false) }
+    var appLanguageTag by remember { mutableStateOf(prefs.getString("app_language", "es") ?: "es") }
+    var languageMenuExpanded by remember { mutableStateOf(false) }
     var settingsSearchQuery by remember { mutableStateOf("") }
     var cacheClearedMessage by remember { mutableStateOf("") }
     var showComingSoonDialog by remember { mutableStateOf(false) }
