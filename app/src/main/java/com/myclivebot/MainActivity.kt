@@ -110,6 +110,10 @@ private fun tikTokAvatarImageRequest(context: Context, url: String?): ImageReque
 }
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguages.wrapContext(newBase))
+    }
+
     private val readerStatus = mutableStateOf("Detenido")
     private val liveComments = mutableStateListOf<LiveCommentUi>()
     private val liveCommentIds = HashSet<String>()
