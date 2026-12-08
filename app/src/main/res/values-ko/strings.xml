@@ -153,4 +153,14 @@
     <string name="automation_gift_template_placeholder">{user}님이 선물 {count}개를 보냈습니다</string>
     <string name="automation_gift_template_help">사용 가능한 변수: {user}, {count}. TikTok에서 받은 반복 횟수를 사용합니다.</string>
     <string name="automation_gift_counter_help">알림에는 Webcast 이벤트에서 제공된 반복 횟수만 사용합니다. 선물 이름이나 다이아몬드 값은 임의로 만들지 않습니다.</string>
+    <string name="dj_shortcut_play_desc">일치하는 첫 번째 노래를 검색하고 추가합니다</string>
+    <string name="dj_shortcut_skip_desc">다음 노래로 건너뛰기 · 모더레이터만</string>
+    <string name="dj_clear_search">검색 결과 지우기</string>
+    <string name="dj_duration_unavailable">재생 시간 없음</string>
+    <string name="dj_view_profile">프로필 보기</string>
+    <string name="dj_in_studio">내 스튜디오</string>
+    <string name="dj_youtube_player">공식 YouTube 플레이어</string>
+    <string name="dj_hold_drag_reorder">길게 누른 다음 드래그하여 이동</string>
+    <string name="dj_next_song">다음 노래</string>
+    <string name="dj_cover_art">${title} 앨범 이미지</string>
 </resources>
