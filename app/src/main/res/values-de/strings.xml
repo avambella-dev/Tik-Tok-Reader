@@ -153,4 +153,14 @@
     <string name="automation_gift_template_placeholder">{user} hat {count} Geschenke gesendet</string>
     <string name="automation_gift_template_help">Verfügbare Variablen: {user} und {count}. Verwendet wird der von TikTok empfangene Wiederholungszähler.</string>
     <string name="automation_gift_counter_help">Die Meldung verwendet ausschließlich den im Webcast-Ereignis enthaltenen Wiederholungszähler. Geschenkbezeichnungen und Diamantwerte werden nicht erfunden.</string>
+    <string name="dj_shortcut_play_desc">Sucht und fügt den ersten passenden Song hinzu</string>
+    <string name="dj_shortcut_skip_desc">Zum nächsten Song springen · nur Moderatoren</string>
+    <string name="dj_clear_search">Suchergebnisse löschen</string>
+    <string name="dj_duration_unavailable">Dauer nicht verfügbar</string>
+    <string name="dj_view_profile">Profil ansehen</string>
+    <string name="dj_in_studio">IN DEINEM STUDIO</string>
+    <string name="dj_youtube_player">OFFIZIELLER YOUTUBE-PLAYER</string>
+    <string name="dj_hold_drag_reorder">Zum Verschieben gedrückt halten und ziehen</string>
+    <string name="dj_next_song">Nächster Song</string>
+    <string name="dj_cover_art">Cover für ${title}</string>
 </resources>
