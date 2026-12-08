@@ -130,4 +130,15 @@
     <string name="dj_searching_tracks">गाने, थंबनेल और कलाकार प्रोफ़ाइल खोज रहे हैं…</string>
     <string name="dj_empty_search_title">आपका अगला गाना यहाँ से शुरू होता है</string>
     <string name="dj_empty_search_desc">शीर्षक या कलाकार से खोजें, या YouTube लिंक पेस्ट करें।</string>
+    <string name="dj_current_playback">अभी चल रहा है</string>
+    <string name="dj_silent_title">आपका स्टूडियो शांत है</string>
+    <string name="dj_silent_desc">जब आप कोई गाना चुनेंगे, तो वह यहाँ दिखाई देगा।</string>
+    <string name="dj_playing_now">अभी चल रहा है</string>
+    <string name="dj_added_by">जोड़ा: %1$s</string>
+    <string name="dj_player_controls">प्लेयर नियंत्रण</string>
+    <string name="dj_queue_management">स्टूडियो कतार प्रबंधन</string>
+    <string name="dj_waiting_list">आपकी कतार</string>
+    <string name="dj_queue_description">आने वाले गानों का क्रम व्यवस्थित करें</string>
+    <string name="dj_clear_queue">खाली करें</string>
+    <string name="dj_queue_empty">कतार में अभी कोई गाना नहीं है</string>
 </resources>
