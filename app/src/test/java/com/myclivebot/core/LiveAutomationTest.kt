@@ -277,12 +277,16 @@ class LiveAutomationTest {
             giftBatchWindowMs = 150L
         )
         try {
-            assertTrue(pipeline.onEvent(LiveEvent(LiveEventType.GIFT, "Ana", "x2", userId = "g1")))
-            assertTrue(pipeline.onEvent(LiveEvent(LiveEventType.GIFT, "Ana", "x1", userId = "g1")))
-            assertTrue(pipeline.onEvent(LiveEvent(LiveEventType.GIFT, "Luis", "x1", userId = "g2")))
+            assertTrue(pipeline.onEvent(LiveEvent(LiveEventType.GIFT, "Ana", "x2", userId = "g1", giftName = "Rosa")))
+            assertTrue(pipeline.onEvent(LiveEvent(LiveEventType.GIFT, "Ana", "x1", userId = "g1", giftName = "Rosa")))
+            assertTrue(pipeline.onEvent(LiveEvent(LiveEventType.GIFT, "Ana", "x1", userId = "g1", giftName = "Galaxia")))
+            assertTrue(pipeline.onEvent(LiveEvent(LiveEventType.GIFT, "Luis", "x1", userId = "g2", giftName = "Galaxia")))
             assertTrue(spoken.isEmpty())
             assertTrue(latch.await(2, TimeUnit.SECONDS))
-            assertEquals("regalo. Ana te ha enviado 3 regalos. regalo. Luis te ha enviado 1 regalo.", spoken.single())
+            assertEquals(
+                "Rosa. Ana te ha enviado 3 Rosas. Galaxia. Ana te ha enviado 1 Galaxia. Galaxia. Luis te ha enviado 1 Galaxia.",
+                spoken.single()
+            )
         } finally {
             pipeline.close()
             queue.close()
