@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_label">設定</string>
+    <string name="settings_title">設定</string>
+    <string name="settings_search">設定やカテゴリを検索</string>
+    <string name="settings_clear_search">検索をクリア</string>
+    <string name="settings_no_categories">カテゴリが見つかりません。</string>
+    <string name="settings_display">画面と言語</string>
+    <string name="settings_display_desc">外観、テーマ、AMOLED、言語、色、レイアウト</string>
+    <string name="settings_storage">ストレージ</string>
+    <string name="settings_storage_desc">一時キャッシュ、画像、使用容量</string>
+    <string name="settings_app">アプリ</string>
+    <string name="settings_app_desc">アップデートと診断</string>
+    <string name="settings_voice">音声プロバイダー</string>
+    <string name="settings_voice_desc">エンジン、音声、音声カタログ</string>
+    <string name="settings_live">LIVE</string>
+    <string name="settings_live_desc">コメント、モデレーション、ギフト、自動化</string>
+    <string name="settings_back_categories">カテゴリに戻る</string>
+    <string name="settings_back_display">画面と言語に戻る</string>
+    <string name="settings_appearance">外観</string>
+    <string name="settings_appearance_desc">ビジュアルテーマとAMOLEDモード</string>
+    <string name="settings_language">言語</string>
+    <string name="settings_language_desc">アプリの言語を選択</string>
+    <string name="settings_language_current">アプリの言語</string>
+    <string name="settings_language_apply">変更は自動的に適用されます。一部の画面は今後のアップデートで順次翻訳されます。</string>
+    <string name="settings_appearance_header">アプリ全体のビジュアルスタイルをカスタマイズ</string>
+    <string name="settings_themes_available">利用可能なテーマ</string>
+    <string name="settings_theme_saved">選択内容は自動保存され、Home、Settings、DJ Musicに適用されます。</string>
+    <string name="settings_theme_selected">選択中のテーマ</string>
+    <string name="settings_amoled">純粋なAMOLEDモード</string>
+    <string name="settings_amoled_desc">AMOLED画面の発光を抑えるため、背景を完全な黒にします。</string>
+    <string name="settings_storage_header">設定を削除せずに一時ファイルを消去</string>
+    <string name="settings_storage_explain">一時キャッシュと画像ローダーが保存した画像のみを削除します。設定、プロフィール、ダウンロード済み音声モデルは削除されません。</string>
+    <string name="settings_clear_cache">キャッシュを削除</string>
+    <string name="settings_cache_cleared">一時キャッシュを削除しました。</string>
+    <string name="settings_cache_failed">キャッシュを完全に削除できませんでした: %1$s</string>
+</resources>
