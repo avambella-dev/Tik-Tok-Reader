@@ -67,6 +67,23 @@ class LiveSessionStatsTest {
         assertEquals("Liker3", snapshot.topLikes.last().displayName)
     }
 
+    @Test fun tracksCommentsNewFollowersSharesAndRecentFollowerNames() {
+        val stats = LiveSessionStats()
+        stats.recordComment()
+        stats.recordComment()
+        stats.record(LiveEvent(LiveEventType.FOLLOW, "Ana", userId = "ana"))
+        stats.record(LiveEvent(LiveEventType.FOLLOW, "Ana", userId = "ana"))
+        stats.record(LiveEvent(LiveEventType.FOLLOW, "Luis", userId = "luis"))
+        stats.record(LiveEvent(LiveEventType.SHARE, "Ana", userId = "ana"))
+        stats.record(LiveEvent(LiveEventType.SHARE, "Luis", userId = "luis"))
+
+        val snapshot = stats.snapshot()
+        assertEquals(2L, snapshot.commentsReceived)
+        assertEquals(2L, snapshot.newFollowers)
+        assertEquals(2L, snapshot.shares)
+        assertEquals(listOf("Luis", "Ana"), snapshot.recentFollowers)
+    }
+
     @Test fun resetStartsACompletelyNewLiveSession() {
         val stats = LiveSessionStats()
         stats.record(LiveEvent(LiveEventType.GIFT, "Ana", "x3", userId = "ana", giftDiamondValue = 2L))
