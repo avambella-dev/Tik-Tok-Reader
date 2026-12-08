@@ -113,4 +113,21 @@
     <string name="panel_slow">Lente</string>
     <string name="panel_fast">Rapide</string>
     <string name="panel_test_voice">TESTER LA VOIX</string>
+    <string name="dj_studio_title">Votre studio musical</string>
+    <string name="dj_studio_subtitle">YouTube · Musique pour votre LIVE</string>
+    <string name="dj_access_label">ACCÈS</string>
+    <string name="dj_access_all">Tout le monde</string>
+    <string name="dj_access_followers">Abonnés uniquement</string>
+    <string name="dj_access_moderators">Modérateurs uniquement</string>
+    <string name="dj_quick_commands">COMMANDES RAPIDES</string>
+    <string name="dj_live_label">LIVE</string>
+    <string name="dj_search_youtube">RECHERCHER SUR YOUTUBE</string>
+    <string name="dj_search_question">Que souhaitez-vous écouter ?</string>
+    <string name="dj_search_placeholder">Artiste, chanson ou lien YouTube</string>
+    <string name="dj_youtube_library">BIBLIOTHÈQUE YOUTUBE</string>
+    <string name="dj_discover_songs">Découvrez des chansons</string>
+    <string name="dj_choose_track">Choisissez un titre et ajoutez-le à votre studio</string>
+    <string name="dj_searching_tracks">Recherche de chansons, miniatures et profils d’artistes…</string>
+    <string name="dj_empty_search_title">Votre prochaine chanson commence ici</string>
+    <string name="dj_empty_search_desc">Recherchez par titre ou artiste, ou collez un lien YouTube.</string>
 </resources>
