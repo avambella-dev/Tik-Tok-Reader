@@ -1,0 +1,113 @@
+package com.myclivebot.core
+
+import java.util.LinkedHashMap
+import java.util.Locale
+
+data class LiveRankEntry(
+    val userId: String,
+    val displayName: String,
+    val total: Long
+)
+
+data class LiveSessionStatsSnapshot(
+    val topDonors: List<LiveRankEntry>,
+    val topLikes: List<LiveRankEntry>,
+    val totalLikes: Long
+)
+
+/**
+ * Session-only LIVE counters. This tracker is deliberately independent from
+ * CommentPipeline and SpeechQueueWorker so rankings never add work to TTS.
+ */
+class LiveSessionStats {
+    private data class UserTotal(var name: String, var total: Long)
+    private data class GiftCombo(var repeatCount: Long, val diamondValue: Long)
+
+    private val donors = LinkedHashMap<String, UserTotal>()
+    private val likes = LinkedHashMap<String, UserTotal>()
+    private val giftCombos = LinkedHashMap<String, GiftCombo>()
+    private var totalLikes = 0L
+
+    @Synchronized
+    fun reset() {
+        donors.clear()
+        likes.clear()
+        giftCombos.clear()
+        totalLikes = 0L
+    }
+
+    @Synchronized
+    fun record(event: LiveEvent) {
+        val displayName = ChatCommandParser.spokenUsername(event.displayName)
+        val key = event.userId.trim().ifBlank { displayName.lowercase(Locale.ROOT) }
+            .lowercase(Locale.ROOT)
+        if (key.isBlank()) return
+
+        when (event.type) {
+            LiveEventType.GIFT -> {
+                val unitDiamonds = event.giftDiamondValue.coerceAtLeast(0L)
+                if (unitDiamonds <= 0L) return
+                val repeatCount = GiftAlertRules.repeatCount(event).toLong().coerceAtLeast(1L)
+                val groupId = event.giftGroupId.trim()
+                val increment = if (groupId.isBlank()) {
+                    safeMultiply(unitDiamonds, repeatCount)
+                } else {
+                    val comboKey = "$key|$groupId"
+                    val previous = giftCombos[comboKey]
+                    if (previous == null) {
+                        giftCombos[comboKey] = GiftCombo(repeatCount, unitDiamonds)
+                        safeMultiply(unitDiamonds, repeatCount)
+                    } else if (repeatCount > previous.repeatCount) {
+                        val delta = repeatCount - previous.repeatCount
+                        giftCombos[comboKey] = GiftCombo(repeatCount, previous.diamondValue)
+                        safeMultiply(previous.diamondValue, delta)
+                    } else {
+                        0L
+                    }
+                }
+                if (increment > 0L) addTo(donors, key, displayName, increment)
+            }
+            LiveEventType.LIKE -> {
+                val increment = event.likeCount.coerceAtLeast(0L)
+                if (increment > 0L) {
+                    addTo(likes, key, displayName, increment)
+                    totalLikes = safeAdd(totalLikes, increment)
+                }
+            }
+            else -> Unit
+        }
+    }
+
+    @Synchronized
+    fun snapshot(): LiveSessionStatsSnapshot {
+        fun ranked(source: Map<String, UserTotal>) = source.entries
+            .map { (key, value) -> LiveRankEntry(key, value.name, value.total) }
+            .sortedWith(compareByDescending<LiveRankEntry> { it.total }.thenBy { it.displayName.lowercase(Locale.ROOT) })
+            .take(10)
+        return LiveSessionStatsSnapshot(
+            topDonors = ranked(donors),
+            topLikes = ranked(likes),
+            totalLikes = totalLikes
+        )
+    }
+
+    private fun addTo(
+        target: MutableMap<String, UserTotal>,
+        key: String,
+        displayName: String,
+        increment: Long
+    ) {
+        val current = target[key]
+        if (current == null) target[key] = UserTotal(displayName, increment)
+        else {
+            current.name = displayName
+            current.total = safeAdd(current.total, increment)
+        }
+    }
+
+    private fun safeMultiply(left: Long, right: Long): Long =
+        if (right != 0L && left > Long.MAX_VALUE / right) Long.MAX_VALUE else left * right
+
+    private fun safeAdd(left: Long, right: Long): Long =
+        if (Long.MAX_VALUE - left < right) Long.MAX_VALUE else left + right
+}
