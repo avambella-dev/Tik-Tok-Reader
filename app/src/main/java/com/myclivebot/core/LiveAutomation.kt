@@ -124,11 +124,14 @@ object GiftAlertRules {
         if (!shouldAnnounce(event, settings)) return null
         val name = ChatCommandParser.spokenUsername(event.displayName).ifBlank { "usuario" }
         val count = repeatCount(event)
-        val defaultTemplate = if (count == 1) "{user} te envió un regalo" else "{user} te envió {count} regalos"
+        val gift = ChatCommandParser.spokenUsername(event.giftName).takeUnless { it == "usuario" } ?: "regalo"
+        val spokenGift = if (count == 1) gift else pluralizeGiftName(gift)
+        val defaultTemplate = "$gift. $name te ha enviado $count $spokenGift."
         val template = settings.giftAlertTemplate.ifBlank { defaultTemplate }
         return template
             .replace("{user}", name, ignoreCase = true)
             .replace("{count}", count.toString(), ignoreCase = true)
+            .replace("{gift}", spokenGift, ignoreCase = true)
             .trim()
             .take(280)
             .takeIf { it.isNotBlank() }
