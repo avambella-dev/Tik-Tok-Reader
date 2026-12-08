@@ -130,4 +130,15 @@
     <string name="dj_searching_tracks">Suche nach Songs, Vorschaubildern und Künstlerprofilen…</string>
     <string name="dj_empty_search_title">Dein nächster Song beginnt hier</string>
     <string name="dj_empty_search_desc">Suche nach Titel oder Künstler oder füge einen YouTube-Link ein.</string>
+    <string name="dj_current_playback">Aktuelle Wiedergabe</string>
+    <string name="dj_silent_title">Dein Studio ist still</string>
+    <string name="dj_silent_desc">Wenn du einen Song auswählst, erscheint er hier.</string>
+    <string name="dj_playing_now">WIRD JETZT WIEDERGEGEBEN</string>
+    <string name="dj_added_by">Hinzugefügt von %1$s</string>
+    <string name="dj_player_controls">PLAYER-STEUERUNG</string>
+    <string name="dj_queue_management">STUDIO-VERWALTUNG</string>
+    <string name="dj_waiting_list">Deine Warteschlange</string>
+    <string name="dj_queue_description">Lege die Reihenfolge der nächsten Songs fest</string>
+    <string name="dj_clear_queue">Leeren</string>
+    <string name="dj_queue_empty">Noch sind keine Songs in der Warteschlange</string>
 </resources>
