@@ -259,8 +259,9 @@ class LiveAutomationTest {
         try {
             assertTrue(pipeline.onEvent(LiveEvent(LiveEventType.FOLLOW, "🔥Ana_99✨", userId = "follow-1")))
             assertTrue(pipeline.onEvent(LiveEvent(LiveEventType.GIFT, "♡", userId = "gift-1")))
-            // Both alerts wait for their quiet window instead of speaking immediately.
-            assertTrue(spoken.isEmpty())
+            // Standalone gifts are announced immediately; follow alerts keep their quiet window.
+            assertTrue(spoken.contains("usuario te ha enviado un regalo."))
+            assertFalse(spoken.contains("Gracias por seguirme, Ana_99"))
             assertTrue(spokenLatch.await(2, TimeUnit.SECONDS))
             assertTrue(spoken.contains("Gracias por seguirme, Ana_99"))
             assertTrue(spoken.contains("usuario te ha enviado un regalo."))
