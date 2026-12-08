@@ -163,4 +163,22 @@
     <string name="dj_hold_drag_reorder">Zum Verschieben gedrückt halten und ziehen</string>
     <string name="dj_next_song">Nächster Song</string>
     <string name="dj_cover_art">Cover für ${title}</string>
+    <string name="command_section_title">DEINE BEFEHLE</string>
+    <string name="command_field_title">Befehlstitel</string>
+    <string name="command_field_trigger">Auslöser (z. B. !discord)</string>
+    <string name="command_field_response">Gesprochene Antwort</string>
+    <string name="command_duplicate_error">Ein Befehl mit diesem Auslöser existiert bereits.</string>
+    <string name="command_save">Befehl speichern</string>
+    <string name="command_save_changes">Änderungen speichern</string>
+    <string name="command_cancel_edit">Bearbeitung abbrechen</string>
+    <string name="command_edit">Befehl bearbeiten</string>
+    <string name="command_delete">Befehl löschen</string>
+    <string name="command_empty">Noch keine Befehle gespeichert.</string>
+    <string name="command_count">%1$d/40 Befehle</string>
+    <string name="command_add">Hinzufügen</string>
+    <string name="command_list_empty">Diese Liste enthält noch keine Einträge.</string>
+    <string name="panel_enable_voice">STIMME AKTIVIEREN</string>
+    <string name="panel_mute_voice">STIMME STUMMSCHALTEN</string>
+    <string name="common_coming_soon">Demnächst</string>
+    <string name="common_understood">VERSTANDEN</string>
 </resources>
