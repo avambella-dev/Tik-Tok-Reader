@@ -163,4 +163,22 @@
     <string name="dj_hold_drag_reorder">स्थानांतरित करने के लिए दबाकर रखें और खींचें</string>
     <string name="dj_next_song">अगला गाना</string>
     <string name="dj_cover_art">${title} का कवर आर्ट</string>
+    <string name="command_section_title">आपके कमांड</string>
+    <string name="command_field_title">कमांड का शीर्षक</string>
+    <string name="command_field_trigger">ट्रिगर (जैसे !discord)</string>
+    <string name="command_field_response">बोला जाने वाला जवाब</string>
+    <string name="command_duplicate_error">इस ट्रिगर वाला कमांड पहले से मौजूद है।</string>
+    <string name="command_save">कमांड सहेजें</string>
+    <string name="command_save_changes">बदलाव सहेजें</string>
+    <string name="command_cancel_edit">संपादन रद्द करें</string>
+    <string name="command_edit">कमांड संपादित करें</string>
+    <string name="command_delete">कमांड हटाएँ</string>
+    <string name="command_empty">अभी तक कोई कमांड सहेजा नहीं गया है।</string>
+    <string name="command_count">%1$d/40 कमांड</string>
+    <string name="command_add">जोड़ें</string>
+    <string name="command_list_empty">इस सूची में अभी कोई आइटम नहीं है।</string>
+    <string name="panel_enable_voice">आवाज़ चालू करें</string>
+    <string name="panel_mute_voice">आवाज़ म्यूट करें</string>
+    <string name="common_coming_soon">जल्द आ रहा है</string>
+    <string name="common_understood">समझ गया</string>
 </resources>
