@@ -469,7 +469,13 @@ private fun BotApp(
         if (!prefs.getBoolean("initial_setup_completed", false)) showInitialSetup = true
     }
     var selectedThemeId by remember { mutableStateOf(prefs.getString("appearance_theme", "obsidian") ?: "obsidian") }
-    val appTheme = AppThemePresets.byId(selectedThemeId)
+    var amoledEnabled by remember { mutableStateOf(prefs.getBoolean("amoled_mode", false)) }
+    val baseAppTheme = AppThemePresets.byId(selectedThemeId)
+    val appTheme = if (amoledEnabled) baseAppTheme.copy(
+        background = Color.Black,
+        panel = Color(0xFF050505),
+        gradient = listOf(Color.Black, Color(0xFF030303), Color.Black, Color(0xFF050505), Color.Black)
+    ) else baseAppTheme
 
     var username by remember { mutableStateOf("") }
     var recentUsernames by remember {
@@ -624,6 +630,10 @@ private fun BotApp(
     var showDeleteVoiceDialog by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showDjMusic by remember { mutableStateOf(false) }
+    var showPanel by remember { mutableStateOf(false) }
+    var selectedSettingsCategory by remember { mutableStateOf<String?>(null) }
+    var settingsSearchQuery by remember { mutableStateOf("") }
+    var cacheClearedMessage by remember { mutableStateOf("") }
     var showComingSoonDialog by remember { mutableStateOf(false) }
     var comingSoonSection by remember { mutableStateOf("") }
     var appUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
@@ -1141,15 +1151,16 @@ private fun BotApp(
                 },
                 bottomBar = {
                     FloatingBottomNavigationBar(
-                        selectedHome = !showSettings && !showDjMusic,
+                        selectedHome = !showSettings && !showDjMusic && !showPanel,
                         selectedDjMusic = showDjMusic,
                         selectedSettings = showSettings,
-                        onHomeClick = { showSettings = false; showDjMusic = false },
-                        onDjMusicClick = { showSettings = false; showDjMusic = true },
-                        onSettingsClick = { showSettings = true; showDjMusic = false },
+                        onHomeClick = { showSettings = false; showDjMusic = false; showPanel = false },
+                        onDjMusicClick = { showSettings = false; showDjMusic = true; showPanel = false },
+                        onSettingsClick = { showSettings = true; showDjMusic = false; showPanel = false; selectedSettingsCategory = null; settingsSearchQuery = "" },
                         onPanelClick = {
-                            comingSoonSection = "Panel"
-                            showComingSoonDialog = true
+                            showSettings = false
+                            showDjMusic = false
+                            showPanel = true
                         },
                         onSoundEffectsClick = {
                             comingSoonSection = "Sound Effects"
