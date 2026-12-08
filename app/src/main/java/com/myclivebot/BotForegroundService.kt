@@ -448,7 +448,7 @@ class BotForegroundService : Service() {
         payload.put("topDonors", encode(snapshot?.topDonors.orEmpty()))
         payload.put("topLikes", encode(snapshot?.topLikes.orEmpty()))
         payload.put("recentFollowers", JSONArray().also { array ->
-            snapshot?.recentFollowers.orEmpty().forEach(array::put)
+            snapshot?.recentFollowers.orEmpty().forEach { array.put(it) }
         })
         sendBroadcast(
             Intent(ACTION_PANEL_STATS).setPackage(packageName)
