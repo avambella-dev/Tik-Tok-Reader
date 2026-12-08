@@ -28,6 +28,10 @@ class LiveSessionStats {
     private val giftCombos = LinkedHashMap<String, GiftCombo>()
     private var totalLikes = 0L
 
+    companion object {
+        private const val MAX_TRACKED_GIFT_COMBOS = 20_000
+    }
+
     @Synchronized
     fun reset() {
         donors.clear()
@@ -38,7 +42,7 @@ class LiveSessionStats {
 
     @Synchronized
     fun record(event: LiveEvent) {
-        val displayName = ChatCommandParser.spokenUsername(event.displayName)
+        val displayName = event.displayName.trim().ifBlank { "Usuario" }
         val key = event.userId.trim().ifBlank { displayName.lowercase(Locale.ROOT) }
             .lowercase(Locale.ROOT)
         if (key.isBlank()) return
@@ -52,10 +56,17 @@ class LiveSessionStats {
                 val increment = if (groupId.isBlank()) {
                     safeMultiply(unitDiamonds, repeatCount)
                 } else {
-                    val comboKey = "$key|$groupId"
+                    val comboKey = "$key|${event.giftName.lowercase(Locale.ROOT)}|$groupId"
                     val previous = giftCombos[comboKey]
                     if (previous == null) {
                         giftCombos[comboKey] = GiftCombo(repeatCount, unitDiamonds)
+                        while (giftCombos.size > MAX_TRACKED_GIFT_COMBOS) {
+                            val iterator = giftCombos.keys.iterator()
+                            if (iterator.hasNext()) {
+                                iterator.next()
+                                iterator.remove()
+                            } else break
+                        }
                         safeMultiply(unitDiamonds, repeatCount)
                     } else if (repeatCount > previous.repeatCount) {
                         val delta = repeatCount - previous.repeatCount
