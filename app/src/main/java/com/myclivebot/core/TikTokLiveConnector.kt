@@ -514,7 +514,7 @@ class TikTokLiveConnector(
                             userId = user.long(1).takeIf { it != 0L }?.toString().orEmpty(),
                             likeCount = likesInEvent
                         )
-                        recordStatsEventOnce(deduplicationKey, event)
+                        recordStatsEventOnce(statsDeduplicationKey(deduplicationKey, type, rawPayload), event)
                         retryEvent = deliverEvent(event) == CommentHandlingResult.RETRY
                     }
                 }
@@ -545,6 +545,13 @@ class TikTokLiveConnector(
             else if (deduplicationKey.isNotBlank()) rememberMessage(deduplicationKey)
         }
         return shouldAcknowledge
+    }
+
+    private fun statsDeduplicationKey(messageKey: String, type: String, payload: ByteArray): String {
+        if (messageKey.isNotBlank()) return messageKey
+        val digest = MessageDigest.getInstance("SHA-256").digest(payload)
+            .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+        return "$type:$digest"
     }
 
     private fun recordStatsEventOnce(messageKey: String, event: LiveEvent) {
