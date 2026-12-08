@@ -130,4 +130,15 @@
     <string name="dj_searching_tracks">노래, 썸네일 및 아티스트 프로필 검색 중…</string>
     <string name="dj_empty_search_title">다음 노래가 여기서 시작됩니다</string>
     <string name="dj_empty_search_desc">제목이나 아티스트로 검색하거나 YouTube 링크를 붙여넣으세요.</string>
+    <string name="dj_current_playback">현재 재생</string>
+    <string name="dj_silent_title">스튜디오가 조용합니다</string>
+    <string name="dj_silent_desc">노래를 선택하면 여기에 표시됩니다.</string>
+    <string name="dj_playing_now">지금 재생 중</string>
+    <string name="dj_added_by">추가한 사용자: %1$s</string>
+    <string name="dj_player_controls">플레이어 컨트롤</string>
+    <string name="dj_queue_management">스튜디오 대기열 관리</string>
+    <string name="dj_waiting_list">대기 목록</string>
+    <string name="dj_queue_description">다음 노래의 순서를 정리하세요</string>
+    <string name="dj_clear_queue">비우기</string>
+    <string name="dj_queue_empty">대기열에 아직 노래가 없습니다</string>
 </resources>
