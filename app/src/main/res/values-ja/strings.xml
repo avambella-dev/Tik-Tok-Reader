@@ -163,4 +163,22 @@
     <string name="dj_hold_drag_reorder">長押ししてドラッグすると移動できます</string>
     <string name="dj_next_song">次の曲</string>
     <string name="dj_cover_art">${title} のカバー画像</string>
+    <string name="command_section_title">コマンド一覧</string>
+    <string name="command_field_title">コマンド名</string>
+    <string name="command_field_trigger">トリガー（例：!discord）</string>
+    <string name="command_field_response">読み上げる応答</string>
+    <string name="command_duplicate_error">このトリガーのコマンドは既に存在します。</string>
+    <string name="command_save">コマンドを保存</string>
+    <string name="command_save_changes">変更を保存</string>
+    <string name="command_cancel_edit">編集をキャンセル</string>
+    <string name="command_edit">コマンドを編集</string>
+    <string name="command_delete">コマンドを削除</string>
+    <string name="command_empty">保存されたコマンドはまだありません。</string>
+    <string name="command_count">%1$d/40 件のコマンド</string>
+    <string name="command_add">追加</string>
+    <string name="command_list_empty">このリストにはまだ項目がありません。</string>
+    <string name="panel_enable_voice">音声を有効にする</string>
+    <string name="panel_mute_voice">音声をミュート</string>
+    <string name="common_coming_soon">近日公開</string>
+    <string name="common_understood">了解</string>
 </resources>
