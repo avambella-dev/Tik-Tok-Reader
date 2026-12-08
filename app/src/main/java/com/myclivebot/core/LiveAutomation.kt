@@ -194,7 +194,7 @@ object GiftAlertRules {
     private fun giftPhrase(name: String, count: Long): String {
         val article = when (name.lowercase(Locale.ROOT)) {
             "rosita", "galaxia", "rosa", "mariposa", "corona" -> "una"
-            "regalo", "león", "leon", "corazón", "corazon" -> "un"
+            "regalo", "león", "leon", "corazón", "corazon", "quiéreme" -> "un"
             else -> if (name.lastOrNull()?.lowercaseChar() == 'o') "un" else "una"
         }
         return if (count == 1L) "$article $name" else count.toString() + " " + pluralizeGiftName(name)
