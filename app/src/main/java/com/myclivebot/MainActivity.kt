@@ -632,6 +632,7 @@ private fun BotApp(
     var showDjMusic by remember { mutableStateOf(false) }
     var showPanel by remember { mutableStateOf(false) }
     var selectedSettingsCategory by remember { mutableStateOf<String?>(null) }
+    var showAppearanceSubpage by remember { mutableStateOf(false) }
     var settingsSearchQuery by remember { mutableStateOf("") }
     var cacheClearedMessage by remember { mutableStateOf("") }
     var showComingSoonDialog by remember { mutableStateOf(false) }
@@ -1157,7 +1158,7 @@ private fun BotApp(
                         selectedPanel = showPanel,
                         onHomeClick = { showSettings = false; showDjMusic = false; showPanel = false },
                         onDjMusicClick = { showSettings = false; showDjMusic = true; showPanel = false },
-                        onSettingsClick = { showSettings = true; showDjMusic = false; showPanel = false; selectedSettingsCategory = null; settingsSearchQuery = "" },
+                        onSettingsClick = { showSettings = true; showDjMusic = false; showPanel = false; selectedSettingsCategory = null; showAppearanceSubpage = false; settingsSearchQuery = "" },
                         onPanelClick = {
                             showSettings = false
                             showDjMusic = false
@@ -1556,7 +1557,7 @@ private fun BotApp(
                                         it.second.contains(settingsSearchQuery, true)
                                 }.forEach { (name, description, icon) ->
                                     Surface(
-                                        onClick = { selectedSettingsCategory = name; settingsSearchQuery = "" },
+                                        onClick = { selectedSettingsCategory = name; showAppearanceSubpage = false; settingsSearchQuery = "" },
                                         modifier = Modifier.fillMaxWidth(),
                                         color = Color.White.copy(alpha = .035f),
                                         shape = RoundedCornerShape(17.dp),
@@ -1577,18 +1578,50 @@ private fun BotApp(
                                 }
                             } else {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    IconButton(onClick = { selectedSettingsCategory = null; settingsSearchQuery = "" }) {
-                                        Icon(Icons.Default.ArrowBack, contentDescription = "Volver a categorías")
+                                    IconButton(onClick = {
+                                        if (selectedSettingsCategory == "Pantalla e idioma" && showAppearanceSubpage) {
+                                            showAppearanceSubpage = false
+                                        } else {
+                                            selectedSettingsCategory = null
+                                            showAppearanceSubpage = false
+                                            settingsSearchQuery = ""
+                                        }
+                                    }) {
+                                        Icon(Icons.Default.ArrowBack, contentDescription = if (showAppearanceSubpage) "Volver a Pantalla e idioma" else "Volver a categorías")
                                     }
                                     Column(Modifier.weight(1f)) {
                                         Text("SETTINGS", color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                                        Text(selectedSettingsCategory.orEmpty(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                        Text(if (showAppearanceSubpage) "Apariencia" else selectedSettingsCategory.orEmpty(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
                         }
                     }
-                    if (selectedSettingsCategory == "Pantalla e idioma") {
+                    if (selectedSettingsCategory == "Pantalla e idioma" && !showAppearanceSubpage) {
+                        item {
+                            Surface(
+                                onClick = { showAppearanceSubpage = true },
+                                modifier = Modifier.fillMaxWidth(),
+                                color = Color.White.copy(alpha = .035f),
+                                shape = RoundedCornerShape(17.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, appTheme.glassBorder.copy(alpha = .55f))
+                            ) {
+                                Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Icon(Icons.Default.Palette, contentDescription = null, tint = appTheme.secondary, modifier = Modifier.size(23.dp))
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text("Apariencia", fontWeight = FontWeight.SemiBold)
+                                        Text("Temas visuales y modo AMOLED", color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = appTheme.muted)
+                                }
+                            }
+                        }
+                        item {
+                            SectionHeader("02", "Idioma", "Preparación de la interfaz multilingüe")
+                            Text("El selector de idioma se añadirá junto con las traducciones completas para que el cambio afecte de forma coherente a toda la aplicación.", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    if (selectedSettingsCategory == "Pantalla e idioma" && showAppearanceSubpage) {
                     item {
                         SectionHeader("01", "Apariencia", "Personaliza el estilo visual de toda la aplicación")
                     }
