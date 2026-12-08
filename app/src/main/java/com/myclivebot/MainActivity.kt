@@ -1527,11 +1527,11 @@ private fun BotApp(
                     ) {
                     item {
                         val categories = listOf(
-                            Triple("Pantalla e idioma", "Apariencia, temas e idioma de la aplicación", Icons.Default.Palette),
-                            Triple("Almacenamiento", "Caché temporal y espacio utilizado", Icons.Default.Storage),
-                            Triple("App", "Actualizaciones y diagnóstico", Icons.Default.Settings),
-                            Triple("Proveedor de Voz", "Motor de voz y catálogo de voces", Icons.Default.RecordVoiceOver),
-                            Triple("LIVE", "Lectura, moderación, regalos y automatizaciones", Icons.Default.Forum)
+                            Triple("Pantalla e idioma", "Apariencia, temas, AMOLED, idioma, colores y diseño", Icons.Default.Palette),
+                            Triple("Almacenamiento", "Caché temporal, borrar caché, imágenes y espacio utilizado", Icons.Default.Storage),
+                            Triple("App", "Actualizaciones, buscar versión, diagnóstico y exportar informe", Icons.Default.Settings),
+                            Triple("Proveedor de Voz", "Piper, TikFinity, Edge-TTS, TikTok TTS, voces y catálogo", Icons.Default.RecordVoiceOver),
+                            Triple("LIVE", "Comentarios, moderación, seguidores, regalos, likes, comandos, bienvenida, alertas y cola", Icons.Default.Forum)
                         )
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             if (selectedSettingsCategory == null) {
