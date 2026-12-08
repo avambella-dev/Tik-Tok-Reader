@@ -113,4 +113,21 @@
     <string name="panel_slow">慢</string>
     <string name="panel_fast">快</string>
     <string name="panel_test_voice">测试语音</string>
+    <string name="dj_studio_title">你的音乐工作室</string>
+    <string name="dj_studio_subtitle">YouTube · 为 LIVE 播放音乐</string>
+    <string name="dj_access_label">访问权限</string>
+    <string name="dj_access_all">所有人</string>
+    <string name="dj_access_followers">仅粉丝</string>
+    <string name="dj_access_moderators">仅管理员</string>
+    <string name="dj_quick_commands">快捷命令</string>
+    <string name="dj_live_label">LIVE</string>
+    <string name="dj_search_youtube">搜索 YouTube</string>
+    <string name="dj_search_question">你想听什么？</string>
+    <string name="dj_search_placeholder">艺人、歌曲或 YouTube 链接</string>
+    <string name="dj_youtube_library">YouTube 曲库</string>
+    <string name="dj_discover_songs">发现歌曲</string>
+    <string name="dj_choose_track">选择曲目并添加到你的音乐工作室</string>
+    <string name="dj_searching_tracks">正在搜索歌曲、缩略图和艺人资料…</string>
+    <string name="dj_empty_search_title">下一首歌从这里开始</string>
+    <string name="dj_empty_search_desc">按标题或艺人搜索，或粘贴 YouTube 链接。</string>
 </resources>
