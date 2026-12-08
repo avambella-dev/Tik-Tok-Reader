@@ -181,4 +181,17 @@
     <string name="panel_mute_voice">DISATTIVA VOCE</string>
     <string name="common_coming_soon"> prossimamente</string>
     <string name="common_understood">HO CAPITO</string>
+    <string name="common_coming_soon_desc">La sezione %1$s sarà disponibile in un prossimo aggiornamento.</string>
+    <string name="voice_random_enabled">Usa voci casuali</string>
+    <string name="voice_tikfinity_channel_id">ID canale TikFinity</string>
+    <string name="common_default_value_zero">Valore predefinito: 0</string>
+    <string name="common_close_upper">CHIUDI</string>
+    <string name="voice_selected_accessibility">Selezionata</string>
+    <string name="home_connections_accessibility">Connessioni</string>
+    <string name="home_selected_profile_accessibility">Profilo selezionato @%1$s</string>
+    <string name="home_delete_profile_accessibility">Elimina @%1$s</string>
+    <string name="home_add_profile_accessibility">Aggiungi profilo</string>
+    <string name="home_search_profile_placeholder">@utente_esempio</string>
+    <string name="home_clean_chat">Pulisci chat</string>
+    <string name="common_remove_item_accessibility">Rimuovi %1$s</string>
 </resources>
