@@ -194,4 +194,11 @@
     <string name="home_search_profile_placeholder">@ユーザー名</string>
     <string name="home_clean_chat">チャットをクリア</string>
     <string name="common_remove_item_accessibility">%1$s を削除</string>
+    <string name="home_start_live">開始</string>
+    <string name="home_stop_live">停止</string>
+    <string name="home_coming_soon_badge">近日公開</string>
+    <string name="home_profile_already_added">このプロフィールは既にリストにあります。</string>
+    <string name="home_live_chat_title">ライブチャット</string>
+    <string name="splash_tagline">スマートライブ配信リーダー</string>
+    <string name="common_later">後で</string>
 </resources>
