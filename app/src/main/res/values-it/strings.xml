@@ -153,4 +153,14 @@
     <string name="automation_gift_template_placeholder">{user} ha inviato {count} regali</string>
     <string name="automation_gift_template_help">Variabili disponibili: {user} e {count}. Viene usato il contatore di ripetizione ricevuto da TikTok.</string>
     <string name="automation_gift_counter_help">L’avviso usa esclusivamente il contatore di ripetizione disponibile nell’evento Webcast. Non vengono inventati nomi di regali o valori di diamanti.</string>
+    <string name="dj_shortcut_play_desc">Cerca e aggiunge la prima canzone corrispondente</string>
+    <string name="dj_shortcut_skip_desc">Passa alla canzone successiva · solo moderatori</string>
+    <string name="dj_clear_search">Cancella i risultati della ricerca</string>
+    <string name="dj_duration_unavailable">Durata non disponibile</string>
+    <string name="dj_view_profile">Visualizza profilo</string>
+    <string name="dj_in_studio">NELLA TUA CABINA</string>
+    <string name="dj_youtube_player">PLAYER UFFICIALE DI YOUTUBE</string>
+    <string name="dj_hold_drag_reorder">Tieni premuto e trascina per spostare</string>
+    <string name="dj_next_song">Brano successivo</string>
+    <string name="dj_cover_art">Copertina di ${title}</string>
 </resources>
