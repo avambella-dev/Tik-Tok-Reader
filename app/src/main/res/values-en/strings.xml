@@ -153,4 +153,14 @@
     <string name="automation_gift_template_placeholder">{user} sent {count} gifts</string>
     <string name="automation_gift_template_help">Available variables: {user} and {count}. The repeat counter received from TikTok is used.</string>
     <string name="automation_gift_counter_help">The alert uses only the repeat counter provided by the Webcast event. Gift names and diamond values are never made up.</string>
+    <string name="dj_shortcut_play_desc">Searches for and adds the first matching song</string>
+    <string name="dj_shortcut_skip_desc">Skips to the next song · moderators only</string>
+    <string name="dj_clear_search">Clear search results</string>
+    <string name="dj_duration_unavailable">Duration unavailable</string>
+    <string name="dj_view_profile">View profile</string>
+    <string name="dj_in_studio">IN YOUR STUDIO</string>
+    <string name="dj_youtube_player">OFFICIAL YOUTUBE PLAYER</string>
+    <string name="dj_hold_drag_reorder">Press and hold, then drag to move</string>
+    <string name="dj_next_song">Next song</string>
+    <string name="dj_cover_art">Cover art for ${title}</string>
 </resources>
