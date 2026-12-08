@@ -130,4 +130,15 @@
     <string name="dj_searching_tracks">Ricerca di brani, miniature e profili degli artisti…</string>
     <string name="dj_empty_search_title">La tua prossima canzone inizia qui</string>
     <string name="dj_empty_search_desc">Cerca per titolo o artista oppure incolla un link YouTube.</string>
+    <string name="dj_current_playback">Riproduzione attuale</string>
+    <string name="dj_silent_title">La cabina è silenziosa</string>
+    <string name="dj_silent_desc">Quando scegli una canzone, apparirà qui.</string>
+    <string name="dj_playing_now">IN RIPRODUZIONE</string>
+    <string name="dj_added_by">Aggiunta da %1$s</string>
+    <string name="dj_player_controls">CONTROLLI DEL LETTORE</string>
+    <string name="dj_queue_management">GESTIONE DELLA CABINA</string>
+    <string name="dj_waiting_list">La tua coda</string>
+    <string name="dj_queue_description">Organizza l’ordine delle prossime canzoni</string>
+    <string name="dj_clear_queue">Svuota</string>
+    <string name="dj_queue_empty">Non ci sono ancora canzoni nella coda</string>
 </resources>
