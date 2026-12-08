@@ -181,4 +181,17 @@
     <string name="panel_mute_voice">كتم الصوت</string>
     <string name="common_coming_soon">قريبًا</string>
     <string name="common_understood">حسنًا</string>
+    <string name="common_coming_soon_desc">ستتوفر صفحة %1$s في تحديث قادم.</string>
+    <string name="voice_random_enabled">استخدام أصوات عشوائية</string>
+    <string name="voice_tikfinity_channel_id">معرّف قناة TikFinity</string>
+    <string name="common_default_value_zero">القيمة الافتراضية: 0</string>
+    <string name="common_close_upper">إغلاق</string>
+    <string name="voice_selected_accessibility">محدد</string>
+    <string name="home_connections_accessibility">الاتصالات</string>
+    <string name="home_selected_profile_accessibility">الملف الشخصي المحدد @%1$s</string>
+    <string name="home_delete_profile_accessibility">حذف @%1$s</string>
+    <string name="home_add_profile_accessibility">إضافة ملف شخصي</string>
+    <string name="home_search_profile_placeholder">@اسم_مستخدم_مثال</string>
+    <string name="home_clean_chat">مسح الدردشة</string>
+    <string name="common_remove_item_accessibility">إزالة %1$s</string>
 </resources>
