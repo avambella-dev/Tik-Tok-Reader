@@ -163,4 +163,22 @@
     <string name="dj_hold_drag_reorder">Press and hold, then drag to move</string>
     <string name="dj_next_song">Next song</string>
     <string name="dj_cover_art">Cover art for ${title}</string>
+    <string name="command_section_title">YOUR COMMANDS</string>
+    <string name="command_field_title">Command title</string>
+    <string name="command_field_trigger">Trigger (e.g. !discord)</string>
+    <string name="command_field_response">Response to be spoken</string>
+    <string name="command_duplicate_error">A command with this trigger already exists.</string>
+    <string name="command_save">Save command</string>
+    <string name="command_save_changes">Save changes</string>
+    <string name="command_cancel_edit">Cancel editing</string>
+    <string name="command_edit">Edit command</string>
+    <string name="command_delete">Delete command</string>
+    <string name="command_empty">No saved commands yet.</string>
+    <string name="command_count">%1$d/40 commands</string>
+    <string name="command_add">Add</string>
+    <string name="command_list_empty">There are no items in this list yet.</string>
+    <string name="panel_enable_voice">ENABLE VOICE</string>
+    <string name="panel_mute_voice">MUTE VOICE</string>
+    <string name="common_coming_soon">Coming soon</string>
+    <string name="common_understood">GOT IT</string>
 </resources>
