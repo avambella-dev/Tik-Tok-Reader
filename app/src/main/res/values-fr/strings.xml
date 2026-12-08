@@ -163,4 +163,22 @@
     <string name="dj_hold_drag_reorder">Maintenez appuyé, puis faites glisser pour déplacer</string>
     <string name="dj_next_song">Chanson suivante</string>
     <string name="dj_cover_art">Pochette de ${title}</string>
+    <string name="command_section_title">VOS COMMANDES</string>
+    <string name="command_field_title">Titre de la commande</string>
+    <string name="command_field_trigger">Déclencheur (ex. !discord)</string>
+    <string name="command_field_response">Réponse qui sera prononcée</string>
+    <string name="command_duplicate_error">Une commande avec ce déclencheur existe déjà.</string>
+    <string name="command_save">Enregistrer la commande</string>
+    <string name="command_save_changes">Enregistrer les modifications</string>
+    <string name="command_cancel_edit">Annuler la modification</string>
+    <string name="command_edit">Modifier la commande</string>
+    <string name="command_delete">Supprimer la commande</string>
+    <string name="command_empty">Aucune commande enregistrée pour le moment.</string>
+    <string name="command_count">%1$d/40 commandes</string>
+    <string name="command_add">Ajouter</string>
+    <string name="command_list_empty">Cette liste ne contient aucun élément pour le moment.</string>
+    <string name="panel_enable_voice">ACTIVER LA VOIX</string>
+    <string name="panel_mute_voice">COUPER LA VOIX</string>
+    <string name="common_coming_soon">Bientôt disponible</string>
+    <string name="common_understood">COMPRIS</string>
 </resources>
