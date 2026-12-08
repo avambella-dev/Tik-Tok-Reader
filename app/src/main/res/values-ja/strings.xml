@@ -95,4 +95,22 @@
     <string name="voice_tiktok_desc">TikTok TTS・TikTokの音声</string>
     <string name="voice_select_api">API音声を選択</string>
     <string name="voice_api_dialog_title">API音声・%1$s</string>
+    <string name="home_control_center">コントロールセンター</string>
+    <string name="home_connections">接続</string>
+    <string name="home_platforms">プラットフォーム</string>
+    <string name="home_coming_soon">近日公開</string>
+    <string name="home_profiles">あなたのプロフィール</string>
+    <string name="home_switch_account">アカウントをすぐに切り替え</string>
+    <string name="home_add_profile_connection">LIVE接続からプロフィールを追加</string>
+    <string name="home_live_connect">LIVEに接続</string>
+    <string name="home_live_disconnect">LIVEを切断</string>
+    <string name="home_tiktok_connection">TikTok LIVE接続</string>
+    <string name="home_search_add_profile">プロフィールを検索して追加</string>
+    <string name="home_tiktok_username">TikTokユーザー名</string>
+    <string name="home_live_chat">ライブチャット</string>
+    <string name="panel_volume">音量</string>
+    <string name="panel_reading_speed">読み上げ速度</string>
+    <string name="panel_slow">遅い</string>
+    <string name="panel_fast">速い</string>
+    <string name="panel_test_voice">音声をテスト</string>
 </resources>
