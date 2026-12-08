@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_label">الإعدادات</string>
+    <string name="settings_title">الإعدادات</string>
+    <string name="settings_search">البحث في الإعدادات أو الفئات</string>
+    <string name="settings_clear_search">مسح البحث</string>
+    <string name="settings_no_categories">لم يتم العثور على فئات.</string>
+    <string name="settings_display">الشاشة واللغة</string>
+    <string name="settings_display_desc">المظهر والسمات وAMOLED واللغة والألوان والتخطيط</string>
+    <string name="settings_storage">التخزين</string>
+    <string name="settings_storage_desc">ذاكرة التخزين المؤقت والصور والمساحة المستخدمة</string>
+    <string name="settings_app">التطبيق</string>
+    <string name="settings_app_desc">التحديثات والتشخيص</string>
+    <string name="settings_voice">موفر الصوت</string>
+    <string name="settings_voice_desc">المحركات والأصوات وقائمة الأصوات</string>
+    <string name="settings_live">LIVE</string>
+    <string name="settings_live_desc">التعليقات والإشراف والهدايا والأتمتة</string>
+    <string name="settings_back_categories">العودة إلى الفئات</string>
+    <string name="settings_back_display">العودة إلى الشاشة واللغة</string>
+    <string name="settings_appearance">المظهر</string>
+    <string name="settings_appearance_desc">السمات المرئية ووضع AMOLED</string>
+    <string name="settings_language">اللغة</string>
+    <string name="settings_language_desc">اختر لغة التطبيق</string>
+    <string name="settings_language_current">لغة التطبيق</string>
+    <string name="settings_language_apply">يتم تطبيق التغيير تلقائيًا. ستتم ترجمة بعض الشاشات تدريجيًا في التحديثات القادمة.</string>
+    <string name="settings_appearance_header">خصص النمط المرئي للتطبيق بالكامل</string>
+    <string name="settings_themes_available">السمات المتاحة</string>
+    <string name="settings_theme_saved">يتم حفظ اختيارك تلقائيًا وتطبيقه في Home وSettings وDJ Music.</string>
+    <string name="settings_theme_selected">السمة المحددة</string>
+    <string name="settings_amoled">وضع AMOLED النقي</string>
+    <string name="settings_amoled_desc">استخدم خلفيات سوداء تمامًا لتقليل الإضاءة على شاشات AMOLED.</string>
+    <string name="settings_storage_header">امسح الملفات المؤقتة دون حذف إعداداتك</string>
+    <string name="settings_storage_explain">يزيل هذا الإجراء ذاكرة التخزين المؤقت المؤقتة والصور التي حفظها محمّل الصور فقط. ولا يحذف التفضيلات أو الملفات الشخصية أو نماذج الصوت التي تم تنزيلها.</string>
+    <string name="settings_clear_cache">مسح ذاكرة التخزين المؤقت</string>
+    <string name="settings_cache_cleared">تم مسح ذاكرة التخزين المؤقت المؤقتة.</string>
+    <string name="settings_cache_failed">تعذر إكمال التنظيف: %1$s</string>
+</resources>
