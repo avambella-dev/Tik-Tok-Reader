@@ -1196,6 +1196,61 @@ private fun BotApp(
                     ) {
                     if (showDjMusic) {
                         Spacer(Modifier.fillMaxSize())
+                    } else if (showPanel) {
+                        Column(
+                            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                                .padding(horizontal = 20.dp, vertical = 18.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Icon(Icons.Default.Tune, contentDescription = null, tint = appTheme.secondary, modifier = Modifier.size(24.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text("PANEL", color = appTheme.secondary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                    Text("Controles de reproducción", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            GlassCard {
+                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text("Volumen", fontWeight = FontWeight.SemiBold)
+                                            Spacer(Modifier.weight(1f))
+                                            Text("${(volume * 100).toInt()}%", color = LocalAppThemeColors.current.secondary, fontWeight = FontWeight.Bold)
+                                        }
+                                        Slider(value = volume, onValueChange = { volume = it }, valueRange = 0f..1f)
+                                    }
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text("Velocidad de lectura", fontWeight = FontWeight.SemiBold)
+                                            Spacer(Modifier.weight(1f))
+                                            Text(String.format(java.util.Locale.US, "%.2fx", speed), color = LocalAppThemeColors.current.secondary, fontWeight = FontWeight.Bold)
+                                        }
+                                        Slider(value = speed, onValueChange = { speed = it }, valueRange = 0.65f..1.5f)
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                            Text("Lenta", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.labelSmall)
+                                            Text("Rápida", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
+                                    OutlinedButton(
+                                        onClick = { voiceMuted = !voiceMuted; onSetMuted(voiceMuted) },
+                                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                                        shape = RoundedCornerShape(15.dp)
+                                    ) {
+                                        Icon(if (voiceMuted) Icons.Default.VolumeOff else Icons.Default.VolumeMute, null)
+                                        Text(if (voiceMuted) "  ACTIVAR VOZ" else "  SILENCIAR VOZ")
+                                    }
+                                    OutlinedButton(
+                                        onClick = { onTestVoice(buildReaderSettings()) },
+                                        modifier = Modifier.fillMaxWidth().height(50.dp),
+                                        enabled = selectedProviderReady && !downloading,
+                                        shape = RoundedCornerShape(15.dp)
+                                    ) {
+                                        Icon(Icons.Default.VolumeUp, null)
+                                        Text("  PROBAR VOZ")
+                                    }
+                                }
+                            }
+                        }
                     } else if (!showSettings) {
                         Box(Modifier.fillMaxSize()) {
                             // Decorative 3D glass orbit: background-only, no impact on LIVE logic.
@@ -1911,52 +1966,6 @@ private fun BotApp(
                                         )
                                     }
                                     Text("Cada proveedor conserva su propia voz seleccionada. Todos utilizan la misma cola FIFO; Piper mantiene sus modelos y ajustes locales independientes.", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
-                                }
-                            }
-                        }
-                    }
-                    item {
-                        SectionHeader("07", "Controles de voz", "Ajusta la reproducción a tu gusto")
-                    }
-                    item {
-                        GlassCard {
-                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text("Volumen", fontWeight = FontWeight.SemiBold)
-                                        Spacer(Modifier.weight(1f))
-                                        Text("${(volume * 100).toInt()}%", color = LocalAppThemeColors.current.secondary, fontWeight = FontWeight.Bold)
-                                    }
-                                    Slider(value = volume, onValueChange = { volume = it }, valueRange = 0f..1f)
-                                }
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text("Velocidad de lectura", fontWeight = FontWeight.SemiBold)
-                                        Spacer(Modifier.weight(1f))
-                                        Text(String.format(java.util.Locale.US, "%.2fx", speed), color = LocalAppThemeColors.current.secondary, fontWeight = FontWeight.Bold)
-                                    }
-                                    Slider(value = speed, onValueChange = { speed = it }, valueRange = 0.65f..1.5f)
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        Text("Lenta", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.labelSmall)
-                                        Text("Rápida", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.labelSmall)
-                                    }
-                                }
-                                OutlinedButton(
-                                    onClick = { voiceMuted = !voiceMuted; onSetMuted(voiceMuted) },
-                                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                                    shape = RoundedCornerShape(15.dp)
-                                ) {
-                                    Icon(if (voiceMuted) Icons.Default.VolumeOff else Icons.Default.VolumeMute, null)
-                                    Text(if (voiceMuted) "  ACTIVAR VOZ" else "  SILENCIAR VOZ")
-                                }
-                                OutlinedButton(
-                                    onClick = { onTestVoice(buildReaderSettings()) },
-                                    modifier = Modifier.fillMaxWidth().height(50.dp),
-                                    enabled = selectedProviderReady && !downloading,
-                                    shape = RoundedCornerShape(15.dp)
-                                ) {
-                                    Icon(Icons.Default.VolumeUp, null)
-                                    Text("  PROBAR VOZ")
                                 }
                             }
                         }
