@@ -174,7 +174,6 @@ object GiftAlertRules {
         val extra = if (overflowCount > 0L) "Además, se recibieron $overflowCount regalos más." else null
         return (announcements + listOfNotNull(extra))
             .joinToString(" ")
-            .take(280)
             .takeIf { it.isNotBlank() }
     }
 
@@ -184,7 +183,7 @@ object GiftAlertRules {
             .trim()
         if (cleaned == "usuario") return "regalo"
         return when (cleaned.lowercase(Locale.ROOT)) {
-            "rose", "rosa" -> "Rosita"
+            "rose", "roses", "rosa", "rosas" -> "Rosita"
             "galaxy" -> "Galaxia"
             "quereme" -> "Quiéreme"
             else -> cleaned
