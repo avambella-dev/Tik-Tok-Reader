@@ -34,4 +34,20 @@
     <string name="settings_clear_cache">キャッシュを削除</string>
     <string name="settings_cache_cleared">一時キャッシュを削除しました。</string>
     <string name="settings_cache_failed">キャッシュを完全に削除できませんでした: %1$s</string>
+    <string name="settings_updater_title">アプリを更新</string>
+    <string name="settings_updater_desc">Tik Tok Readerの最新公式バージョンをダウンロード</string>
+    <string name="settings_updates_label">アップデート</string>
+    <string name="settings_auto_update">起動時に更新を確認</string>
+    <string name="settings_check_updates">更新を確認</string>
+    <string name="settings_diagnostics_label">診断</string>
+    <string name="settings_diagnostics_desc">アプリの最近のログと端末情報を共有</string>
+    <string name="settings_export_diagnostics">診断レポートをエクスポート</string>
+    <string name="settings_live_reading_title">読み上げとモデレーション</string>
+    <string name="settings_live_reading_desc">音声に変換する内容を設定</string>
+    <string name="settings_chat_automation_title">チャット自動化</string>
+    <string name="settings_chat_automation_desc">ローカルコマンド、歓迎メッセージ、高度な通知</string>
+    <string name="settings_voice_provider_title">音声プロバイダー</string>
+    <string name="settings_voice_provider_desc">コメントを読み上げるエンジンを選択</string>
+    <string name="settings_panel_title">パネル</string>
+    <string name="settings_panel_desc">再生コントロール</string>
 </resources>
