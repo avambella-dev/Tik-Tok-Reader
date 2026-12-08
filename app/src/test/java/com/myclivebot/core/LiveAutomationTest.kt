@@ -215,7 +215,7 @@ class LiveAutomationTest {
             assertTrue(spoken.isEmpty())
             assertTrue(spokenLatch.await(2, TimeUnit.SECONDS))
             assertTrue(spoken.contains("Gracias por seguirme, Ana_99"))
-            assertTrue(spoken.contains("Gracias usuario por tu regalo"))
+            assertTrue(spoken.contains("regalo. usuario te ha enviado 1 regalo."))
         } finally {
             pipeline.close()
             queue.close()
