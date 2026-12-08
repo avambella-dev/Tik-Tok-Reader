@@ -194,4 +194,11 @@
     <string name="home_search_profile_placeholder">@उदाहरण_उपयोगकर्ता</string>
     <string name="home_clean_chat">चैट साफ़ करें</string>
     <string name="common_remove_item_accessibility">%1$s हटाएँ</string>
+    <string name="home_start_live">शुरू करें</string>
+    <string name="home_stop_live">रोकें</string>
+    <string name="home_coming_soon_badge">जल्द आ रहा है</string>
+    <string name="home_profile_already_added">यह प्रोफ़ाइल पहले से आपकी सूची में है।</string>
+    <string name="home_live_chat_title">लाइव चैट</string>
+    <string name="splash_tagline">स्मार्ट लाइव स्ट्रीम रीडर</string>
+    <string name="common_later">बाद में</string>
 </resources>
