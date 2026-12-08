@@ -95,4 +95,22 @@
     <string name="voice_tiktok_desc">TikTok TTS · TikTok आवाज़ें</string>
     <string name="voice_select_api">API आवाज़ चुनें</string>
     <string name="voice_api_dialog_title">API आवाज़ें · %1$s</string>
+    <string name="home_control_center">नियंत्रण केंद्र</string>
+    <string name="home_connections">कनेक्शन</string>
+    <string name="home_platforms">प्लेटफ़ॉर्म</string>
+    <string name="home_coming_soon">जल्द आ रहा है</string>
+    <string name="home_profiles">आपकी प्रोफ़ाइल</string>
+    <string name="home_switch_account">तुरंत खाते बदलें</string>
+    <string name="home_add_profile_connection">LIVE कनेक्शन से प्रोफ़ाइल जोड़ें</string>
+    <string name="home_live_connect">LIVE कनेक्ट करें</string>
+    <string name="home_live_disconnect">LIVE डिस्कनेक्ट करें</string>
+    <string name="home_tiktok_connection">TikTok LIVE कनेक्शन</string>
+    <string name="home_search_add_profile">प्रोफ़ाइल खोजें और जोड़ें</string>
+    <string name="home_tiktok_username">TikTok उपयोगकर्ता नाम</string>
+    <string name="home_live_chat">लाइव चैट</string>
+    <string name="panel_volume">वॉल्यूम</string>
+    <string name="panel_reading_speed">पढ़ने की गति</string>
+    <string name="panel_slow">धीमा</string>
+    <string name="panel_fast">तेज़</string>
+    <string name="panel_test_voice">आवाज़ जाँचें</string>
 </resources>
