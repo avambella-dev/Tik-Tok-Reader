@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_label">सेटिंग्स</string>
+    <string name="settings_title">सेटिंग्स</string>
+    <string name="settings_search">सेटिंग्स या श्रेणियां खोजें</string>
+    <string name="settings_clear_search">खोज साफ़ करें</string>
+    <string name="settings_no_categories">कोई श्रेणी नहीं मिली।</string>
+    <string name="settings_display">डिस्प्ले और भाषा</string>
+    <string name="settings_display_desc">दिखावट, थीम, AMOLED, भाषा, रंग और लेआउट</string>
+    <string name="settings_storage">स्टोरेज</string>
+    <string name="settings_storage_desc">अस्थायी कैश, चित्र और उपयोग की गई जगह</string>
+    <string name="settings_app">ऐप</string>
+    <string name="settings_app_desc">अपडेट और डायग्नोस्टिक्स</string>
+    <string name="settings_voice">वॉइस प्रदाता</string>
+    <string name="settings_voice_desc">इंजन, आवाज़ें और वॉइस कैटलॉग</string>
+    <string name="settings_live">LIVE</string>
+    <string name="settings_live_desc">टिप्पणियां, मॉडरेशन, उपहार और ऑटोमेशन</string>
+    <string name="settings_back_categories">श्रेणियों पर वापस जाएं</string>
+    <string name="settings_back_display">डिस्प्ले और भाषा पर वापस जाएं</string>
+    <string name="settings_appearance">दिखावट</string>
+    <string name="settings_appearance_desc">विज़ुअल थीम और AMOLED मोड</string>
+    <string name="settings_language">भाषा</string>
+    <string name="settings_language_desc">ऐप की भाषा चुनें</string>
+    <string name="settings_language_current">ऐप की भाषा</string>
+    <string name="settings_language_apply">बदलाव अपने आप लागू होगा। कुछ स्क्रीन का अनुवाद आगामी अपडेट में धीरे-धीरे किया जाएगा।</string>
+    <string name="settings_appearance_header">पूरे ऐप की विज़ुअल शैली को अनुकूलित करें</string>
+    <string name="settings_themes_available">उपलब्ध थीम</string>
+    <string name="settings_theme_saved">आपका चयन अपने आप सहेजा जाता है और Home, Settings तथा DJ Music पर लागू होता है।</string>
+    <string name="settings_theme_selected">चुनी गई थीम</string>
+    <string name="settings_amoled">शुद्ध AMOLED मोड</string>
+    <string name="settings_amoled_desc">AMOLED स्क्रीन पर रोशनी कम करने के लिए बिल्कुल काले बैकग्राउंड का उपयोग करें।</string>
+    <string name="settings_storage_header">सेटिंग्स हटाए बिना अस्थायी फ़ाइलें साफ़ करें</string>
+    <string name="settings_storage_explain">यह केवल अस्थायी कैश और इमेज लोडर द्वारा सहेजी गई तस्वीरें हटाता है। यह प्राथमिकताएं, प्रोफ़ाइल या डाउनलोड किए गए वॉइस मॉडल नहीं हटाता।</string>
+    <string name="settings_clear_cache">कैश साफ़ करें</string>
+    <string name="settings_cache_cleared">अस्थायी कैश साफ़ किया गया।</string>
+    <string name="settings_cache_failed">कैश साफ़ करना पूरा नहीं हो सका: %1$s</string>
+</resources>
