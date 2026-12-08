@@ -198,7 +198,7 @@ class BotForegroundService : Service() {
                 sendBroadcast(Intent(ACTION_STATUS).setPackage(packageName)
                     .putExtra(EXTRA_STATUS, status)
                     .putExtra(EXTRA_MUTED, voiceMuted))
-                publishPanelStats(force = true)
+                publishPanelStats()
                 if (activeSettings == null && isolatedVoiceTests == 0) stopSelf(startId)
             }
 
@@ -362,7 +362,7 @@ class BotForegroundService : Service() {
         val livePipeline = CommentPipeline(CommentFilter(), speechQueue!!, settings)
         pipeline = livePipeline
         liveSessionStats = LiveSessionStats()
-        publishPanelStats(force = true)
+        publishPanelStats()
         val liveConnector = TikTokLiveConnector(
             onComment = { comment ->
                 if (liveSessionGeneration.get() != sessionToken) {
