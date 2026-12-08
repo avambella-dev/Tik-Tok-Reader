@@ -163,4 +163,22 @@
     <string name="dj_hold_drag_reorder">اضغط مطولًا ثم اسحب للتحريك</string>
     <string name="dj_next_song">الأغنية التالية</string>
     <string name="dj_cover_art">غلاف ${title}</string>
+    <string name="command_section_title">أوامرك</string>
+    <string name="command_field_title">عنوان الأمر</string>
+    <string name="command_field_trigger">المُشغّل (مثال: !discord)</string>
+    <string name="command_field_response">الرد الذي سيتم نطقه</string>
+    <string name="command_duplicate_error">يوجد أمر بالفعل بهذا المُشغّل.</string>
+    <string name="command_save">حفظ الأمر</string>
+    <string name="command_save_changes">حفظ التغييرات</string>
+    <string name="command_cancel_edit">إلغاء التحرير</string>
+    <string name="command_edit">تعديل الأمر</string>
+    <string name="command_delete">حذف الأمر</string>
+    <string name="command_empty">لا توجد أوامر محفوظة بعد.</string>
+    <string name="command_count">%1$d/40 أمرًا</string>
+    <string name="command_add">إضافة</string>
+    <string name="command_list_empty">لا توجد عناصر في هذه القائمة بعد.</string>
+    <string name="panel_enable_voice">تفعيل الصوت</string>
+    <string name="panel_mute_voice">كتم الصوت</string>
+    <string name="common_coming_soon">قريبًا</string>
+    <string name="common_understood">حسنًا</string>
 </resources>
