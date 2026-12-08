@@ -334,6 +334,8 @@ class CommentPipeline(
             // Combo gifts wait briefly so cumulative repeat updates can be counted together.
             scheduleGiftFlushLocked(giftBatchWindowMs.coerceAtLeast(0L))
         }
+        return CommentHandlingResult.ACCEPTED
+    }
 
     private fun addGiftCounts(current: Long, increment: Long): Long =
         if (Long.MAX_VALUE - current < increment) Long.MAX_VALUE else current + increment
