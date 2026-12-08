@@ -251,10 +251,24 @@ class CommentPipeline(
         val key = event.userId.trim().ifBlank { event.displayName.trim().lowercase() }
         if (key.isBlank()) return CommentHandlingResult.FILTERED
         val count = GiftAlertRules.repeatCount(event).toLong()
+        val groupId = event.giftGroupId.trim()
+        val giftName = event.giftName.trim().ifBlank { "regalo" }
+        // Standalone gifts bypass the combo batch, so they are spoken immediately
+        // without flushing or interrupting another user's active gift streak.
+        if (groupId.isBlank()) {
+            val speech = GiftAlertRules.renderNamedBatch(
+                listOf(Triple(name, giftName, count)),
+                overflowCount = 0L,
+                settings = current
+            )
+            return if (speech != null && speechQueue.enqueue(speech, priority = true)) {
+                CommentHandlingResult.ACCEPTED
+            } else {
+                CommentHandlingResult.RETRY
+            }
+        }
         synchronized(alertLock) {
             if (closed) return CommentHandlingResult.RETRY
-            val groupId = event.giftGroupId.trim()
-            val giftName = event.giftName.trim().ifBlank { "regalo" }
             val batchKey = "$key|" + giftName.lowercase()
             val existing = pendingGifts[batchKey]
             var added = false
@@ -297,9 +311,8 @@ class CommentPipeline(
                 return if (duplicateCumulativeUpdate) CommentHandlingResult.FILTERED
                 else CommentHandlingResult.RETRY
             }
-            // A gift without a combo/group ID is a standalone gift: announce it immediately.
-            // Combo gifts keep a short quiet window so cumulative repeat updates can be counted together.
-            scheduleGiftFlushLocked(if (groupId.isBlank()) 0L else giftBatchWindowMs.coerceAtLeast(0L))
+            // Combo gifts wait briefly so cumulative repeat updates can be counted together.
+            scheduleGiftFlushLocked(giftBatchWindowMs.coerceAtLeast(0L))
         }
         return CommentHandlingResult.ACCEPTED
     }

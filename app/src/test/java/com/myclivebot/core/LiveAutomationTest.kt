@@ -360,6 +360,10 @@ class LiveAutomationTest {
             giftBatchWindowMs = 60_000L
         )
         try {
+            // An active combo stays pending while a separate one-off gift is announced.
+            assertTrue(pipeline.onEvent(
+                LiveEvent(LiveEventType.GIFT, "Ana", "x2", userId = "combo-user", giftGroupId = "combo-pending", giftName = "Rose")
+            ))
             assertTrue(pipeline.onEvent(
                 LiveEvent(LiveEventType.GIFT, "Erika", "x1", userId = "single-gift", giftName = "Rose")
             ))
