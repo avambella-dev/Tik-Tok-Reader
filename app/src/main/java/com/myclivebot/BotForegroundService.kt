@@ -8,6 +8,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.Settings
 import com.myclivebot.core.CommentFilter
 import com.myclivebot.core.CommentPipeline
@@ -115,6 +116,7 @@ class BotForegroundService : Service() {
     private var liveSessionStats: LiveSessionStats? = null
     @Volatile private var lastKnownStatus: String = "Detenido"
     @Volatile private var lastStatsPublishAt: Long = 0L
+    @Volatile private var lastPanelStatsPublishAt: Long = 0L
     private var isolatedVoiceTests = 0
     private val liveSessionGeneration = AtomicLong(0L)
     private val commentSideEffectLock = Any()
@@ -155,7 +157,7 @@ class BotForegroundService : Service() {
                 pipeline?.close()
                 pipeline = null
                 liveSessionStats = null
-                publishPanelStats()
+                publishPanelStats(force = true)
                 activeSettings = null
                 updateStatus("Detenido")
                 speechQueue?.close()
@@ -198,7 +200,7 @@ class BotForegroundService : Service() {
                 sendBroadcast(Intent(ACTION_STATUS).setPackage(packageName)
                     .putExtra(EXTRA_STATUS, status)
                     .putExtra(EXTRA_MUTED, voiceMuted))
-                publishPanelStats()
+                publishPanelStats(force = true)
                 if (activeSettings == null && isolatedVoiceTests == 0) stopSelf(startId)
             }
 
@@ -362,7 +364,7 @@ class BotForegroundService : Service() {
         val livePipeline = CommentPipeline(CommentFilter(), speechQueue!!, settings)
         pipeline = livePipeline
         liveSessionStats = LiveSessionStats()
-        publishPanelStats()
+        publishPanelStats(force = true)
         val liveConnector = TikTokLiveConnector(
             onComment = { comment ->
                 if (liveSessionGeneration.get() != sessionToken) {
@@ -412,7 +414,10 @@ class BotForegroundService : Service() {
         }
     }
 
-    private fun publishPanelStats() {
+    private fun publishPanelStats(force: Boolean = false) {
+        val now = SystemClock.elapsedRealtime()
+        if (!force && now - lastPanelStatsPublishAt < 250L) return
+        lastPanelStatsPublishAt = now
         val snapshot = liveSessionStats?.snapshot()
         val payload = JSONObject()
             .put("totalLikes", snapshot?.totalLikes ?: 0L)
