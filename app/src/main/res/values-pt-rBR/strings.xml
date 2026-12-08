@@ -153,4 +153,14 @@
     <string name="automation_gift_template_placeholder">{user} enviou {count} presentes</string>
     <string name="automation_gift_template_help">Variáveis disponíveis: {user} e {count}. É usado o contador de repetição recebido do TikTok.</string>
     <string name="automation_gift_counter_help">O alerta usa somente o contador de repetição disponível no evento Webcast. Nomes de presentes e valores de diamantes não são inventados.</string>
+    <string name="dj_shortcut_play_desc">Busca e adiciona a primeira música correspondente</string>
+    <string name="dj_shortcut_skip_desc">Pula para a próxima música · somente moderadores</string>
+    <string name="dj_clear_search">Limpar resultados da pesquisa</string>
+    <string name="dj_duration_unavailable">Duração indisponível</string>
+    <string name="dj_view_profile">Ver perfil</string>
+    <string name="dj_in_studio">NA SUA CABINE</string>
+    <string name="dj_youtube_player">REPRODUTOR OFICIAL DO YOUTUBE</string>
+    <string name="dj_hold_drag_reorder">Toque e segure, depois arraste para mover</string>
+    <string name="dj_next_song">Próxima música</string>
+    <string name="dj_cover_art">Capa de ${title}</string>
 </resources>
