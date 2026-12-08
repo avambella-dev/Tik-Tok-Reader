@@ -2650,6 +2650,7 @@ private fun CustomCommandEditor(
     var response by remember { mutableStateOf("") }
     var validation by remember { mutableStateOf("") }
     var editingTrigger by remember { mutableStateOf<String?>(null) }
+    val duplicateCommandError = stringResource(R.string.command_duplicate_error)
 
     fun clearEditor() {
         title = ""
@@ -2687,7 +2688,7 @@ private fun CustomCommandEditor(
                 val key = trigger.trim()
                 val duplicate = commands.any { it.trigger == key && it.trigger != editingTrigger }
                 if (duplicate) {
-                    validation = context.getString(R.string.command_duplicate_error)
+                    validation = duplicateCommandError
                 } else {
                     val entry = CustomCommandEntry(title.trim(), key, response.trim())
                     onCommandsChange(commands.filterNot { it.trigger == editingTrigger || it.trigger == key } + entry)
