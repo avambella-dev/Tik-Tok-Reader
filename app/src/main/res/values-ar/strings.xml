@@ -130,4 +130,15 @@
     <string name="dj_searching_tracks">جارٍ البحث عن الأغاني والصور المصغرة وملفات الفنانين…</string>
     <string name="dj_empty_search_title">أغنيتك التالية تبدأ من هنا</string>
     <string name="dj_empty_search_desc">ابحث بالعنوان أو الفنان، أو الصق رابط YouTube.</string>
+    <string name="dj_current_playback">التشغيل الحالي</string>
+    <string name="dj_silent_title">الاستوديو صامت</string>
+    <string name="dj_silent_desc">عند اختيار أغنية، ستظهر هنا.</string>
+    <string name="dj_playing_now">قيد التشغيل الآن</string>
+    <string name="dj_added_by">أضافها %1$s</string>
+    <string name="dj_player_controls">عناصر التحكم بالمشغل</string>
+    <string name="dj_queue_management">إدارة قائمة التشغيل</string>
+    <string name="dj_waiting_list">قائمة الانتظار</string>
+    <string name="dj_queue_description">نظّم ترتيب الأغاني التالية</string>
+    <string name="dj_clear_queue">إفراغ</string>
+    <string name="dj_queue_empty">لا توجد أغانٍ في قائمة الانتظار بعد</string>
 </resources>
