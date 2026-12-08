@@ -310,7 +310,7 @@ class LiveAutomationTest {
 
     @Test fun giftEventsFromSeveralUsersAreGroupedWithAggregatedRepeatCounts() {
         val spoken = Collections.synchronizedList(mutableListOf<String>())
-        val latch = CountDownLatch(1)
+        val latch = CountDownLatch(3)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val engine = object : SpeechEngine {
             override suspend fun initialize() = Unit
