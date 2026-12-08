@@ -130,4 +130,15 @@
     <string name="dj_searching_tracks">Buscando músicas, miniaturas e perfis de artistas…</string>
     <string name="dj_empty_search_title">Sua próxima música começa aqui</string>
     <string name="dj_empty_search_desc">Busque por título, artista ou cole um link do YouTube.</string>
+    <string name="dj_current_playback">Reprodução atual</string>
+    <string name="dj_silent_title">A cabine está em silêncio</string>
+    <string name="dj_silent_desc">Quando você escolher uma música, ela aparecerá aqui.</string>
+    <string name="dj_playing_now">TOCANDO AGORA</string>
+    <string name="dj_added_by">Adicionada por %1$s</string>
+    <string name="dj_player_controls">CONTROLES DO PLAYER</string>
+    <string name="dj_queue_management">GERENCIAMENTO DA CABINE</string>
+    <string name="dj_waiting_list">Sua fila de espera</string>
+    <string name="dj_queue_description">Organize a ordem das próximas músicas</string>
+    <string name="dj_clear_queue">Esvaziar</string>
+    <string name="dj_queue_empty">Ainda não há músicas na fila</string>
 </resources>
