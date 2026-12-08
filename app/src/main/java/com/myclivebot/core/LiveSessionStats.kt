@@ -35,6 +35,7 @@ class LiveSessionStats {
     private var commentsReceived = 0L
     private var shares = 0L
     private var totalDiamonds = 0L
+    private var newFollowers = 0L
     private val followerIds = LinkedHashMap<String, String>()
     private val recentFollowers = ArrayList<String>()
 
@@ -51,6 +52,7 @@ class LiveSessionStats {
         commentsReceived = 0L
         shares = 0L
         totalDiamonds = 0L
+        newFollowers = 0L
         followerIds.clear()
         recentFollowers.clear()
     }
@@ -69,7 +71,9 @@ class LiveSessionStats {
 
         when (event.type) {
             LiveEventType.FOLLOW -> {
-                if (followerIds.putIfAbsent(key, displayName) == null) {
+                if (!followerIds.containsKey(key)) {
+                    followerIds[key] = displayName
+                    newFollowers = safeAdd(newFollowers, 1L)
                     recentFollowers.add(0, displayName)
                     while (recentFollowers.size > 10) recentFollowers.removeAt(recentFollowers.lastIndex)
                     while (followerIds.size > 20_000) {
@@ -134,7 +138,7 @@ class LiveSessionStats {
             topLikes = ranked(likes),
             totalLikes = totalLikes,
             commentsReceived = commentsReceived,
-            newFollowers = followerIds.size.toLong(),
+            newFollowers = newFollowers,
             shares = shares,
             totalDiamonds = totalDiamonds,
             recentFollowers = recentFollowers.toList()
