@@ -113,4 +113,21 @@
     <string name="panel_slow">Slow</string>
     <string name="panel_fast">Fast</string>
     <string name="panel_test_voice">TEST VOICE</string>
+    <string name="dj_studio_title">Your music studio</string>
+    <string name="dj_studio_subtitle">YouTube · Music for your LIVE</string>
+    <string name="dj_access_label">ACCESS</string>
+    <string name="dj_access_all">Everyone</string>
+    <string name="dj_access_followers">Followers only</string>
+    <string name="dj_access_moderators">Moderators only</string>
+    <string name="dj_quick_commands">QUICK COMMANDS</string>
+    <string name="dj_live_label">LIVE</string>
+    <string name="dj_search_youtube">SEARCH YOUTUBE</string>
+    <string name="dj_search_question">What would you like to hear?</string>
+    <string name="dj_search_placeholder">Artist, song, or YouTube link</string>
+    <string name="dj_youtube_library">YOUTUBE LIBRARY</string>
+    <string name="dj_discover_songs">Discover songs</string>
+    <string name="dj_choose_track">Choose a track and bring it to your studio</string>
+    <string name="dj_searching_tracks">Searching songs, thumbnails, and artist profiles…</string>
+    <string name="dj_empty_search_title">Your next song starts here</string>
+    <string name="dj_empty_search_desc">Search by title, artist, or paste a YouTube link.</string>
 </resources>
