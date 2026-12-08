@@ -110,11 +110,7 @@ class WelcomeMessageTracker {
         comment.userId.ifBlank { comment.displayName }.trim().lowercase(Locale.ROOT)
 }
 
-/**
- * Gift metadata currently available to the app is the repeat count encoded in the
- * existing Webcast event detail (for example, "x5"). Gift names and diamond values
- * are intentionally not fabricated.
- */
+/** Gift repeat counts and names are read from the original TikTok Webcast gift event. */
 object GiftAlertRules {
     fun repeatCount(event: LiveEvent): Int =
         event.detail.removePrefix("x").toIntOrNull()?.coerceAtLeast(1) ?: 1
@@ -139,6 +135,52 @@ object GiftAlertRules {
     }
 
     /** Renders one grouped announcement after the quiet window closes. */
+    /**
+     * Builds one named announcement per distinct user/gift pair. Gift names are
+     * supplied by TikTok metadata; missing names fall back to the neutral "regalo".
+     */
+    fun renderNamedBatch(
+        items: List<Triple<String, String, Long>>,
+        overflowCount: Long,
+        settings: ReaderSettings
+    ): String? {
+        if (!settings.readGifts || items.isEmpty() && overflowCount <= 0L) return null
+        val announcements = items.take(1000).mapNotNull { (rawUser, rawGift, rawCount) ->
+            val user = ChatCommandParser.spokenUsername(rawUser)
+            val gift = ChatCommandParser.spokenUsername(rawGift).takeUnless { it == "usuario" } ?: "regalo"
+            val count = rawCount.coerceAtLeast(1L)
+            val pluralGift = if (count == 1L) gift else pluralizeGiftName(gift)
+            val template = settings.giftAlertTemplate
+            if (template.isNotBlank()) {
+                template
+                    .replace("{user}", user, ignoreCase = true)
+                    .replace("{count}", count.toString(), ignoreCase = true)
+                    .replace("{gift}", pluralGift, ignoreCase = true)
+                    .trim()
+                    .take(280)
+                    .takeIf { it.isNotBlank() }
+            } else {
+                "$gift. $user te ha enviado $count $pluralGift."
+            }
+        }
+        val extra = if (overflowCount > 0L) "Además, se recibieron $overflowCount regalos más." else null
+        return (announcements + listOfNotNull(extra))
+            .joinToString(" ")
+            .take(280)
+            .takeIf { it.isNotBlank() }
+    }
+
+    private fun pluralizeGiftName(name: String): String {
+        val normalized = name.trim()
+        if (normalized.isBlank()) return "regalos"
+        val last = normalized.last().lowercaseChar()
+        return when {
+            last == 'z' -> normalized.dropLast(1) + "ces"
+            last in "aeiouáéíóú" -> normalized + "s"
+            else -> normalized + "es"
+        }
+    }
+
     fun renderBatch(
         items: List<Pair<String, Long>>,
         totalCount: Long,
