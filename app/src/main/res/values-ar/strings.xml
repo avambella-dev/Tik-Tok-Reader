@@ -153,4 +153,14 @@
     <string name="automation_gift_template_placeholder">أرسل {user} عدد {count} من الهدايا</string>
     <string name="automation_gift_template_help">المتغيرات المتاحة: {user} و{count}. يُستخدم عدّاد التكرار المستلم من TikTok.</string>
     <string name="automation_gift_counter_help">يستخدم التنبيه عدّاد التكرار المتاح فقط في حدث Webcast. لا يتم اختلاق أسماء الهدايا أو قيم الألماس.</string>
+    <string name="dj_shortcut_play_desc">ابحث عن أول أغنية مطابقة وأضفها</string>
+    <string name="dj_shortcut_skip_desc">انتقل إلى الأغنية التالية · للمشرفين فقط</string>
+    <string name="dj_clear_search">مسح نتائج البحث</string>
+    <string name="dj_duration_unavailable">المدة غير متاحة</string>
+    <string name="dj_view_profile">عرض الملف الشخصي</string>
+    <string name="dj_in_studio">في الاستوديو الخاص بك</string>
+    <string name="dj_youtube_player">مشغل YouTube الرسمي</string>
+    <string name="dj_hold_drag_reorder">اضغط مطولًا ثم اسحب للتحريك</string>
+    <string name="dj_next_song">الأغنية التالية</string>
+    <string name="dj_cover_art">غلاف ${title}</string>
 </resources>
