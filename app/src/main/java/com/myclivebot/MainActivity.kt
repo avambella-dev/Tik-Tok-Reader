@@ -1524,7 +1524,72 @@ private fun BotApp(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                     item {
-                        SectionHeader("01", "Apariencia y temas", "Personaliza el estilo visual de toda la aplicación")
+                        val categories = listOf(
+                            Triple("Pantalla e idioma", "Apariencia, temas e idioma de la aplicación", Icons.Default.Palette),
+                            Triple("Almacenamiento", "Caché temporal y espacio utilizado", Icons.Default.Storage),
+                            Triple("App", "Actualizaciones y diagnóstico", Icons.Default.Settings),
+                            Triple("Proveedor de Voz", "Motor de voz y catálogo de voces", Icons.Default.RecordVoiceOver),
+                            Triple("LIVE", "Lectura, moderación, regalos y automatizaciones", Icons.Default.Forum)
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            if (selectedSettingsCategory == null) {
+                                Text("SETTINGS", color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                                Text("Configuración", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                                OutlinedTextField(
+                                    value = settingsSearchQuery,
+                                    onValueChange = { settingsSearchQuery = it },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(15.dp),
+                                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                                    placeholder = { Text("Buscar ajustes o categorías") },
+                                    trailingIcon = {
+                                        if (settingsSearchQuery.isNotBlank()) IconButton(onClick = { settingsSearchQuery = "" }) {
+                                            Icon(Icons.Default.Close, contentDescription = "Limpiar búsqueda")
+                                        }
+                                    }
+                                )
+                                categories.filter {
+                                    settingsSearchQuery.isBlank() ||
+                                        it.first.contains(settingsSearchQuery, true) ||
+                                        it.second.contains(settingsSearchQuery, true)
+                                }.forEach { (name, description, icon) ->
+                                    Surface(
+                                        onClick = { selectedSettingsCategory = name; settingsSearchQuery = "" },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        color = Color.White.copy(alpha = .035f),
+                                        shape = RoundedCornerShape(17.dp),
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, appTheme.glassBorder.copy(alpha = .55f))
+                                    ) {
+                                        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            Icon(icon, contentDescription = null, tint = appTheme.secondary, modifier = Modifier.size(23.dp))
+                                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                Text(name, fontWeight = FontWeight.SemiBold)
+                                                Text(description, color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
+                                            }
+                                            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = appTheme.muted)
+                                        }
+                                    }
+                                }
+                                if (categories.none { settingsSearchQuery.isBlank() || it.first.contains(settingsSearchQuery, true) || it.second.contains(settingsSearchQuery, true) }) {
+                                    Text("No se encontraron categorías.", color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
+                                }
+                            } else {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    IconButton(onClick = { selectedSettingsCategory = null; settingsSearchQuery = "" }) {
+                                        Icon(Icons.Default.ArrowBack, contentDescription = "Volver a categorías")
+                                    }
+                                    Column(Modifier.weight(1f)) {
+                                        Text("SETTINGS", color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                        Text(selectedSettingsCategory.orEmpty(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (selectedSettingsCategory == "Pantalla e idioma") {
+                    item {
+                        SectionHeader("01", "Apariencia", "Personaliza el estilo visual de toda la aplicación")
                     }
                     item {
                         GlassCard {
@@ -1559,9 +1624,46 @@ private fun BotApp(
                                     }
                                 }
                                 Text("La selección se guarda automáticamente y se aplica en Home, Settings y DJ Music.", color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
+                                HorizontalDivider(color = Color.White.copy(alpha = .08f))
+                                SettingSwitch("Modo AMOLED puro", amoledEnabled) {
+                                    amoledEnabled = it
+                                    prefs.edit().putBoolean("amoled_mode", it).apply()
+                                }
+                                Text("Usa negro absoluto en los fondos para reducir la iluminación en pantallas AMOLED.", color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
+                    }
+                    if (selectedSettingsCategory == "Almacenamiento") {
+                        item {
+                            SectionHeader("02", "Caché de la aplicación", "Limpia archivos temporales sin borrar tus ajustes")
+                            GlassCard {
+                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text("Esta acción elimina únicamente la caché temporal y las imágenes guardadas por el cargador. No elimina preferencias, perfiles ni modelos de voz descargados.", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                                    OutlinedButton(
+                                        onClick = {
+                                            runCatching {
+                                                context.cacheDir.deleteRecursively()
+                                                context.imageLoader.memoryCache?.clear()
+                                                context.imageLoader.diskCache?.clear()
+                                            }.onSuccess {
+                                                cacheClearedMessage = "Caché temporal limpiada."
+                                            }.onFailure {
+                                                cacheClearedMessage = "No se pudo completar la limpieza: ${it.message ?: "error desconocido"}"
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(14.dp)
+                                    ) {
+                                        Icon(Icons.Default.DeleteSweep, contentDescription = null)
+                                        Text("  LIMPIAR CACHÉ")
+                                    }
+                                    if (cacheClearedMessage.isNotBlank()) Text(cacheClearedMessage, color = LocalAppThemeColors.current.secondary, style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                    }
+                    if (selectedSettingsCategory == "App") {
                     item {
                         SectionHeader("02", "Actualizar aplicación", "Descarga la última versión oficial de Tik Tok Reader")
                     }
@@ -1625,6 +1727,8 @@ private fun BotApp(
                             }
                         }
                     }
+                    }
+                    if (selectedSettingsCategory == "LIVE") {
                     item {
                         SectionHeader("03", "Lectura y moderación", "Personaliza qué contenido se convierte en voz")
                     }
@@ -1720,6 +1824,8 @@ private fun BotApp(
                             }
                         }
                     }
+                    }
+                    if (selectedSettingsCategory == "Proveedor de Voz") {
                     item {
                         SectionHeader("05", "Proveedor de voz", "Elige el motor que leerá los comentarios")
                     }
@@ -1969,6 +2075,7 @@ private fun BotApp(
                                 }
                             }
                         }
+                    }
                     }
                     item {
                         Column(
