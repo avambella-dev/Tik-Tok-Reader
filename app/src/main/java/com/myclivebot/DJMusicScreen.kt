@@ -327,8 +327,8 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                         Box(Modifier.weight(1f).height(1.dp).background(Brush.horizontalGradient(listOf(palette.secondary.copy(alpha = .5f), Color.Transparent))))
                         Text(stringResource(R.string.dj_live_label), color = palette.muted, style = MaterialTheme.typography.labelSmall)
                     }
-                    DJShortcutLine(command = "!play", description = "Busca y agrega la primera canción que coincida")
-                    DJShortcutLine(command = "!skip", description = "Pasa a la siguiente canción · solo moderadores")
+                    DJShortcutLine(command = "!play", description = stringResource(R.string.dj_shortcut_play_desc))
+                    DJShortcutLine(command = "!skip", description = stringResource(R.string.dj_shortcut_skip_desc))
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -432,7 +432,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                         ) {
                             Icon(
                                 Icons.Default.DeleteOutline,
-                                contentDescription = "Limpiar resultados de búsqueda",
+                                contentDescription = stringResource(R.string.dj_clear_search),
                                 tint = if (searchResults.isNotEmpty()) palette.secondary else palette.muted.copy(alpha = .35f),
                                 modifier = Modifier.size(20.dp)
                             )
@@ -472,7 +472,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                                 )
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Text(track.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
-                                    Text(track.duration.ifBlank { "Duración no disponible" }, color = palette.muted, style = MaterialTheme.typography.labelSmall)
+                                    Text(track.duration.ifBlank { stringResource(R.string.dj_duration_unavailable) }, color = palette.muted, style = MaterialTheme.typography.labelSmall)
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                         if (track.artistThumbnailUrl.isNotBlank()) {
                                             AsyncImage(
@@ -492,7 +492,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                                                 onClick = { runCatching { uriHandler.openUri(track.artistUrl) } },
                                                 contentPadding = PaddingValues(0.dp),
                                                 modifier = Modifier.height(21.dp)
-                                            ) { Text("Ver perfil", style = MaterialTheme.typography.labelSmall) }
+                                            ) { Text(stringResource(R.string.dj_view_profile), style = MaterialTheme.typography.labelSmall) }
                                         }
                                     }
                                 }
@@ -525,7 +525,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
             Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("EN TU CABINA", color = palette.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                        Text(stringResource(R.string.dj_in_studio), color = palette.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
                         Text(stringResource(R.string.dj_current_playback), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     }
                     Surface(color = palette.primary.copy(alpha = .12f), shape = RoundedCornerShape(50), border = BorderStroke(1.dp, palette.glassBorder)) {
@@ -550,7 +550,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         AsyncImage(
                             model = current.thumbnailUrl.ifBlank { "https://i.ytimg.com/vi/${current.videoId}/hqdefault.jpg" },
-                            contentDescription = "Carátula de ${current.title}",
+                            contentDescription = stringResource(R.string.dj_cover_art, current.title),
                             modifier = Modifier.size(92.dp, 64.dp).clip(RoundedCornerShape(17.dp)).border(1.dp, palette.glassBorder, RoundedCornerShape(17.dp))
                         )
                         Column(Modifier.weight(1f).padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -559,7 +559,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                             Text(stringResource(R.string.dj_added_by, current.requestedBy), color = palette.muted, style = MaterialTheme.typography.bodySmall)
                         }
                         IconButton(onClick = { DjMusicController.skip() }) {
-                            Icon(Icons.Default.SkipNext, contentDescription = "Siguiente canción", tint = palette.secondary)
+                            Icon(Icons.Default.SkipNext, contentDescription = stringResource(R.string.dj_next_song), tint = palette.secondary)
                         }
                     }
                 }
@@ -623,7 +623,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                         shape = RoundedCornerShape(24.dp)
                     ) { Text("+10 s", style = MaterialTheme.typography.labelLarge) }
                 }
-                Text("REPRODUCTOR OFICIAL DE YOUTUBE", color = palette.muted, style = MaterialTheme.typography.labelSmall)
+                Text(stringResource(R.string.dj_youtube_player), color = palette.muted, style = MaterialTheme.typography.labelSmall)
                 Box(
                     modifier = Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(14.dp))
                 ) {
@@ -847,7 +847,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                                         ) {
                                             Icon(
                                                 Icons.Default.DragHandle,
-                                                contentDescription = "Mantén pulsado y desliza para mover",
+                                                contentDescription = stringResource(R.string.dj_hold_drag_reorder),
                                                 tint = if (isDragging) palette.secondary else palette.muted,
                                                 modifier = Modifier.size(21.dp)
                                             )
@@ -855,7 +855,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                                     }
                                     AsyncImage(
                                         model = track.thumbnailUrl.ifBlank { "https://i.ytimg.com/vi/${track.videoId}/hqdefault.jpg" },
-                                        contentDescription = "Carátula de ${track.title}",
+                                        contentDescription = stringResource(R.string.dj_cover_art, track.title),
                                         modifier = Modifier.size(54.dp, 42.dp)
                                             .graphicsLayer { rotationY = coverRotation }
                                             .clip(RoundedCornerShape(12.dp))
