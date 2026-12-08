@@ -1557,8 +1557,8 @@ private fun BotApp(
                                 )
                                 categories.filter {
                                     settingsSearchQuery.isBlank() ||
-                                        it.first.contains(settingsSearchQuery, true) ||
-                                        it.second.contains(settingsSearchQuery, true)
+                                        it.title.contains(settingsSearchQuery, true) ||
+                                        it.description.contains(settingsSearchQuery, true)
                                 }.forEach { category ->
                                     Surface(
                                         onClick = { selectedSettingsCategory = category.id; showAppearanceSubpage = false; settingsSearchQuery = "" },
@@ -1606,7 +1606,7 @@ private fun BotApp(
                             }
                         }
                     }
-                    if (selectedSettingsCategory == "Pantalla e idioma" && !showAppearanceSubpage) {
+                    if (selectedSettingsCategory == "display_language" && !showAppearanceSubpage) {
                         item {
                             Surface(
                                 onClick = { showAppearanceSubpage = true },
@@ -1618,26 +1618,63 @@ private fun BotApp(
                                 Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Icon(Icons.Default.Palette, contentDescription = null, tint = appTheme.secondary, modifier = Modifier.size(23.dp))
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        Text("Apariencia", fontWeight = FontWeight.SemiBold)
-                                        Text("Temas visuales y modo AMOLED", color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
+                                        Text(stringResource(R.string.settings_appearance), fontWeight = FontWeight.SemiBold)
+                                        Text(stringResource(R.string.settings_appearance_desc), color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
                                     }
                                     Icon(Icons.Default.ChevronRight, contentDescription = null, tint = appTheme.muted)
                                 }
                             }
                         }
                         item {
-                            SectionHeader("02", "Idioma", "Preparación de la interfaz multilingüe")
-                            Text("El selector de idioma se añadirá junto con las traducciones completas para que el cambio afecte de forma coherente a toda la aplicación.", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                            SectionHeader("02", stringResource(R.string.settings_language), stringResource(R.string.settings_language_desc))
+                            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                Text(stringResource(R.string.settings_language_current), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.labelMedium)
+                                Box {
+                                    OutlinedButton(
+                                        onClick = { languageMenuExpanded = true },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(14.dp)
+                                    ) {
+                                        Text(
+                                            AppLanguages.supported.firstOrNull { it.tag == appLanguageTag }?.nativeName ?: "Español",
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Icon(Icons.Default.ExpandMore, contentDescription = null)
+                                    }
+                                    DropdownMenu(
+                                        expanded = languageMenuExpanded,
+                                        onDismissRequest = { languageMenuExpanded = false },
+                                        modifier = Modifier.heightIn(max = 420.dp)
+                                    ) {
+                                        AppLanguages.supported.forEach { language ->
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                        Text(language.nativeName, modifier = Modifier.weight(1f))
+                                                        if (language.tag == appLanguageTag) Icon(Icons.Default.Check, contentDescription = null, tint = appTheme.secondary)
+                                                    }
+                                                },
+                                                onClick = {
+                                                    languageMenuExpanded = false
+                                                    appLanguageTag = language.tag
+                                                    AppLanguages.apply(context, language.tag)
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                                Text(stringResource(R.string.settings_language_apply), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                            }
                         }
                     }
                     if (selectedSettingsCategory == "display_language" && showAppearanceSubpage) {
                     item {
-                        SectionHeader("01", "Apariencia", "Personaliza el estilo visual de toda la aplicación")
+                        SectionHeader("01", stringResource(R.string.settings_appearance), stringResource(R.string.settings_appearance_header))
                     }
                     item {
                         GlassCard {
                             Column(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                                Text("TEMAS DISPONIBLES", color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
+                                Text(stringResource(R.string.settings_themes_available), color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
                                 AppThemePresets.all.forEach { theme ->
                                     val isSelected = selectedThemeId == theme.id
                                     Row(
@@ -1659,30 +1696,30 @@ private fun BotApp(
                                             listOf(theme.background, theme.panel, theme.primary, theme.secondary).forEach { swatch ->
                                                 Box(Modifier.size(13.dp).clip(CircleShape).background(swatch))
                                             }
-                                            if (isSelected) Icon(Icons.Default.CheckCircle, contentDescription = "Tema seleccionado", tint = theme.secondary, modifier = Modifier.size(18.dp))
+                                            if (isSelected) Icon(Icons.Default.CheckCircle, contentDescription = stringResource(R.string.settings_theme_selected), tint = theme.secondary, modifier = Modifier.size(18.dp))
                                         }
                                     }
                                     if (theme.id != AppThemePresets.all.last().id) {
                                         HorizontalDivider(color = Color.White.copy(alpha = .07f))
                                     }
                                 }
-                                Text("La selección se guarda automáticamente y se aplica en Home, Settings y DJ Music.", color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
+                                Text(stringResource(R.string.settings_theme_saved), color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
                                 HorizontalDivider(color = Color.White.copy(alpha = .08f))
-                                SettingSwitch("Modo AMOLED puro", amoledEnabled) {
+                                SettingSwitch(stringResource(R.string.settings_amoled), amoledEnabled) {
                                     amoledEnabled = it
                                     prefs.edit().putBoolean("amoled_mode", it).apply()
                                 }
-                                Text("Usa negro absoluto en los fondos para reducir la iluminación en pantallas AMOLED.", color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
+                                Text(stringResource(R.string.settings_amoled_desc), color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
                     }
-                    if (selectedSettingsCategory == "Almacenamiento") {
+                    if (selectedSettingsCategory == "storage") {
                         item {
-                            SectionHeader("02", "Caché de la aplicación", "Limpia archivos temporales sin borrar tus ajustes")
+                            SectionHeader("02", stringResource(R.string.settings_storage), stringResource(R.string.settings_storage_header))
                             GlassCard {
                                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Text("Esta acción elimina únicamente la caché temporal y las imágenes guardadas por el cargador. No elimina preferencias, perfiles ni modelos de voz descargados.", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                                    Text(stringResource(R.string.settings_storage_explain), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
                                     OutlinedButton(
                                         onClick = {
                                             runCatching {
@@ -1690,23 +1727,23 @@ private fun BotApp(
                                                 context.imageLoader.memoryCache?.clear()
                                                 context.imageLoader.diskCache?.clear()
                                             }.onSuccess {
-                                                cacheClearedMessage = "Caché temporal limpiada."
+                                                cacheClearedMessage = context.getString(R.string.settings_cache_cleared)
                                             }.onFailure {
-                                                cacheClearedMessage = "No se pudo completar la limpieza: ${it.message ?: "error desconocido"}"
+                                                cacheClearedMessage = context.getString(R.string.settings_cache_failed, it.message ?: "unknown error")
                                             }
                                         },
                                         modifier = Modifier.fillMaxWidth(),
                                         shape = RoundedCornerShape(14.dp)
                                     ) {
                                         Icon(Icons.Default.DeleteSweep, contentDescription = null)
-                                        Text("  LIMPIAR CACHÉ")
+                                        Text("  " + stringResource(R.string.settings_clear_cache))
                                     }
                                     if (cacheClearedMessage.isNotBlank()) Text(cacheClearedMessage, color = LocalAppThemeColors.current.secondary, style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }
                     }
-                    if (selectedSettingsCategory == "App") {
+                    if (selectedSettingsCategory == "app") {
                     item {
                         SectionHeader("02", "Actualizar aplicación", "Descarga la última versión oficial de Tik Tok Reader")
                     }
@@ -1771,7 +1808,7 @@ private fun BotApp(
                         }
                     }
                     }
-                    if (selectedSettingsCategory == "LIVE") {
+                    if (selectedSettingsCategory == "live") {
                     item {
                         SectionHeader("03", "Lectura y moderación", "Personaliza qué contenido se convierte en voz")
                     }
@@ -1868,7 +1905,7 @@ private fun BotApp(
                         }
                     }
                     }
-                    if (selectedSettingsCategory == "Proveedor de Voz") {
+                    if (selectedSettingsCategory == "voice_provider") {
                     item {
                         SectionHeader("05", "Proveedor de voz", "Elige el motor que leerá los comentarios")
                     }
