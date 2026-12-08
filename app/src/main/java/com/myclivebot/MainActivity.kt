@@ -1815,42 +1815,42 @@ private fun BotApp(
                     item {
                         Column(Modifier.fillMaxWidth()) {
                             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                SettingSwitch("Leer nombre del usuario", readUsername) { readUsername = it }
-                                SettingSwitch("Leer nombre de usuario de la cuenta (@usuario)", readAccountUsername) { readAccountUsername = it }
-                                Text("Desactivado: usa el nombre visible del perfil. Activado: pronuncia el identificador de la cuenta, por ejemplo karina_fu82.", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
-                                SettingSwitch("Leer solo el nombre (omitir comentarios)", onlyUsername) { onlyUsername = it }
-                                SettingSwitch("Ignorar emojis", ignoreEmojis) { ignoreEmojis = it }
-                                SettingSwitch("Ignorar símbolos y signos", ignoreSymbols) { ignoreSymbols = it }
-                                SettingSwitch("Leer solo comentarios de seguidores", followerOnlyChat) { followerOnlyChat = it }
-                                SettingSwitch("Avisar cuando alguien te siga", readFollows) { readFollows = it }
-                                SettingSwitch("Avisar cuando recibas regalos", readGifts) { readGifts = it }
+                                SettingSwitch(stringResource(R.string.live_read_username), readUsername) { readUsername = it }
+                                SettingSwitch(stringResource(R.string.live_read_account_username), readAccountUsername) { readAccountUsername = it }
+                                Text(stringResource(R.string.live_account_username_help), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                                SettingSwitch(stringResource(R.string.live_only_username), onlyUsername) { onlyUsername = it }
+                                SettingSwitch(stringResource(R.string.live_ignore_emojis), ignoreEmojis) { ignoreEmojis = it }
+                                SettingSwitch(stringResource(R.string.live_ignore_symbols), ignoreSymbols) { ignoreSymbols = it }
+                                SettingSwitch(stringResource(R.string.live_followers_only), followerOnlyChat) { followerOnlyChat = it }
+                                SettingSwitch(stringResource(R.string.live_alert_follows), readFollows) { readFollows = it }
+                                SettingSwitch(stringResource(R.string.live_alert_gifts), readGifts) { readGifts = it }
                                 HorizontalDivider(color = Color.White.copy(alpha = .09f))
-                                Text("ALERTAS DE ACTIVIDAD", color = LocalAppThemeColors.current.secondary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
-                                SettingSwitch("Avisar cuando compartan el LIVE (máx. 2 por usuario)", readShares) { readShares = it }
-                                if (readShares) SettingSwitch("Compartidos: solo seguidores", shareFollowerOnly) { shareFollowerOnly = it }
-                                SettingSwitch("Avisar cuando alguien se una al LIVE", readJoins) { readJoins = it }
-                                if (readJoins) SettingSwitch("Usuarios que se unen: solo seguidores", joinFollowerOnly) { joinFollowerOnly = it }
-                                SettingSwitch("Agradecer al usuario cada 1,000 me gusta", readLikes) { readLikes = it }
-                                Text("Los compartidos se anuncian hasta 2 veces por usuario en cada LIVE. Los me gusta se acumulan por usuario y la alerta puede repetirse después de 10 minutos.", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                                Text(stringResource(R.string.live_activity_alerts), color = LocalAppThemeColors.current.secondary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
+                                SettingSwitch(stringResource(R.string.live_alert_shares), readShares) { readShares = it }
+                                if (readShares) SettingSwitch(stringResource(R.string.live_shares_followers), shareFollowerOnly) { shareFollowerOnly = it }
+                                SettingSwitch(stringResource(R.string.live_alert_joins), readJoins) { readJoins = it }
+                                if (readJoins) SettingSwitch(stringResource(R.string.live_joins_followers), joinFollowerOnly) { joinFollowerOnly = it }
+                                SettingSwitch(stringResource(R.string.live_alert_likes), readLikes) { readLikes = it }
+                                Text(stringResource(R.string.live_alerts_help), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
                                 if (speechProvider == "piper") {
-                                    SettingSwitch("Cambiar de voz Piper aleatoriamente", randomVoices) { randomVoices = it }
-                                    Text("El modo aleatorio alterna entre las voces Piper descargadas. Si solo tienes una instalada, utilizará esa.", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                                    SettingSwitch(stringResource(R.string.live_random_piper), randomVoices) { randomVoices = it }
+                                    Text(stringResource(R.string.live_random_piper_help), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
                                 }
-                                Text("El filtro de seguidores depende del estado que TikTok incluya en cada comentario; si no llega ese dato, el comentario se descarta por seguridad.", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                                Text(stringResource(R.string.live_follower_filter_help), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
                                 HorizontalDivider(color = Color.White.copy(alpha = .09f))
                                 EditableStringList(
-                                    title = "Palabras bloqueadas",
-                                    placeholder = "Añadir palabra",
+                                    title = stringResource(R.string.live_blocked_words),
+                                    placeholder = stringResource(R.string.live_add_word),
                                     items = splitList(blockedWords),
                                     onItemsChange = { blockedWords = it.joinToString("\n") }
                                 )
                                 EditableStringList(
-                                    title = "Usuarios que el bot no leerá",
-                                    placeholder = "@usuario",
+                                    title = stringResource(R.string.live_ignored_users),
+                                    placeholder = stringResource(R.string.live_username_placeholder),
                                     items = splitList(ignoredUsers),
                                     onItemsChange = { ignoredUsers = it.joinToString("\n") }
                                 )
-                                OutlinedTextField(value = maxQueue, onValueChange = { maxQueue = it.filter(Char::isDigit).take(3) }, label = { Text("Tamaño de cola (5–100)") }, leadingIcon = { Icon(Icons.Default.Queue, null, tint = LocalAppThemeColors.current.primary) }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(16.dp))
+                                OutlinedTextField(value = maxQueue, onValueChange = { maxQueue = it.filter(Char::isDigit).take(3) }, label = { Text(stringResource(R.string.live_queue_size)) }, leadingIcon = { Icon(Icons.Default.Queue, null, tint = LocalAppThemeColors.current.primary) }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(16.dp))
                             }
                         }
                     }
@@ -1936,10 +1936,10 @@ private fun BotApp(
                     }
                     item {
                         if (speechProvider == "piper") {
-                        SectionHeader("06", "Catálogo de voces Piper", "Modelos descargables · síntesis completamente local")
+                        SectionHeader("06", stringResource(R.string.voice_piper_catalog), stringResource(R.string.voice_piper_catalog_desc))
                         Column(Modifier.fillMaxWidth()) {
                             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                                Text("SELECCIONA UNA VOZ", color = LocalAppThemeColors.current.secondary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
+                                Text(stringResource(R.string.voice_select), color = LocalAppThemeColors.current.secondary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
                                 OutlinedButton(
                                     onClick = { voiceMenuExpanded = true },
                                     modifier = Modifier.fillMaxWidth().height(54.dp),
@@ -1952,7 +1952,7 @@ private fun BotApp(
                                 if (voiceMenuExpanded) {
                                     AlertDialog(
                                         onDismissRequest = { voiceMenuExpanded = false },
-                                        title = { Text("Seleccionar voz") },
+                                        title = { Text(stringResource(R.string.voice_select_dialog)) },
                                         text = {
                                             Column(
                                                 Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
@@ -1979,7 +1979,7 @@ private fun BotApp(
                                                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                                                 Text(voice.name, fontWeight = FontWeight.SemiBold)
                                                                 Text(voice.description, style = MaterialTheme.typography.bodySmall, color = LocalAppThemeColors.current.muted)
-                                                                Text(if (installed) "INSTALADA" else "NO INSTALADA", style = MaterialTheme.typography.labelSmall, color = if (installed) LocalAppThemeColors.current.secondary else LocalAppThemeColors.current.muted)
+                                                                Text(if (installed) stringResource(R.string.voice_installed) else stringResource(R.string.voice_not_installed), style = MaterialTheme.typography.labelSmall, color = if (installed) LocalAppThemeColors.current.secondary else LocalAppThemeColors.current.muted)
                                                             }
                                                             if (voice.id == voiceId) Icon(Icons.Default.CheckCircle, contentDescription = "Seleccionada", tint = LocalAppThemeColors.current.secondary)
                                                         }
@@ -1988,17 +1988,17 @@ private fun BotApp(
                                             }
                                         },
                                         confirmButton = {
-                                            TextButton(onClick = { voiceMenuExpanded = false }) { Text("CERRAR") }
+                                            TextButton(onClick = { voiceMenuExpanded = false }) { Text(stringResource(R.string.common_close)) }
                                         }
                                     )
                                 }
                                 Text(selectedVoice.description, color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
                                 if (!selectedVoice.official) {
-                                    Text("Voz comunitaria experimental. El modelo se descarga gratis desde su repositorio, pero su licencia y calidad pueden variar; no se incluye en la APK.", color = Color(0xFFFFD18A), style = MaterialTheme.typography.bodySmall)
+                                    Text(stringResource(R.string.voice_community_notice), color = Color(0xFFFFD18A), style = MaterialTheme.typography.bodySmall)
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Surface(color = if (voiceInstalled) LocalAppThemeColors.current.secondary.copy(alpha = .16f) else LocalAppThemeColors.current.primary.copy(alpha = .16f), shape = RoundedCornerShape(50)) {
-                                        Text(if (voiceInstalled) "INSTALADA" else "NO INSTALADA", modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), color = if (voiceInstalled) LocalAppThemeColors.current.secondary else LocalAppThemeColors.current.primary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                        Text(if (voiceInstalled) stringResource(R.string.voice_installed) else stringResource(R.string.voice_not_installed), modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), color = if (voiceInstalled) LocalAppThemeColors.current.secondary else LocalAppThemeColors.current.primary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                     }
                                     Spacer(Modifier.weight(1f))
                                     if (!voiceInstalled) {
@@ -2025,7 +2025,7 @@ private fun BotApp(
                                         ) {
                                             if (downloading) CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp)
                                             else Icon(Icons.Default.Download, null)
-                                            Text(if (downloading) " ${downloadProgress}%" else " DESCARGAR")
+                                            Text(if (downloading) " ${downloadProgress}%" else " " + stringResource(R.string.voice_download))
                                         }
                                     }
                                 }
@@ -2052,17 +2052,17 @@ private fun BotApp(
                                         shape = RoundedCornerShape(14.dp)
                                     ) {
                                         Icon(Icons.Default.Delete, null)
-                                        Text("  ELIMINAR VOZ")
+                                        Text("  " + stringResource(R.string.voice_delete))
                                     }
-                                    if (connected) Text("Detén el LIVE antes de eliminar modelos de voz.", color = Color(0xFFFFA6A6), style = MaterialTheme.typography.bodySmall)
+                                    if (connected) Text(stringResource(R.string.voice_stop_live_before_delete), color = Color(0xFFFFA6A6), style = MaterialTheme.typography.bodySmall)
                                 }
                                 if (voiceError.isNotBlank()) Text(voiceError, color = if (voiceInstalled) LocalAppThemeColors.current.secondary else Color(0xFFFFA6A6), style = MaterialTheme.typography.bodySmall)
-                                Text("El catálogo incluye voces oficiales de México, España y Argentina, además de voces comunitarias experimentales.", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                                Text(stringResource(R.string.voice_catalog_note), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
                                 if (showDeleteVoiceDialog) {
                                     AlertDialog(
                                         onDismissRequest = { showDeleteVoiceDialog = false },
-                                        title = { Text("Eliminar voz") },
-                                        text = { Text("¿Quieres eliminar ${selectedVoice.name} de este dispositivo? Podrás descargarla nuevamente cuando quieras.") },
+                                        title = { Text(stringResource(R.string.voice_delete_title)) },
+                                        text = { Text(stringResource(R.string.voice_delete_confirm, selectedVoice.name)) },
                                         confirmButton = {
                                             TextButton(
                                                 onClick = {
@@ -2074,10 +2074,10 @@ private fun BotApp(
                                                         } else voiceError = error
                                                     }
                                                 }
-                                            ) { Text("ELIMINAR", color = Color(0xFFFF6B75)) }
+                                            ) { Text(stringResource(R.string.voice_delete), color = Color(0xFFFF6B75)) }
                                         },
                                         dismissButton = {
-                                            TextButton(onClick = { showDeleteVoiceDialog = false }) { Text("CANCELAR") }
+                                            TextButton(onClick = { showDeleteVoiceDialog = false }) { Text(stringResource(R.string.common_cancel)) }
                                         }
                                     )
                                 }
@@ -2085,10 +2085,10 @@ private fun BotApp(
                         }
     
                         } else {
-                            SectionHeader("06", "Voces API", when (speechProvider) { "tikfinity" -> "TikFinity · generación de audio por internet"; "edge" -> "Edge-TTS · voces neuronales de Microsoft"; else -> "TikTok TTS · voces de TikTok" })
+                            SectionHeader("06", stringResource(R.string.voice_api_title), when (speechProvider) { "tikfinity" -> stringResource(R.string.voice_tikfinity_desc); "edge" -> stringResource(R.string.voice_edge_desc); else -> stringResource(R.string.voice_tiktok_desc) })
                             Column(Modifier.fillMaxWidth()) {
                                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                                    Text("SELECCIONA UNA VOZ API", color = LocalAppThemeColors.current.secondary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
+                                    Text(stringResource(R.string.voice_select_api), color = LocalAppThemeColors.current.secondary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
                                     OutlinedButton(
                                         onClick = { apiVoiceMenuExpanded = true },
                                         modifier = Modifier.fillMaxWidth().height(54.dp),
@@ -2102,7 +2102,7 @@ private fun BotApp(
                                     if (apiVoiceMenuExpanded) {
                                         AlertDialog(
                                             onDismissRequest = { apiVoiceMenuExpanded = false },
-                                            title = { Text("Voces API · ${when (speechProvider) { "tikfinity" -> "TikFinity"; "edge" -> "Edge-TTS"; else -> "TikTok TTS" }}") },
+                                            title = { Text(stringResource(R.string.voice_api_dialog_title, when (speechProvider) { "tikfinity" -> "TikFinity"; "edge" -> "Edge-TTS"; else -> "TikTok TTS" })) },
                                             text = {
                                                 Column(
                                                     Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
