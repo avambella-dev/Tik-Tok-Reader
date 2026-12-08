@@ -1211,8 +1211,8 @@ private fun BotApp(
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Icon(Icons.Default.Tune, contentDescription = null, tint = appTheme.secondary, modifier = Modifier.size(24.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text("PANEL", color = appTheme.secondary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                                    Text("Controles de reproducción", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                    Text(stringResource(R.string.settings_panel_title), color = appTheme.secondary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                    Text(stringResource(R.string.settings_panel_desc), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                                 }
                             }
                             GlassCard {
@@ -1745,7 +1745,7 @@ private fun BotApp(
                     }
                     if (selectedSettingsCategory == "app") {
                     item {
-                        SectionHeader("02", "Actualizar aplicación", "Descarga la última versión oficial de Tik Tok Reader")
+                        SectionHeader("02", stringResource(R.string.settings_updater_title), stringResource(R.string.settings_updater_desc))
                     }
                     item {
                         Column(Modifier.fillMaxWidth()) {
@@ -1753,11 +1753,11 @@ private fun BotApp(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Default.SystemUpdate, contentDescription = null, tint = LocalAppThemeColors.current.secondary)
                                     Spacer(Modifier.width(9.dp))
-                                    Text("ACTUALIZACIONES", color = LocalAppThemeColors.current.secondary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+                                    Text(stringResource(R.string.settings_updates_label), color = LocalAppThemeColors.current.secondary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
                                 }
                                 Text(appUpdate?.let { "Nueva versión ${it.versionName} (código ${it.versionCode})" } ?: if (appUpdateStatus.startsWith("No se pudo consultar")) "No se pudo comprobar la versión" else "Estado de actualización", fontWeight = FontWeight.SemiBold)
                                 Text(appUpdateStatus, color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
-                                SettingSwitch("Buscar actualizaciones al abrir", autoCheckUpdatesOnOpen) {
+                                SettingSwitch(stringResource(R.string.settings_auto_update), autoCheckUpdatesOnOpen) {
                                     autoCheckUpdatesOnOpen = it
                                     prefs.edit().putBoolean("auto_update_check_on_open", it).apply()
                                     appUpdateStatus = if (it) "Comprobación automática activada." else "Comprobación automática desactivada. Puedes comprobar manualmente."
@@ -1771,7 +1771,7 @@ private fun BotApp(
                                 ) {
                                     if (appUpdateBusy) CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp)
                                     else Icon(Icons.Default.Refresh, contentDescription = null)
-                                    Text(if (appUpdateBusy) "  COMPROBANDO…" else "  COMPROBAR ACTUALIZACIONES")
+                                    Text(if (appUpdateBusy) "  COMPROBANDO…" else "  " + stringResource(R.string.settings_check_updates))
                                 }
                                 if (appUpdate != null) {
                                     Button(
@@ -1788,9 +1788,9 @@ private fun BotApp(
                                 HorizontalDivider(color = Color.White.copy(alpha = .09f))
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                                     Icon(Icons.Default.BugReport, contentDescription = null, tint = LocalAppThemeColors.current.secondary)
-                                    Text("DIAGNÓSTICO PÚBLICO", color = LocalAppThemeColors.current.secondary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+                                    Text(stringResource(R.string.settings_diagnostics_label), color = LocalAppThemeColors.current.secondary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
                                 }
-                                Text("Comparte el registro reciente de la app y los datos del dispositivo", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                                Text(stringResource(R.string.settings_diagnostics_desc), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
                                 Button(
                                     onClick = { exportDiagnosticReport() },
                                     enabled = !diagnosticExportBusy,
@@ -1799,7 +1799,7 @@ private fun BotApp(
                                 ) {
                                     if (diagnosticExportBusy) CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp)
                                     else Icon(Icons.Default.Share, contentDescription = null)
-                                    Text(if (diagnosticExportBusy) "  GENERANDO INFORME…" else "  EXPORTAR INFORME DE DIAGNÓSTICO")
+                                    Text(if (diagnosticExportBusy) "  GENERANDO INFORME…" else "  " + stringResource(R.string.settings_export_diagnostics))
                                 }
                                 if (diagnosticExportError.isNotBlank()) {
                                     Text(diagnosticExportError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -1810,7 +1810,7 @@ private fun BotApp(
                     }
                     if (selectedSettingsCategory == "live") {
                     item {
-                        SectionHeader("03", "Lectura y moderación", "Personaliza qué contenido se convierte en voz")
+                        SectionHeader("03", stringResource(R.string.settings_live_reading_title), stringResource(R.string.settings_live_reading_desc))
                     }
                     item {
                         Column(Modifier.fillMaxWidth()) {
@@ -1855,7 +1855,7 @@ private fun BotApp(
                         }
                     }
                     item {
-                        SectionHeader("04", "Automatizaciones del chat", "Comandos locales, bienvenida y alertas avanzadas")
+                        SectionHeader("04", stringResource(R.string.settings_chat_automation_title), stringResource(R.string.settings_chat_automation_desc))
                     }
                     item {
                         Column(Modifier.fillMaxWidth()) {
@@ -1907,7 +1907,7 @@ private fun BotApp(
                     }
                     if (selectedSettingsCategory == "voice_provider") {
                     item {
-                        SectionHeader("05", "Proveedor de voz", "Elige el motor que leerá los comentarios")
+                        SectionHeader("05", stringResource(R.string.settings_voice_provider_title), stringResource(R.string.settings_voice_provider_desc))
                     }
                     item {
                         Column(Modifier.fillMaxWidth()) {
