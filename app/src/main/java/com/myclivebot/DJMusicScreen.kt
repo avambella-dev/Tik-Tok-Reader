@@ -526,7 +526,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("EN TU CABINA", color = palette.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
-                        Text("Reproducción actual", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.dj_current_playback), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     }
                     Surface(color = palette.primary.copy(alpha = .12f), shape = RoundedCornerShape(50), border = BorderStroke(1.dp, palette.glassBorder)) {
                         Text(if (playerPlaying) "EN VIVO" else "EN ESPERA", color = palette.secondary, modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp), style = MaterialTheme.typography.labelSmall)
@@ -542,8 +542,8 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                     ) {
                         Column(Modifier.fillMaxWidth().padding(vertical = 24.dp, horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(Icons.Default.PlayCircle, contentDescription = null, tint = palette.secondary.copy(alpha = .8f), modifier = Modifier.size(38.dp))
-                            Text("La cabina está en silencio", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            Text("Cuando elijas una canción, aparecerá aquí.", color = palette.muted, style = MaterialTheme.typography.bodySmall)
+                            Text(stringResource(R.string.dj_silent_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.dj_silent_desc), color = palette.muted, style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 } else {
@@ -554,9 +554,9 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                             modifier = Modifier.size(92.dp, 64.dp).clip(RoundedCornerShape(17.dp)).border(1.dp, palette.glassBorder, RoundedCornerShape(17.dp))
                         )
                         Column(Modifier.weight(1f).padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text("REPRODUCIENDO AHORA", color = palette.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.dj_playing_now), color = palette.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                             Text(current.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, fontWeight = FontWeight.Bold)
-                            Text("Añadida por ${current.requestedBy}", color = palette.muted, style = MaterialTheme.typography.bodySmall)
+                            Text(stringResource(R.string.dj_added_by, current.requestedBy), color = palette.muted, style = MaterialTheme.typography.bodySmall)
                         }
                         IconButton(onClick = { DjMusicController.skip() }) {
                             Icon(Icons.Default.SkipNext, contentDescription = "Siguiente canción", tint = palette.secondary)
@@ -588,7 +588,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                     Text("${state.volume}%", color = palette.muted, style = MaterialTheme.typography.labelSmall)
                 }
 
-                Text("CONTROLES DEL REPRODUCTOR", color = palette.muted, style = MaterialTheme.typography.labelSmall)
+                Text(stringResource(R.string.dj_player_controls), color = palette.muted, style = MaterialTheme.typography.labelSmall)
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
@@ -746,20 +746,20 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
             Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("GESTIÓN DE CABINA", color = palette.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
-                        Text("Tu lista de espera", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        Text("Organiza el orden de las próximas canciones", color = palette.muted, style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.dj_queue_management), color = palette.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                        Text(stringResource(R.string.dj_waiting_list), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.dj_queue_description), color = palette.muted, style = MaterialTheme.typography.bodySmall)
                     }
                     Surface(color = palette.primary.copy(alpha = .12f), shape = RoundedCornerShape(50), border = BorderStroke(1.dp, palette.glassBorder)) {
                         Text("${state.queue.size} temas", color = palette.secondary, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.labelSmall)
                     }
-                    TextButton(onClick = { DjMusicController.clearQueue() }, enabled = state.queue.isNotEmpty()) { Text("Vaciar") }
+                    TextButton(onClick = { DjMusicController.clearQueue() }, enabled = state.queue.isNotEmpty()) { Text(stringResource(R.string.dj_clear_queue)) }
                 }
                 if (state.queue.isEmpty()) {
                     Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                         Icon(Icons.Default.MusicNote, contentDescription = null, tint = palette.muted, modifier = Modifier.size(22.dp))
                         Spacer(Modifier.width(9.dp))
-                        Text("Aún no hay canciones en la lista", color = palette.muted, style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.dj_queue_empty), color = palette.muted, style = MaterialTheme.typography.bodySmall)
                     }
                 } else {
                     state.queue.forEachIndexed { index, track ->
