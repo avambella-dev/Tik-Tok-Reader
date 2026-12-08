@@ -124,17 +124,21 @@ object GiftAlertRules {
         if (!shouldAnnounce(event, settings)) return null
         val name = ChatCommandParser.spokenUsername(event.displayName).ifBlank { "usuario" }
         val count = repeatCount(event)
-        val gift = ChatCommandParser.spokenUsername(event.giftName).takeUnless { it == "usuario" } ?: "regalo"
+        val gift = giftNameForSpeech(event.giftName)
         val spokenGift = if (count == 1) gift else pluralizeGiftName(gift)
-        val defaultTemplate = "$gift. $name te ha enviado $count $spokenGift."
-        val template = settings.giftAlertTemplate.ifBlank { defaultTemplate }
-        return template
-            .replace("{user}", name, ignoreCase = true)
-            .replace("{count}", count.toString(), ignoreCase = true)
-            .replace("{gift}", spokenGift, ignoreCase = true)
-            .trim()
-            .take(280)
-            .takeIf { it.isNotBlank() }
+        val giftPhrase = giftPhrase(gift, count.toLong())
+        val template = settings.giftAlertTemplate
+        val speech = if (template.isBlank()) {
+            "$name te ha enviado $giftPhrase."
+        } else {
+            template
+                .replace("{user}", name, ignoreCase = true)
+                .replace("{count}", count.toString(), ignoreCase = true)
+                .replace("{gift}", spokenGift, ignoreCase = true)
+                .replace("{gift_phrase}", giftPhrase, ignoreCase = true)
+                .trim()
+        }
+        return speech.take(280).takeIf { it.isNotBlank() }
     }
 
     /** Renders one grouped announcement after the quiet window closes. */
@@ -150,27 +154,50 @@ object GiftAlertRules {
         if (!settings.readGifts || items.isEmpty() && overflowCount <= 0L) return null
         val announcements = items.take(1000).mapNotNull { (rawUser, rawGift, rawCount) ->
             val user = ChatCommandParser.spokenUsername(rawUser)
-            val gift = ChatCommandParser.spokenUsername(rawGift).takeUnless { it == "usuario" } ?: "regalo"
+            val gift = giftNameForSpeech(rawGift)
             val count = rawCount.coerceAtLeast(1L)
             val pluralGift = if (count == 1L) gift else pluralizeGiftName(gift)
+            val phrase = giftPhrase(gift, count)
             val template = settings.giftAlertTemplate
-            if (template.isNotBlank()) {
+            val speech = if (template.isNotBlank()) {
                 template
                     .replace("{user}", user, ignoreCase = true)
                     .replace("{count}", count.toString(), ignoreCase = true)
                     .replace("{gift}", pluralGift, ignoreCase = true)
+                    .replace("{gift_phrase}", phrase, ignoreCase = true)
                     .trim()
-                    .take(280)
-                    .takeIf { it.isNotBlank() }
             } else {
-                "$gift. $user te ha enviado $count $pluralGift."
+                "$user te ha enviado $phrase."
             }
+            speech.take(280).takeIf { it.isNotBlank() }
         }
         val extra = if (overflowCount > 0L) "Además, se recibieron $overflowCount regalos más." else null
         return (announcements + listOfNotNull(extra))
             .joinToString(" ")
             .take(280)
             .takeIf { it.isNotBlank() }
+    }
+
+    private fun giftNameForSpeech(rawName: String): String {
+        val cleaned = ChatCommandParser.spokenUsername(rawName)
+            .replace(Regex("\\s+"), " ")
+            .trim()
+        if (cleaned == "usuario") return "regalo"
+        return when (cleaned.lowercase(Locale.ROOT)) {
+            "rose", "rosa" -> "Rosita"
+            "galaxy" -> "Galaxia"
+            "quereme" -> "Quiéreme"
+            else -> cleaned
+        }
+    }
+
+    private fun giftPhrase(name: String, count: Long): String {
+        val article = when (name.lowercase(Locale.ROOT)) {
+            "rosita", "galaxia", "rosa", "mariposa", "corona" -> "una"
+            "regalo", "león", "leon", "corazón", "corazon" -> "un"
+            else -> if (name.lastOrNull()?.lowercaseChar() == 'o') "un" else "una"
+        }
+        return if (count == 1L) "$article $name" else count.toString() + " " + pluralizeGiftName(name)
     }
 
     private fun pluralizeGiftName(name: String): String {
