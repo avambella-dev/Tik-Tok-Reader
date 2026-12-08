@@ -34,4 +34,20 @@
     <string name="settings_clear_cache">캐시 지우기</string>
     <string name="settings_cache_cleared">임시 캐시를 지웠습니다.</string>
     <string name="settings_cache_failed">캐시 정리를 완료하지 못했습니다: %1$s</string>
+    <string name="settings_updater_title">앱 업데이트</string>
+    <string name="settings_updater_desc">Tik Tok Reader의 최신 공식 버전을 다운로드하세요</string>
+    <string name="settings_updates_label">업데이트</string>
+    <string name="settings_auto_update">시작할 때 업데이트 확인</string>
+    <string name="settings_check_updates">업데이트 확인</string>
+    <string name="settings_diagnostics_label">진단</string>
+    <string name="settings_diagnostics_desc">앱의 최근 로그와 기기 정보를 공유합니다</string>
+    <string name="settings_export_diagnostics">진단 보고서 내보내기</string>
+    <string name="settings_live_reading_title">읽기 및 관리</string>
+    <string name="settings_live_reading_desc">음성으로 변환할 콘텐츠를 설정합니다</string>
+    <string name="settings_chat_automation_title">채팅 자동화</string>
+    <string name="settings_chat_automation_desc">로컬 명령, 환영 메시지 및 고급 알림</string>
+    <string name="settings_voice_provider_title">음성 제공자</string>
+    <string name="settings_voice_provider_desc">댓글을 읽을 엔진을 선택하세요</string>
+    <string name="settings_panel_title">패널</string>
+    <string name="settings_panel_desc">재생 제어</string>
 </resources>
