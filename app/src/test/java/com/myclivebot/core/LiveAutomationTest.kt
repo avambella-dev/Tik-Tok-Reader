@@ -151,7 +151,7 @@ class LiveAutomationTest {
 
     @Test fun namedGiftAnnouncementsIncludeGiftUserAndPluralizedCount() {
         assertEquals(
-            "Rosa. Ana te ha enviado 4 Rosas. Galaxia. Luis te ha enviado 1 Galaxia.",
+            "Ana te ha enviado 4 Rositas. Luis te ha enviado una Galaxia.",
             GiftAlertRules.renderNamedBatch(
                 listOf(
                     Triple("Ana", "Rosa", 4L),
@@ -163,9 +163,26 @@ class LiveAutomationTest {
         )
     }
 
+    @Test fun singleRoseUsesDiminutiveAndRepeatedRosesKeepTheSenderName() {
+        assertEquals(
+            "Erika te ha enviado una Rosita.",
+            GiftAlertRules.render(
+                LiveEvent(LiveEventType.GIFT, "Erika", "x1", giftName = "Rose"),
+                ReaderSettings(readGifts = true)
+            )
+        )
+        assertEquals(
+            "Erika te ha enviado 6 Rositas.",
+            GiftAlertRules.render(
+                LiveEvent(LiveEventType.GIFT, "Erika", "x6", giftName = "Rosa"),
+                ReaderSettings(readGifts = true)
+            )
+        )
+    }
+
     @Test fun giftTemplateCanUseGiftNamePlaceholder() {
         assertEquals(
-            "Ana envió 4 Rosas",
+            "Ana envió 4 Rositas",
             GiftAlertRules.render(
                 LiveEvent(LiveEventType.GIFT, "Ana", "x4", giftName = "Rosa"),
                 ReaderSettings(
@@ -215,7 +232,7 @@ class LiveAutomationTest {
             assertTrue(spoken.isEmpty())
             assertTrue(spokenLatch.await(2, TimeUnit.SECONDS))
             assertTrue(spoken.contains("Gracias por seguirme, Ana_99"))
-            assertTrue(spoken.contains("regalo. usuario te ha enviado 1 regalo."))
+            assertTrue(spoken.contains("usuario te ha enviado un regalo."))
         } finally {
             pipeline.close()
             queue.close()
@@ -322,7 +339,7 @@ class LiveAutomationTest {
                 LiveEvent(LiveEventType.GIFT, "Ana", "x3", userId = "g1", giftGroupId = "combo-1")
             ))
             assertTrue(latch.await(2, TimeUnit.SECONDS))
-            assertEquals("regalo. Ana te ha enviado 3 regalos.", spoken.single())
+            assertEquals("Ana te ha enviado 3 regalos.", spoken.single())
         } finally {
             pipeline.close()
             queue.close()
