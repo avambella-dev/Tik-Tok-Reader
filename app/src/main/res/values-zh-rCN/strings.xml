@@ -130,4 +130,15 @@
     <string name="dj_searching_tracks">正在搜索歌曲、缩略图和艺人资料…</string>
     <string name="dj_empty_search_title">下一首歌从这里开始</string>
     <string name="dj_empty_search_desc">按标题或艺人搜索，或粘贴 YouTube 链接。</string>
+    <string name="dj_current_playback">当前播放</string>
+    <string name="dj_silent_title">音乐工作室暂无播放内容</string>
+    <string name="dj_silent_desc">选择歌曲后，它会显示在这里。</string>
+    <string name="dj_playing_now">正在播放</string>
+    <string name="dj_added_by">添加者：%1$s</string>
+    <string name="dj_player_controls">播放器控制</string>
+    <string name="dj_queue_management">音乐工作室队列管理</string>
+    <string name="dj_waiting_list">你的播放队列</string>
+    <string name="dj_queue_description">整理接下来歌曲的播放顺序</string>
+    <string name="dj_clear_queue">清空</string>
+    <string name="dj_queue_empty">队列中还没有歌曲</string>
 </resources>
