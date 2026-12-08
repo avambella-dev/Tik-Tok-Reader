@@ -1424,7 +1424,7 @@ private fun BotApp(
                                         trailingIcon = {
                                             if (username.isNotBlank()) {
                                                 IconButton(onClick = { username = "" }) {
-                                                    Icon(Icons.Default.Close, contentDescription = "Limpiar búsqueda")
+                                                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.settings_clear_search))
                                                 }
                                             }
                                         },
@@ -1531,16 +1531,16 @@ private fun BotApp(
                     ) {
                     item {
                         val categories = listOf(
-                            Triple("Pantalla e idioma", "Apariencia, temas, AMOLED, idioma, colores y diseño", Icons.Default.Palette),
-                            Triple("Almacenamiento", "Caché temporal, borrar caché, imágenes y espacio utilizado", Icons.Default.Storage),
-                            Triple("App", "Actualizaciones, buscar versión, diagnóstico y exportar informe", Icons.Default.Settings),
-                            Triple("Proveedor de Voz", "Piper, TikFinity, Edge-TTS, TikTok TTS, voces y catálogo", Icons.Default.RecordVoiceOver),
-                            Triple("LIVE", "Comentarios, moderación, seguidores, regalos, likes, comandos, bienvenida, alertas y cola", Icons.Default.Forum)
+                            SettingsCategory("display_language", stringResource(R.string.settings_display), stringResource(R.string.settings_display_desc), Icons.Default.Palette),
+                            SettingsCategory("storage", stringResource(R.string.settings_storage), stringResource(R.string.settings_storage_desc), Icons.Default.Storage),
+                            SettingsCategory("app", stringResource(R.string.settings_app), stringResource(R.string.settings_app_desc), Icons.Default.Settings),
+                            SettingsCategory("voice_provider", stringResource(R.string.settings_voice), stringResource(R.string.settings_voice_desc), Icons.Default.RecordVoiceOver),
+                            SettingsCategory("live", stringResource(R.string.settings_live), stringResource(R.string.settings_live_desc), Icons.Default.Forum)
                         )
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             if (selectedSettingsCategory == null) {
-                                Text("SETTINGS", color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                                Text("Configuración", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.settings_label), color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                                Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                                 OutlinedTextField(
                                     value = settingsSearchQuery,
                                     onValueChange = { settingsSearchQuery = it },
@@ -1548,10 +1548,10 @@ private fun BotApp(
                                     singleLine = true,
                                     shape = RoundedCornerShape(15.dp),
                                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                                    placeholder = { Text("Buscar ajustes o categorías") },
+                                    placeholder = { Text(stringResource(R.string.settings_search)) },
                                     trailingIcon = {
                                         if (settingsSearchQuery.isNotBlank()) IconButton(onClick = { settingsSearchQuery = "" }) {
-                                            Icon(Icons.Default.Close, contentDescription = "Limpiar búsqueda")
+                                            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.settings_clear_search))
                                         }
                                     }
                                 )
@@ -1559,31 +1559,31 @@ private fun BotApp(
                                     settingsSearchQuery.isBlank() ||
                                         it.first.contains(settingsSearchQuery, true) ||
                                         it.second.contains(settingsSearchQuery, true)
-                                }.forEach { (name, description, icon) ->
+                                }.forEach { category ->
                                     Surface(
-                                        onClick = { selectedSettingsCategory = name; showAppearanceSubpage = false; settingsSearchQuery = "" },
+                                        onClick = { selectedSettingsCategory = category.id; showAppearanceSubpage = false; settingsSearchQuery = "" },
                                         modifier = Modifier.fillMaxWidth(),
                                         color = Color.White.copy(alpha = .035f),
                                         shape = RoundedCornerShape(17.dp),
                                         border = androidx.compose.foundation.BorderStroke(1.dp, appTheme.glassBorder.copy(alpha = .55f))
                                     ) {
                                         Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                            Icon(icon, contentDescription = null, tint = appTheme.secondary, modifier = Modifier.size(23.dp))
+                                            Icon(category.icon, contentDescription = null, tint = appTheme.secondary, modifier = Modifier.size(23.dp))
                                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                                Text(name, fontWeight = FontWeight.SemiBold)
-                                                Text(description, color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
+                                                Text(category.title, fontWeight = FontWeight.SemiBold)
+                                                Text(category.description, color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
                                             }
                                             Icon(Icons.Default.ChevronRight, contentDescription = null, tint = appTheme.muted)
                                         }
                                     }
                                 }
-                                if (categories.none { settingsSearchQuery.isBlank() || it.first.contains(settingsSearchQuery, true) || it.second.contains(settingsSearchQuery, true) }) {
-                                    Text("No se encontraron categorías.", color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
+                                if (categories.none { settingsSearchQuery.isBlank() || it.title.contains(settingsSearchQuery, true) || it.description.contains(settingsSearchQuery, true) }) {
+                                    Text(stringResource(R.string.settings_no_categories), color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
                                 }
                             } else {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     IconButton(onClick = {
-                                        if (selectedSettingsCategory == "Pantalla e idioma" && showAppearanceSubpage) {
+                                        if (selectedSettingsCategory == "display_language" && showAppearanceSubpage) {
                                             showAppearanceSubpage = false
                                         } else {
                                             selectedSettingsCategory = null
@@ -1591,11 +1591,16 @@ private fun BotApp(
                                             settingsSearchQuery = ""
                                         }
                                     }) {
-                                        Icon(Icons.Default.ArrowBack, contentDescription = if (showAppearanceSubpage) "Volver a Pantalla e idioma" else "Volver a categorías")
+                                        Icon(Icons.Default.ArrowBack, contentDescription = stringResource(if (showAppearanceSubpage) R.string.settings_back_display else R.string.settings_back_categories))
                                     }
                                     Column(Modifier.weight(1f)) {
-                                        Text("SETTINGS", color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                                        Text(if (showAppearanceSubpage) "Apariencia" else selectedSettingsCategory.orEmpty(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                        Text(stringResource(R.string.settings_label), color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                        Text(
+                                            if (showAppearanceSubpage) stringResource(R.string.settings_appearance)
+                                            else categories.firstOrNull { it.id == selectedSettingsCategory }?.title.orEmpty(),
+                                            style = MaterialTheme.typography.titleLarge,
+                                            fontWeight = FontWeight.Bold
+                                        )
                                     }
                                 }
                             }
@@ -1625,7 +1630,7 @@ private fun BotApp(
                             Text("El selector de idioma se añadirá junto con las traducciones completas para que el cambio afecte de forma coherente a toda la aplicación.", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
                         }
                     }
-                    if (selectedSettingsCategory == "Pantalla e idioma" && showAppearanceSubpage) {
+                    if (selectedSettingsCategory == "display_language" && showAppearanceSubpage) {
                     item {
                         SectionHeader("01", "Apariencia", "Personaliza el estilo visual de toda la aplicación")
                     }
