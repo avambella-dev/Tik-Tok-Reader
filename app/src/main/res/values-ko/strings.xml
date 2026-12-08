@@ -194,4 +194,11 @@
     <string name="home_search_profile_placeholder">@예시_사용자</string>
     <string name="home_clean_chat">채팅 지우기</string>
     <string name="common_remove_item_accessibility">%1$s 삭제</string>
+    <string name="home_start_live">시작</string>
+    <string name="home_stop_live">중지</string>
+    <string name="home_coming_soon_badge">준비 중</string>
+    <string name="home_profile_already_added">이 프로필은 이미 목록에 있습니다.</string>
+    <string name="home_live_chat_title">라이브 채팅</string>
+    <string name="splash_tagline">스마트 라이브 스트림 리더</string>
+    <string name="common_later">나중에</string>
 </resources>
