@@ -34,4 +34,20 @@
     <string name="settings_clear_cache">清除缓存</string>
     <string name="settings_cache_cleared">临时缓存已清除。</string>
     <string name="settings_cache_failed">无法完成缓存清理：%1$s</string>
+    <string name="settings_updater_title">更新应用</string>
+    <string name="settings_updater_desc">下载 Tik Tok Reader 的最新官方版本</string>
+    <string name="settings_updates_label">更新</string>
+    <string name="settings_auto_update">启动时检查更新</string>
+    <string name="settings_check_updates">检查更新</string>
+    <string name="settings_diagnostics_label">诊断</string>
+    <string name="settings_diagnostics_desc">分享应用近期日志和设备信息</string>
+    <string name="settings_export_diagnostics">导出诊断报告</string>
+    <string name="settings_live_reading_title">朗读与管理</string>
+    <string name="settings_live_reading_desc">自定义转换为语音的内容</string>
+    <string name="settings_chat_automation_title">聊天自动化</string>
+    <string name="settings_chat_automation_desc">本地命令、欢迎消息和高级提醒</string>
+    <string name="settings_voice_provider_title">语音提供商</string>
+    <string name="settings_voice_provider_desc">选择朗读评论的引擎</string>
+    <string name="settings_panel_title">面板</string>
+    <string name="settings_panel_desc">播放控制</string>
 </resources>
