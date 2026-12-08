@@ -11,6 +11,7 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -65,6 +66,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -2857,6 +2859,23 @@ private fun InitialSetupDialog(onFinish: () -> Unit) {
         onDismissRequest = onFinish,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        // Match the dialog's system bars to the welcome background so Android
+        // does not show contrasting horizontal edges above or below this screen.
+        val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
+        SideEffect {
+            dialogWindow?.let { window ->
+                val welcomeBarColor = android.graphics.Color.rgb(16, 21, 29)
+                window.statusBarColor = welcomeBarColor
+                window.navigationBarColor = welcomeBarColor
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    window.navigationBarDividerColor = welcomeBarColor
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    window.isNavigationBarContrastEnforced = false
+                    window.isStatusBarContrastEnforced = false
+                }
+            }
+        }
         Surface(
             modifier = Modifier.fillMaxSize(),
             shape = androidx.compose.ui.graphics.RectangleShape,
