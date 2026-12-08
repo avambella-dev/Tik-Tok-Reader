@@ -181,4 +181,17 @@
     <string name="panel_mute_voice">음소거</string>
     <string name="common_coming_soon">준비 중</string>
     <string name="common_understood">확인</string>
+    <string name="common_coming_soon_desc">%1$s 섹션은 향후 업데이트에서 제공됩니다.</string>
+    <string name="voice_random_enabled">무작위 음성 사용</string>
+    <string name="voice_tikfinity_channel_id">TikFinity 채널 ID</string>
+    <string name="common_default_value_zero">기본값: 0</string>
+    <string name="common_close_upper">닫기</string>
+    <string name="voice_selected_accessibility">선택됨</string>
+    <string name="home_connections_accessibility">연결</string>
+    <string name="home_selected_profile_accessibility">선택한 프로필 @%1$s</string>
+    <string name="home_delete_profile_accessibility">@%1$s 삭제</string>
+    <string name="home_add_profile_accessibility">프로필 추가</string>
+    <string name="home_search_profile_placeholder">@예시_사용자</string>
+    <string name="home_clean_chat">채팅 지우기</string>
+    <string name="common_remove_item_accessibility">%1$s 삭제</string>
 </resources>
