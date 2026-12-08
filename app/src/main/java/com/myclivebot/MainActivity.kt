@@ -581,13 +581,13 @@ private fun BotApp(
             .putString("selected_profile", nextSelected)
             .apply()
     }
-    var readUsername by remember { mutableStateOf(prefs.getBoolean("read_username", true)) }
-    var readAccountUsername by remember { mutableStateOf(prefs.getBoolean("read_account_username", false)) }
+    var readUsername by remember { mutableStateOf(prefs.getBoolean("read_username", false)) }
+    var readAccountUsername by remember { mutableStateOf(prefs.getBoolean("read_account_username", true)) }
     var onlyUsername by remember { mutableStateOf(prefs.getBoolean("only_username", false)) }
     var ignoreEmojis by remember { mutableStateOf(prefs.getBoolean("ignore_emojis", true)) }
     var ignoreSymbols by remember { mutableStateOf(prefs.getBoolean("ignore_symbols", false)) }
-    var followerOnlyChat by remember { mutableStateOf(prefs.getBoolean("follower_only_chat", false)) }
-    var readFollows by remember { mutableStateOf(prefs.getBoolean("read_follows", true)) }
+    var followerOnlyChat by remember { mutableStateOf(prefs.getBoolean("follower_only_chat", true)) }
+    var readFollows by remember { mutableStateOf(prefs.getBoolean("read_follows", false)) }
     var readGifts by remember { mutableStateOf(prefs.getBoolean("read_gifts", true)) }
     var readShares by remember { mutableStateOf(prefs.getBoolean("read_shares", true)) }
     var shareFollowerOnly by remember { mutableStateOf(prefs.getBoolean("share_follower_only", false)) }

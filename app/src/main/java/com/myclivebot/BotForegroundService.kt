@@ -421,8 +421,8 @@ class BotForegroundService : Service() {
     }
 
     private fun readSettings(intent: Intent) = ReaderSettings(
-        readUsername = intent.getBooleanExtra(EXTRA_READ_USERNAME, true),
-        useProfileUsername = intent.getBooleanExtra(EXTRA_USE_PROFILE_USERNAME, false),
+        readUsername = intent.getBooleanExtra(EXTRA_READ_USERNAME, false),
+        useProfileUsername = intent.getBooleanExtra(EXTRA_USE_PROFILE_USERNAME, true),
         blockedWords = intent.getStringArrayListExtra(EXTRA_BLOCKED_WORDS)?.toSet().orEmpty(),
         ignoredUsers = intent.getStringArrayListExtra(EXTRA_IGNORED_USERS)?.toSet().orEmpty(),
         maxQueueSize = intent.getIntExtra(EXTRA_MAX_QUEUE, 30).coerceIn(5, 100),
@@ -438,8 +438,8 @@ class BotForegroundService : Service() {
         tikFinityChannelId = intent.getStringExtra(EXTRA_TIKFINITY_CHANNEL_ID) ?: "0",
         edgeVoiceId = intent.getStringExtra(EXTRA_EDGE_VOICE_ID) ?: EdgeTtsVoiceCatalog.DEFAULT_VOICE_ID,
         tikTokVoiceId = intent.getStringExtra(EXTRA_TIKTOK_VOICE_ID) ?: TikTokTtsVoiceCatalog.DEFAULT_VOICE_ID,
-        followerOnlyChat = intent.getBooleanExtra(EXTRA_FOLLOWER_ONLY, false),
-        readFollows = intent.getBooleanExtra(EXTRA_READ_FOLLOWS, true),
+        followerOnlyChat = intent.getBooleanExtra(EXTRA_FOLLOWER_ONLY, true),
+        readFollows = intent.getBooleanExtra(EXTRA_READ_FOLLOWS, false),
         readGifts = intent.getBooleanExtra(EXTRA_READ_GIFTS, true),
         readShares = intent.getBooleanExtra(EXTRA_READ_SHARES, true),
         shareFollowerOnly = intent.getBooleanExtra(EXTRA_SHARE_FOLLOWER_ONLY, false),

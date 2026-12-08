@@ -6,6 +6,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CommentFilterTest {
+    @Test fun requestedLiveReadingDefaultsAreApplied() {
+        val settings = ReaderSettings()
+        assertFalse(settings.readUsername)
+        assertTrue(settings.useProfileUsername)
+        assertTrue(settings.followerOnlyChat)
+        assertFalse(settings.readFollows)
+    }
+
     @Test fun blocksConfiguredWords() {
         val filter = CommentFilter()
         val settings = ReaderSettings(blockedWords = setOf("spoiler"))

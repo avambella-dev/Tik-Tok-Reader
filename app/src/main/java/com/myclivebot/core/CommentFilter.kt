@@ -2,7 +2,7 @@ package com.myclivebot.core
 
 /** User-configurable reading, moderation and speech settings. */
 data class ReaderSettings(
-    val readUsername: Boolean = true,
+    val readUsername: Boolean = false,
     val ignoreModerators: Boolean = false,
     val blockedWords: Set<String> = emptySet(),
     val ignoredUsers: Set<String> = emptySet(),
@@ -21,8 +21,8 @@ data class ReaderSettings(
     val tikFinityChannelId: String = "0",
     val edgeVoiceId: String = EdgeTtsVoiceCatalog.DEFAULT_VOICE_ID,
     val tikTokVoiceId: String = TikTokTtsVoiceCatalog.DEFAULT_VOICE_ID,
-    val followerOnlyChat: Boolean = false,
-    val readFollows: Boolean = true,
+    val followerOnlyChat: Boolean = true,
+    val readFollows: Boolean = false,
     val readGifts: Boolean = true,
     val readShares: Boolean = true,
     val shareFollowerOnly: Boolean = false,
@@ -36,7 +36,7 @@ data class ReaderSettings(
     val welcomeTemplate: String = "¡Bienvenido al LIVE, {user}!",
     val giftMinimumRepeatCount: Int = 1,
     val giftAlertTemplate: String = "",
-    val useProfileUsername: Boolean = false
+    val useProfileUsername: Boolean = true
 )
 
 /**
