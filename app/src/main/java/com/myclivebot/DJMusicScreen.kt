@@ -50,6 +50,7 @@ import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.*
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -242,8 +243,8 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text("DJ MUSIC", color = palette.secondary, style = MaterialTheme.typography.labelMedium)
-                            Text("Tu cabina musical", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            Text("YouTube · Música para tu LIVE", color = palette.muted, style = MaterialTheme.typography.bodySmall)
+                            Text(stringResource(R.string.dj_studio_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.dj_studio_subtitle), color = palette.muted, style = MaterialTheme.typography.bodySmall)
                         }
                         Box {
                             val accessArrowRotation by animateFloatAsState(
@@ -262,10 +263,10 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                                     colors = ButtonDefaults.textButtonColors(contentColor = palette.secondary)
                                 ) {
                                     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        Text("ACCESO", style = MaterialTheme.typography.labelSmall, color = palette.muted)
+                                        Text(stringResource(R.string.dj_access_label), style = MaterialTheme.typography.labelSmall, color = palette.muted)
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                             Text(
-                                                when { state.moderatorsOnly -> "Moderadores"; state.followersOnly -> "Seguidores"; else -> "Todos" },
+                                                when { state.moderatorsOnly -> context.getString(R.string.dj_access_moderators); state.followersOnly -> context.getString(R.string.dj_access_followers); else -> context.getString(R.string.dj_access_all) },
                                                 style = MaterialTheme.typography.labelMedium,
                                                 fontWeight = FontWeight.Bold,
                                                 modifier = Modifier.animateContentSize()
@@ -291,7 +292,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                                 DropdownMenuItem(
                                     text = {
                                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                            Text("Todos", modifier = Modifier.weight(1f))
+                                            Text(stringResource(R.string.dj_access_all), modifier = Modifier.weight(1f))
                                             if (!state.moderatorsOnly && !state.followersOnly) Text("✓", color = palette.secondary, fontWeight = FontWeight.Bold)
                                         }
                                     },
@@ -300,7 +301,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                                 DropdownMenuItem(
                                     text = {
                                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                            Text("Solo modo seguidores", modifier = Modifier.weight(1f))
+                                            Text(stringResource(R.string.dj_access_followers), modifier = Modifier.weight(1f))
                                             if (state.followersOnly && !state.moderatorsOnly) Text("✓", color = palette.secondary, fontWeight = FontWeight.Bold)
                                         }
                                     },
@@ -309,7 +310,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                                 DropdownMenuItem(
                                     text = {
                                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                            Text("Solo Moderadores", modifier = Modifier.weight(1f))
+                                            Text(stringResource(R.string.dj_access_moderators), modifier = Modifier.weight(1f))
                                             if (state.moderatorsOnly) Text("✓", color = palette.secondary, fontWeight = FontWeight.Bold)
                                         }
                                     },
@@ -322,9 +323,9 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
 
                 Column(Modifier.fillMaxWidth().padding(top = 3.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("COMANDOS RÁPIDOS", color = palette.secondary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.dj_quick_commands), color = palette.secondary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                         Box(Modifier.weight(1f).height(1.dp).background(Brush.horizontalGradient(listOf(palette.secondary.copy(alpha = .5f), Color.Transparent))))
-                        Text("LIVE", color = palette.muted, style = MaterialTheme.typography.labelSmall)
+                        Text(stringResource(R.string.dj_live_label), color = palette.muted, style = MaterialTheme.typography.labelSmall)
                     }
                     DJShortcutLine(command = "!play", description = "Busca y agrega la primera canción que coincida")
                     DJShortcutLine(command = "!skip", description = "Pasa a la siguiente canción · solo moderadores")
@@ -333,7 +334,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Default.MusicNote, contentDescription = null, tint = palette.secondary, modifier = Modifier.size(18.dp))
-                        Text("BUSCAR EN YOUTUBE", color = palette.secondary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.dj_search_youtube), color = palette.secondary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                     }
                     OutlinedTextField(
                         value = searchText,
@@ -342,8 +343,8 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                         singleLine = true,
                         shape = RoundedCornerShape(15.dp),
                         leadingIcon = { Icon(Icons.Default.MusicNote, contentDescription = null, tint = palette.secondary) },
-                        label = { Text("¿Qué quieres escuchar?") },
-                        placeholder = { Text("Artista, canción o enlace de YouTube") },
+                        label = { Text(stringResource(R.string.dj_search_question)) },
+                        placeholder = { Text(stringResource(R.string.dj_search_placeholder)) },
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = palette.secondary,
                             unfocusedBorderColor = palette.glassBorder,
@@ -412,9 +413,9 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
             Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("BIBLIOTECA DE YOUTUBE", color = palette.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
-                        Text("Descubre canciones", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        Text("Elige una pista y llévala a tu cabina", color = palette.muted, style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.dj_youtube_library), color = palette.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                        Text(stringResource(R.string.dj_discover_songs), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.dj_choose_track), color = palette.muted, style = MaterialTheme.typography.bodySmall)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         Surface(
@@ -440,7 +441,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                 }
                 if (searching) {
                     LinearProgressIndicator(Modifier.fillMaxWidth())
-                    Text("Buscando canciones, miniaturas y perfiles de artistas…", color = palette.muted, style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.dj_searching_tracks), color = palette.muted, style = MaterialTheme.typography.bodySmall)
                 }
                 if (searchResults.isEmpty() && !searching) {
                     Column(
@@ -452,8 +453,8 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                             Surface(color = palette.secondary.copy(alpha = .08f), shape = RoundedCornerShape(22.dp), modifier = Modifier.size(58.dp)) {}
                             Icon(Icons.Default.MusicNote, contentDescription = null, tint = palette.secondary.copy(alpha = .8f), modifier = Modifier.size(28.dp))
                         }
-                        Text("Tu próxima canción empieza aquí", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        Text("Busca por título, artista o pega un enlace de YouTube.", color = palette.muted, style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.dj_empty_search_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.dj_empty_search_desc), color = palette.muted, style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 searchResults.forEachIndexed { index, track ->
