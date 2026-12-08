@@ -53,13 +53,18 @@ object AppLanguages {
             .putString(LANGUAGE_KEY, supportedTag)
             .apply()
 
-        // Keep Android 13+ per-app language settings synchronized with the in-app selector.
+        // Android 13+ recreates the Activity when the system app locale changes.
+        // Older Android versions use our wrapped Activity context and need an explicit recreate.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            context.getSystemService(LocaleManager::class.java)?.applicationLocales =
-                LocaleList.forLanguageTags(supportedTag)
+            val localeManager = context.getSystemService(LocaleManager::class.java)
+            if (localeManager != null) {
+                localeManager.applicationLocales = LocaleList.forLanguageTags(supportedTag)
+            } else {
+                context.findActivity()?.recreate()
+            }
+        } else {
+            context.findActivity()?.recreate()
         }
-
-        context.findActivity()?.recreate()
     }
 
     private tailrec fun Context.findActivity(): Activity? = when (this) {
