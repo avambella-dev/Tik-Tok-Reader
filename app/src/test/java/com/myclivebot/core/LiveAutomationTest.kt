@@ -194,6 +194,23 @@ class LiveAutomationTest {
         )
     }
 
+    @Test fun commonGiftNamesAreNormalizedForSpanishSpeech() {
+        assertEquals(
+            "Erika te ha enviado un Quiéreme.",
+            GiftAlertRules.render(
+                LiveEvent(LiveEventType.GIFT, "Erika", "x1", giftName = "Quiereme"),
+                ReaderSettings(readGifts = true)
+            )
+        )
+        assertEquals(
+            "Luis te ha enviado 2 Galaxias.",
+            GiftAlertRules.render(
+                LiveEvent(LiveEventType.GIFT, "Luis", "x2", giftName = "Galaxy"),
+                ReaderSettings(readGifts = true)
+            )
+        )
+    }
+
     @Test fun giftTemplateCanUseGiftNamePlaceholder() {
         assertEquals(
             "Ana envió 4 Rositas",
