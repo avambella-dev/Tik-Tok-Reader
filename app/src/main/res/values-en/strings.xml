@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_label">SETTINGS</string>
+    <string name="settings_title">Settings</string>
+    <string name="settings_search">Search settings or categories</string>
+    <string name="settings_clear_search">Clear search</string>
+    <string name="settings_no_categories">No categories found.</string>
+    <string name="settings_display">Display &amp; language</string>
+    <string name="settings_display_desc">Appearance, themes, AMOLED, language, colors and layout</string>
+    <string name="settings_storage">Storage</string>
+    <string name="settings_storage_desc">Temporary cache, images and used space</string>
+    <string name="settings_app">App</string>
+    <string name="settings_app_desc">Updates and diagnostics</string>
+    <string name="settings_voice">Voice Provider</string>
+    <string name="settings_voice_desc">Engines, voices and voice catalog</string>
+    <string name="settings_live">LIVE</string>
+    <string name="settings_live_desc">Comments, moderation, gifts and automations</string>
+    <string name="settings_back_categories">Back to categories</string>
+    <string name="settings_back_display">Back to Display &amp; language</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_appearance_desc">Visual themes and AMOLED mode</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_language_desc">Choose the app language</string>
+    <string name="settings_language_current">App language</string>
+    <string name="settings_language_apply">The change is applied automatically. Some screens will be translated progressively in upcoming updates.</string>
+    <string name="settings_appearance_header">Customize the visual style of the entire app</string>
+    <string name="settings_themes_available">AVAILABLE THEMES</string>
+    <string name="settings_theme_saved">Your selection is saved automatically and applied in Home, Settings and DJ Music.</string>
+    <string name="settings_theme_selected">Selected theme</string>
+    <string name="settings_amoled">Pure AMOLED mode</string>
+    <string name="settings_amoled_desc">Use absolute black backgrounds to reduce illumination on AMOLED displays.</string>
+    <string name="settings_storage_header">Clear temporary files without deleting your settings</string>
+    <string name="settings_storage_explain">This only removes temporary cache and images stored by the image loader. It does not delete preferences, profiles or downloaded voice models.</string>
+    <string name="settings_clear_cache">CLEAR CACHE</string>
+    <string name="settings_cache_cleared">Temporary cache cleared.</string>
+    <string name="settings_cache_failed">Could not complete cache cleanup: %1$s</string>
+</resources>
