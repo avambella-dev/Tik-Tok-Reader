@@ -141,4 +141,16 @@
     <string name="dj_queue_description">نظّم ترتيب الأغاني التالية</string>
     <string name="dj_clear_queue">إفراغ</string>
     <string name="dj_queue_empty">لا توجد أغانٍ في قائمة الانتظار بعد</string>
+    <string name="app_auto_update_help">عند إيقاف هذا الخيار، لن يظهر إشعار الإصدار الجديد تلقائيًا. يمكنك التحقق من التحديثات يدويًا في أي وقت.</string>
+    <string name="app_install_verification_help">يتم التحقق من التنزيل باستخدام SHA-256. سيعرض Android تأكيد التثبيت، وتبقى بيانات التطبيق محفوظة إذا تطابقت التوقيعات.</string>
+    <string name="automation_custom_commands">تفعيل الأوامر المخصصة</string>
+    <string name="automation_command_help">يتم التعرف على كل مُشغّل في بداية التعليق. يتم تشغيل الرد على جهازك فقط ولا يُنشر في دردشة TikTok.</string>
+    <string name="automation_welcome_toggle">الترحيب بكل مستخدم عند تعليقه الأول</string>
+    <string name="automation_welcome_label">رسالة الترحيب</string>
+    <string name="automation_welcome_help">يمكنك استخدام {user}. يتم تشغيلها مرة واحدة لكل مستخدم ولكل اتصال.</string>
+    <string name="automation_gift_repeat_label">الحد الأدنى للتكرار لإطلاق التنبيه (1–999)</string>
+    <string name="automation_gift_template_label">قالب تنبيه الهدية (اختياري)</string>
+    <string name="automation_gift_template_placeholder">أرسل {user} عدد {count} من الهدايا</string>
+    <string name="automation_gift_template_help">المتغيرات المتاحة: {user} و{count}. يُستخدم عدّاد التكرار المستلم من TikTok.</string>
+    <string name="automation_gift_counter_help">يستخدم التنبيه عدّاد التكرار المتاح فقط في حدث Webcast. لا يتم اختلاق أسماء الهدايا أو قيم الألماس.</string>
 </resources>
