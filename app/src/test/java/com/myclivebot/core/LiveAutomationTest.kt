@@ -301,7 +301,7 @@ class LiveAutomationTest {
             assertTrue(spoken.isEmpty())
             assertTrue(latch.await(2, TimeUnit.SECONDS))
             assertEquals(
-                "Rosa. Ana te ha enviado 3 Rosas. Galaxia. Ana te ha enviado 1 Galaxia. Galaxia. Luis te ha enviado 1 Galaxia.",
+                "Ana te ha enviado 3 Rositas. Ana te ha enviado una Galaxia. Luis te ha enviado una Galaxia.",
                 spoken.single()
             )
         } finally {
