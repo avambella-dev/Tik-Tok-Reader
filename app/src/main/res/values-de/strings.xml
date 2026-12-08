@@ -141,4 +141,16 @@
     <string name="dj_queue_description">Lege die Reihenfolge der nächsten Songs fest</string>
     <string name="dj_clear_queue">Leeren</string>
     <string name="dj_queue_empty">Noch sind keine Songs in der Warteschlange</string>
+    <string name="app_auto_update_help">Wenn deaktiviert, erscheint der Hinweis auf eine neue Version nicht automatisch. Du kannst jederzeit manuell nach Updates suchen.</string>
+    <string name="app_install_verification_help">Der Download wird per SHA-256 überprüft. Android zeigt die Installationsbestätigung an; App-Daten bleiben erhalten, wenn die Signatur übereinstimmt.</string>
+    <string name="automation_custom_commands">Benutzerdefinierte Befehle aktivieren</string>
+    <string name="automation_command_help">Jeder Auslöser wird am Anfang eines Kommentars erkannt. Die Antwort wird nur auf deinem Gerät abgespielt und nicht im TikTok-Chat veröffentlicht.</string>
+    <string name="automation_welcome_toggle">Jeden Nutzer beim ersten Kommentar begrüßen</string>
+    <string name="automation_welcome_label">Begrüßungsnachricht</string>
+    <string name="automation_welcome_help">Du kannst {user} verwenden. Die Nachricht wird pro Nutzer und Verbindung einmal ausgelöst.</string>
+    <string name="automation_gift_repeat_label">Mindestwiederholungen für eine Meldung (1–999)</string>
+    <string name="automation_gift_template_label">Vorlage für Geschenkbenachrichtigung (optional)</string>
+    <string name="automation_gift_template_placeholder">{user} hat {count} Geschenke gesendet</string>
+    <string name="automation_gift_template_help">Verfügbare Variablen: {user} und {count}. Verwendet wird der von TikTok empfangene Wiederholungszähler.</string>
+    <string name="automation_gift_counter_help">Die Meldung verwendet ausschließlich den im Webcast-Ereignis enthaltenen Wiederholungszähler. Geschenkbezeichnungen und Diamantwerte werden nicht erfunden.</string>
 </resources>
