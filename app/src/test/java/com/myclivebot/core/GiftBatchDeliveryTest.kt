@@ -107,4 +107,40 @@ class GiftBatchDeliveryTest {
             scope.cancel()
         }
     }
+    @Test fun ongoingGiftTrafficDoesNotPostponeTheFirstBatchFlush() {
+        val spoken = CountDownLatch(1)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val engine = object : SpeechEngine {
+            override suspend fun initialize() = Unit
+            override suspend fun speak(text: String) { spoken.countDown() }
+            override suspend fun stop() = Unit
+        }
+        val queue = SpeechQueueWorker(engine, scope, capacity = 30, priorityCapacity = 16)
+        val pipeline = CommentPipeline(
+            CommentFilter(),
+            queue,
+            ReaderSettings(readGifts = true),
+            giftBatchWindowMs = 600L,
+            alertRetryDelayMs = 100L
+        )
+
+        try {
+            val first = LiveEvent(
+                LiveEventType.GIFT, "Roxi", detail = "x1",
+                userId = "roxi-id", giftGroupId = "ongoing-combo", giftName = "Rose"
+            )
+            assertEquals(CommentHandlingResult.ACCEPTED, pipeline.handleEvent(first))
+            Thread.sleep(350L)
+            assertEquals(CommentHandlingResult.ACCEPTED, pipeline.handleEvent(first.copy(detail = "x2")))
+
+            // The first event's 600ms window is already close to expiry. A debounce
+            // reset would wait another full 600ms after the second update.
+            assertTrue("New gifts postponed the batch indefinitely", spoken.await(450L, TimeUnit.MILLISECONDS))
+        } finally {
+            pipeline.close()
+            queue.close()
+            scope.cancel()
+        }
+    }
+
 }
