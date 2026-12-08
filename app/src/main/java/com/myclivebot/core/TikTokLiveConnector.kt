@@ -34,7 +34,8 @@ class TikTokLiveConnector(
     private val onComment: (LiveComment) -> CommentHandlingResult,
     private val onStatus: (String) -> Unit,
     private val onEvent: (LiveEvent) -> CommentHandlingResult = { CommentHandlingResult.FILTERED },
-    private val cookieFallback: (() -> String)? = null
+    private val cookieFallback: (() -> String)? = null,
+    private val onStatsEvent: (LiveEvent) -> Unit = {}
 ) : Closeable {
 
     companion object {
@@ -510,7 +511,8 @@ class TikTokLiveConnector(
                                 LiveEventType.LIKE,
                                 displayName(user),
                                 detail = likesInEvent.toString(),
-                                userId = user.long(1).takeIf { it != 0L }?.toString().orEmpty()
+                                userId = user.long(1).takeIf { it != 0L }?.toString().orEmpty(),
+                                likeCount = likesInEvent
                             )
                         ) == CommentHandlingResult.RETRY
                     }
@@ -528,7 +530,8 @@ class TikTokLiveConnector(
                                 detail,
                                 userId = user?.long(1)?.takeIf { it != 0L }?.toString().orEmpty(),
                                 giftGroupId = payloadMessage.long(11).takeIf { it != 0L }?.toString().orEmpty(),
-                                giftName = giftName
+                                giftName = giftName,
+                                giftDiamondValue = payloadMessage.message(15)?.long(2)?.coerceAtLeast(0L) ?: 0L
                             )
                         ) == CommentHandlingResult.RETRY
                     }
