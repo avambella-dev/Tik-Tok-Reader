@@ -141,4 +141,16 @@
     <string name="dj_queue_description">다음 노래의 순서를 정리하세요</string>
     <string name="dj_clear_queue">비우기</string>
     <string name="dj_queue_empty">대기열에 아직 노래가 없습니다</string>
+    <string name="app_auto_update_help">끄면 새 버전 알림이 자동으로 표시되지 않습니다. 언제든 수동으로 업데이트를 확인할 수 있습니다.</string>
+    <string name="app_install_verification_help">다운로드는 SHA-256으로 검증됩니다. Android에서 설치 확인을 표시하며 서명이 일치하면 앱 데이터가 유지됩니다.</string>
+    <string name="automation_custom_commands">사용자 지정 명령 활성화</string>
+    <string name="automation_command_help">각 트리거는 댓글의 시작 부분에서 인식됩니다. 응답은 기기에서만 재생되며 TikTok 채팅에 게시되지 않습니다.</string>
+    <string name="automation_welcome_toggle">각 사용자의 첫 댓글에 환영 인사하기</string>
+    <string name="automation_welcome_label">환영 메시지</string>
+    <string name="automation_welcome_help">{user}를 사용할 수 있습니다. 사용자 및 연결당 한 번 실행됩니다.</string>
+    <string name="automation_gift_repeat_label">알림을 위한 최소 반복 횟수(1~999)</string>
+    <string name="automation_gift_template_label">선물 알림 템플릿(선택 사항)</string>
+    <string name="automation_gift_template_placeholder">{user}님이 선물 {count}개를 보냈습니다</string>
+    <string name="automation_gift_template_help">사용 가능한 변수: {user}, {count}. TikTok에서 받은 반복 횟수를 사용합니다.</string>
+    <string name="automation_gift_counter_help">알림에는 Webcast 이벤트에서 제공된 반복 횟수만 사용합니다. 선물 이름이나 다이아몬드 값은 임의로 만들지 않습니다.</string>
 </resources>
