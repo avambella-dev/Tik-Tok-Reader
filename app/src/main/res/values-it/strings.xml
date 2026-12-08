@@ -141,4 +141,16 @@
     <string name="dj_queue_description">Organizza l’ordine delle prossime canzoni</string>
     <string name="dj_clear_queue">Svuota</string>
     <string name="dj_queue_empty">Non ci sono ancora canzoni nella coda</string>
+    <string name="app_auto_update_help">Se disattivata, la notifica della nuova versione non apparirà automaticamente. Puoi verificare gli aggiornamenti manualmente in qualsiasi momento.</string>
+    <string name="app_install_verification_help">Il download viene verificato tramite SHA-256. Android mostrerà la conferma di installazione; i dati dell’app vengono conservati se la firma corrisponde.</string>
+    <string name="automation_custom_commands">Attiva comandi personalizzati</string>
+    <string name="automation_command_help">Ogni attivatore viene riconosciuto all’inizio del commento. La risposta viene riprodotta solo sul tuo dispositivo e non viene pubblicata nella chat TikTok.</string>
+    <string name="automation_welcome_toggle">Dai il benvenuto al primo commento di ogni utente</string>
+    <string name="automation_welcome_label">Messaggio di benvenuto</string>
+    <string name="automation_welcome_help">Puoi usare {user}. Si attiva una volta per utente e connessione.</string>
+    <string name="automation_gift_repeat_label">Ripetizioni minime per avvisare (1–999)</string>
+    <string name="automation_gift_template_label">Modello di avviso regalo (facoltativo)</string>
+    <string name="automation_gift_template_placeholder">{user} ha inviato {count} regali</string>
+    <string name="automation_gift_template_help">Variabili disponibili: {user} e {count}. Viene usato il contatore di ripetizione ricevuto da TikTok.</string>
+    <string name="automation_gift_counter_help">L’avviso usa esclusivamente il contatore di ripetizione disponibile nell’evento Webcast. Non vengono inventati nomi di regali o valori di diamanti.</string>
 </resources>
