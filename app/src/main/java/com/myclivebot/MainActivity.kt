@@ -1004,7 +1004,7 @@ private fun BotApp(
                                         shadowElevation = 5.dp
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
-                                            Icon(Icons.Default.Hub, contentDescription = "Conexiones", tint = appTheme.secondary, modifier = Modifier.size(18.dp))
+                                            Icon(Icons.Default.Hub, contentDescription = stringResource(R.string.home_connections_accessibility), tint = appTheme.secondary, modifier = Modifier.size(18.dp))
                                             Box(
                                                 Modifier.align(Alignment.BottomEnd).padding(5.dp).size(5.dp)
                                                     .clip(CircleShape).background(Color(0xFF36D6A0))
@@ -1087,7 +1087,7 @@ private fun BotApp(
                                     Box(contentAlignment = Alignment.Center) {
                                         if (!selectedProfileAvatar.isNullOrBlank()) AsyncImage(
                                             model = tikTokAvatarImageRequest(context, selectedProfileAvatar),
-                                            contentDescription = "Perfil seleccionado @$selectedProfileUsername",
+                                            contentDescription = stringResource(R.string.home_selected_profile_accessibility, selectedProfileUsername),
                                             modifier = Modifier.fillMaxSize().clip(CircleShape),
                                             contentScale = androidx.compose.ui.layout.ContentScale.Crop
                                         ) else Icon(Icons.Default.AccountCircle, null, tint = LocalAppThemeColors.current.secondary, modifier = Modifier.size(27.dp))
@@ -1138,7 +1138,7 @@ private fun BotApp(
                                                 }
                                             },
                                             trailingIcon = {
-                                                IconButton(onClick = { removeRecentProfile(recent) }) { Icon(Icons.Default.DeleteOutline, contentDescription = "Eliminar @$recent", tint = appTheme.muted) }
+                                                IconButton(onClick = { removeRecentProfile(recent) }) { Icon(Icons.Default.DeleteOutline, contentDescription = stringResource(R.string.home_delete_profile_accessibility, recent), tint = appTheme.muted) }
                                             },
                                             onClick = { selectedProfileUsername = recent; username = ""; profileMenuExpanded = false }
                                         )
@@ -1180,7 +1180,7 @@ private fun BotApp(
                         AlertDialog(
                             onDismissRequest = { showComingSoonDialog = false },
                             title = { Text(stringResource(R.string.common_coming_soon)) },
-                            text = { Text("La sección $comingSoonSection estará disponible en una próxima actualización.") },
+                            text = { Text(stringResource(R.string.common_coming_soon_desc, comingSoonSection)) },
                             confirmButton = {
                                 TextButton(onClick = { showComingSoonDialog = false }) {
                                     Text(stringResource(R.string.common_understood))
@@ -1419,7 +1419,7 @@ private fun BotApp(
                                         value = username,
                                         onValueChange = { username = it },
                                         label = { Text(stringResource(R.string.home_tiktok_username)) },
-                                        placeholder = { Text("@ejemplo_usuario") },
+                                        placeholder = { Text(stringResource(R.string.home_search_profile_placeholder)) },
                                         leadingIcon = { Icon(Icons.Default.Search, null, tint = appTheme.secondary) },
                                         trailingIcon = {
                                             if (username.isNotBlank()) {
@@ -1492,7 +1492,7 @@ private fun BotApp(
                                                     disabledContentColor = appTheme.muted
                                                 )
                                             ) {
-                                                Icon(Icons.Default.Add, contentDescription = "Agregar perfil")
+                                                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.home_add_profile_accessibility))
                                             }
                                         }
                                         if (recentUsernames.any { it.equals(normalizedProfileUsername, true) }) {
@@ -1981,7 +1981,7 @@ private fun BotApp(
                                                                 Text(voice.description, style = MaterialTheme.typography.bodySmall, color = LocalAppThemeColors.current.muted)
                                                                 Text(if (installed) stringResource(R.string.voice_installed) else stringResource(R.string.voice_not_installed), style = MaterialTheme.typography.labelSmall, color = if (installed) LocalAppThemeColors.current.secondary else LocalAppThemeColors.current.muted)
                                                             }
-                                                            if (voice.id == voiceId) Icon(Icons.Default.CheckCircle, contentDescription = "Seleccionada", tint = LocalAppThemeColors.current.secondary)
+                                                            if (voice.id == voiceId) Icon(Icons.Default.CheckCircle, contentDescription = stringResource(R.string.voice_selected_accessibility), tint = LocalAppThemeColors.current.secondary)
                                                         }
                                                     }
                                                 }
@@ -2134,18 +2134,18 @@ private fun BotApp(
                                                 }
                                             },
                                             confirmButton = {
-                                                TextButton(onClick = { apiVoiceMenuExpanded = false }) { Text("CERRAR") }
+                                                TextButton(onClick = { apiVoiceMenuExpanded = false }) { Text(stringResource(R.string.common_close_upper)) }
                                             }
                                         )
                                     }
                                     if (speechProvider == "tikfinity") {
-                                        SettingSwitch("Usar voces aleatorias", apiRandomVoice) { apiRandomVoice = it }
+                                        SettingSwitch(stringResource(R.string.voice_random_enabled), apiRandomVoice) { apiRandomVoice = it }
                                         Text("Cada comentario utilizará una voz TikFinity aleatoria del catálogo.", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
                                         OutlinedTextField(
                                             value = tikFinityChannelId,
                                             onValueChange = { tikFinityChannelId = it.filter(Char::isDigit).take(24) },
-                                            label = { Text("Channel ID de TikFinity") },
-                                            supportingText = { Text("Valor predeterminado: 0") },
+                                            label = { Text(stringResource(R.string.voice_tikfinity_channel_id)) },
+                                            supportingText = { Text(stringResource(R.string.common_default_value_zero)) },
                                             modifier = Modifier.fillMaxWidth(),
                                             singleLine = true,
                                             shape = RoundedCornerShape(15.dp)
@@ -2400,7 +2400,7 @@ private fun LiveChatPanel(
                     ) {
                         Icon(
                             Icons.Default.DeleteOutline,
-                            contentDescription = "Limpiar chat",
+                            contentDescription = stringResource(R.string.home_clean_chat),
                             tint = if (liveComments.isNotEmpty()) LocalAppThemeColors.current.muted else LocalAppThemeColors.current.muted.copy(alpha = .35f),
                             modifier = Modifier.size(18.dp)
                         )
@@ -2792,7 +2792,7 @@ private fun EditableStringList(
                         ) {
                             Text(item, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                             IconButton(onClick = { onItemsChange(items.filterNot { it == item }) }) {
-                                Icon(Icons.Default.Close, contentDescription = "Eliminar $item", tint = LocalAppThemeColors.current.muted)
+                                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_remove_item_accessibility, item), tint = LocalAppThemeColors.current.muted)
                             }
                         }
                     }
