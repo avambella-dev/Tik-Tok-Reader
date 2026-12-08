@@ -2383,11 +2383,18 @@ private fun LiveChatPanel(
     modifier: Modifier = Modifier
 ) {
     val listState = rememberLazyListState()
+    val scrollScope = rememberCoroutineScope()
+    val isAtLatestComment by remember {
+        derivedStateOf {
+            listState.firstVisibleItemIndex == 0 &&
+                listState.firstVisibleItemScrollOffset <= 24
+        }
+    }
 
     LaunchedEffect(liveComments.size) {
-        // Keep the newest message at the bottom without pulling the reader away
-        // when they are manually reviewing older chat messages.
-        if (liveComments.isNotEmpty() && listState.firstVisibleItemIndex <= 1) {
+        // In reverseLayout, item 0 is the newest comment. Follow new messages
+        // only while the reader is already at the latest position.
+        if (liveComments.isNotEmpty() && isAtLatestComment) {
             listState.animateScrollToItem(0)
         }
     }
@@ -2419,13 +2426,16 @@ private fun LiveChatPanel(
                         style = MaterialTheme.typography.bodySmall
                     )
                 } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
-                        state = listState,
-                        reverseLayout = true,
-                        verticalArrangement = Arrangement.spacedBy(9.dp)
+                    Box(
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp)
                     ) {
-                        items(liveComments.asReversed(), key = { it.id }) { comment ->
+                        LazyColumn(
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
+                            state = listState,
+                            reverseLayout = true,
+                            verticalArrangement = Arrangement.spacedBy(9.dp)
+                        ) {
+                            items(liveComments.asReversed(), key = { it.id }) { comment ->
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
                                 color = LocalAppThemeColors.current.panel.copy(alpha = .48f),
@@ -2482,6 +2492,32 @@ private fun LiveChatPanel(
                                     }
                                 }
                             }
+                            }
+                            }
+                        }
+                        if (!isAtLatestComment) {
+                            Surface(
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(10.dp),
+                                onClick = {
+                                    scrollScope.launch { listState.animateScrollToItem(0) }
+                                },
+                                shape = CircleShape,
+                                color = LocalAppThemeColors.current.secondary.copy(alpha = .96f),
+                                contentColor = Color(0xFF10151D),
+                                shadowElevation = 8.dp
+                            ) {
+                                Box(
+                                    modifier = Modifier.size(42.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        Icons.Default.KeyboardArrowDown,
+                                        contentDescription = "Ir al comentario más reciente",
+                                        modifier = Modifier.size(25.dp)
+                                    )
+                                }
                             }
                         }
                     }
