@@ -531,7 +531,7 @@ class TikTokLiveConnector(
                                 userId = user?.long(1)?.takeIf { it != 0L }?.toString().orEmpty(),
                                 giftGroupId = payloadMessage.long(11).takeIf { it != 0L }?.toString().orEmpty(),
                                 giftName = giftName,
-                                giftDiamondValue = payloadMessage.message(15)?.long(2)?.coerceAtLeast(0L) ?: 0L
+                                giftDiamondValue = payloadMessage.message(15)?.long(12)?.coerceAtLeast(0L) ?: 0L
                             )
                         ) == CommentHandlingResult.RETRY
                     }
@@ -554,7 +554,7 @@ class TikTokLiveConnector(
                                 userId = user?.long(1)?.takeIf { it != 0L }?.toString().orEmpty(),
                                 giftGroupId = payloadMessage.long(11).takeIf { it != 0L }?.toString().orEmpty(),
                                 giftName = payloadMessage.message(15)?.string(16)?.trim().orEmpty(),
-                                giftDiamondValue = payloadMessage.message(15)?.long(2)?.coerceAtLeast(0L) ?: 0L
+                                giftDiamondValue = payloadMessage.message(15)?.long(12)?.coerceAtLeast(0L) ?: 0L
                             )
                         )
                     }
