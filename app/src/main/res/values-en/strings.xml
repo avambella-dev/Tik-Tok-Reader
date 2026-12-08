@@ -95,4 +95,22 @@
     <string name="voice_tiktok_desc">TikTok TTS · TikTok voices</string>
     <string name="voice_select_api">SELECT AN API VOICE</string>
     <string name="voice_api_dialog_title">API voices · %1$s</string>
+    <string name="home_control_center">CONTROL CENTER</string>
+    <string name="home_connections">CONNECTIONS</string>
+    <string name="home_platforms">PLATFORMS</string>
+    <string name="home_coming_soon">COMING SOON</string>
+    <string name="home_profiles">YOUR PROFILES</string>
+    <string name="home_switch_account">Switch accounts instantly</string>
+    <string name="home_add_profile_connection">Add a profile from LIVE Connection</string>
+    <string name="home_live_connect">Connect LIVE</string>
+    <string name="home_live_disconnect">Disconnect LIVE</string>
+    <string name="home_tiktok_connection">TikTok LIVE connection</string>
+    <string name="home_search_add_profile">Find and add a profile</string>
+    <string name="home_tiktok_username">TikTok username</string>
+    <string name="home_live_chat">Live chat</string>
+    <string name="panel_volume">Volume</string>
+    <string name="panel_reading_speed">Reading speed</string>
+    <string name="panel_slow">Slow</string>
+    <string name="panel_fast">Fast</string>
+    <string name="panel_test_voice">TEST VOICE</string>
 </resources>
