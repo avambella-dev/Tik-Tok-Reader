@@ -529,7 +529,7 @@ class LiveAutomationTest {
             tracker.render(event, settings)
         )
         tracker.rollbackIfNotQueued(event)
-        val retry = event.copy(detail = "1", receivedAt = 10_001L)
+        val retry = event.copy(receivedAt = 10_001L)
         assertEquals(
             "Gracias por dar me gusta @Astrid, tu apoyo es importante",
             tracker.render(retry, settings)
