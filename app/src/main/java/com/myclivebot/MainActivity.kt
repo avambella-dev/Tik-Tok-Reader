@@ -1179,11 +1179,11 @@ private fun BotApp(
                     if (showComingSoonDialog) {
                         AlertDialog(
                             onDismissRequest = { showComingSoonDialog = false },
-                            title = { Text("Próximamente") },
+                            title = { Text(stringResource(R.string.common_coming_soon)) },
                             text = { Text("La sección $comingSoonSection estará disponible en una próxima actualización.") },
                             confirmButton = {
                                 TextButton(onClick = { showComingSoonDialog = false }) {
-                                    Text("ENTENDIDO")
+                                    Text(stringResource(R.string.common_understood))
                                 }
                             },
                             containerColor = appTheme.panel,
@@ -1243,7 +1243,7 @@ private fun BotApp(
                                         shape = RoundedCornerShape(15.dp)
                                     ) {
                                         Icon(if (voiceMuted) Icons.Default.VolumeOff else Icons.Default.VolumeMute, null)
-                                        Text(if (voiceMuted) "  ACTIVAR VOZ" else "  SILENCIAR VOZ")
+                                        Text(if (voiceMuted) "  " + stringResource(R.string.panel_enable_voice) else "  " + stringResource(R.string.panel_mute_voice))
                                     }
                                     OutlinedButton(
                                         onClick = { onTestVoice(buildReaderSettings()) },
@@ -2660,20 +2660,20 @@ private fun CustomCommandEditor(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        Text("TUS COMANDOS", color = LocalAppThemeColors.current.secondary, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(R.string.command_section_title), color = LocalAppThemeColors.current.secondary, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge)
         OutlinedTextField(
             value = title, onValueChange = { title = it.take(40) },
-            label = { Text("Título del comando") }, modifier = Modifier.fillMaxWidth(),
+            label = { Text(stringResource(R.string.command_field_title)) }, modifier = Modifier.fillMaxWidth(),
             singleLine = true, shape = RoundedCornerShape(14.dp)
         )
         OutlinedTextField(
             value = trigger, onValueChange = { trigger = it.lowercase().filter { ch -> ch.isLetterOrDigit() || ch == '_' || ch == '!' }.take(25) },
-            label = { Text("Activador (ej. !discord)") }, modifier = Modifier.fillMaxWidth(),
+            label = { Text(stringResource(R.string.command_field_trigger)) }, modifier = Modifier.fillMaxWidth(),
             singleLine = true, shape = RoundedCornerShape(14.dp)
         )
         OutlinedTextField(
             value = response, onValueChange = { response = it.take(280) },
-            label = { Text("Respuesta que dirá la voz") }, modifier = Modifier.fillMaxWidth(),
+            label = { Text(stringResource(R.string.command_field_response)) }, modifier = Modifier.fillMaxWidth(),
             minLines = 2, shape = RoundedCornerShape(14.dp)
         )
         if (validation.isNotBlank()) Text(validation, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -2687,7 +2687,7 @@ private fun CustomCommandEditor(
                 val key = trigger.trim()
                 val duplicate = commands.any { it.trigger == key && it.trigger != editingTrigger }
                 if (duplicate) {
-                    validation = "Ya existe un comando con ese activador."
+                    validation = context.getString(R.string.command_duplicate_error)
                 } else {
                     val entry = CustomCommandEntry(title.trim(), key, response.trim())
                     onCommandsChange(commands.filterNot { it.trigger == editingTrigger || it.trigger == key } + entry)
@@ -2697,7 +2697,7 @@ private fun CustomCommandEditor(
         ) {
             Icon(Icons.Default.Save, contentDescription = null)
             Spacer(Modifier.width(8.dp))
-            Text(if (editingTrigger == null) "Guardar comando" else "Guardar cambios")
+            Text(if (editingTrigger == null) stringResource(R.string.command_save) else stringResource(R.string.command_save_changes))
         }
         if (editingTrigger != null) {
             OutlinedButton(
@@ -2706,7 +2706,7 @@ private fun CustomCommandEditor(
             ) {
                 Icon(Icons.Default.Close, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text("Cancelar edición")
+                Text(stringResource(R.string.command_cancel_edit))
             }
         }
         commands.forEach { command ->
@@ -2726,21 +2726,21 @@ private fun CustomCommandEditor(
                             validation = ""
                             editingTrigger = command.trigger
                         }) {
-                            Icon(Icons.Default.Edit, contentDescription = "Editar comando", tint = LocalAppThemeColors.current.secondary)
+                            Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.command_edit), tint = LocalAppThemeColors.current.secondary)
                         }
                         IconButton(onClick = {
                             if (editingTrigger == command.trigger) clearEditor()
                             onCommandsChange(commands.filterNot { it.trigger == command.trigger })
                         }) {
-                            Icon(Icons.Default.DeleteOutline, contentDescription = "Eliminar comando", tint = LocalAppThemeColors.current.muted)
+                            Icon(Icons.Default.DeleteOutline, contentDescription = stringResource(R.string.command_delete), tint = LocalAppThemeColors.current.muted)
                         }
                     }
                     Text(command.response, color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
-        if (commands.isEmpty()) Text("Aún no hay comandos guardados.", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
-        Text("${commands.size}/40 comandos", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.labelSmall)
+        if (commands.isEmpty()) Text(stringResource(R.string.command_empty), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.command_count, commands.size), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.labelSmall)
     }
 }
 
@@ -2774,10 +2774,10 @@ private fun EditableStringList(
                     onItemsChange(items + value)
                     draft = ""
                 }
-            ) { Icon(Icons.Default.Add, contentDescription = "Añadir") }
+            ) { Icon(Icons.Default.Add, contentDescription = stringResource(R.string.command_add)) }
         }
         if (items.isEmpty()) {
-            Text("Todavía no hay elementos en esta lista.", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.command_list_empty), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 items.forEach { item ->
