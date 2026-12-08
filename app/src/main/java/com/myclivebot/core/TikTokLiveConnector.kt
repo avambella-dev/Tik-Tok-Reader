@@ -516,7 +516,7 @@ class TikTokLiveConnector(
                             displayName(user),
                             detail,
                             userId = user?.long(1)?.takeIf { it != 0L }?.toString().orEmpty(),
-                            giftGroupId = payloadMessage.long(3).takeIf { it != 0L }?.toString().orEmpty(),
+                            giftGroupId = payloadMessage.long(11).takeIf { it != 0L }?.toString().orEmpty(),
                             giftName = giftName
                         )
                     )
