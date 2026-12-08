@@ -153,4 +153,14 @@
     <string name="automation_gift_template_placeholder">{user} ने {count} उपहार भेजे</string>
     <string name="automation_gift_template_help">उपलब्ध चर: {user} और {count}। TikTok से प्राप्त दोहराव काउंटर उपयोग होता है।</string>
     <string name="automation_gift_counter_help">अलर्ट केवल Webcast इवेंट में उपलब्ध दोहराव काउंटर का उपयोग करता है। उपहार के नाम या डायमंड मान नहीं गढ़े जाते।</string>
+    <string name="dj_shortcut_play_desc">पहले मेल खाने वाले गाने को खोजकर जोड़ें</string>
+    <string name="dj_shortcut_skip_desc">अगले गाने पर जाएँ · केवल मॉडरेटर</string>
+    <string name="dj_clear_search">खोज परिणाम साफ़ करें</string>
+    <string name="dj_duration_unavailable">अवधि उपलब्ध नहीं है</string>
+    <string name="dj_view_profile">प्रोफ़ाइल देखें</string>
+    <string name="dj_in_studio">आपके स्टूडियो में</string>
+    <string name="dj_youtube_player">आधिकारिक YouTube प्लेयर</string>
+    <string name="dj_hold_drag_reorder">स्थानांतरित करने के लिए दबाकर रखें और खींचें</string>
+    <string name="dj_next_song">अगला गाना</string>
+    <string name="dj_cover_art">${title} का कवर आर्ट</string>
 </resources>
