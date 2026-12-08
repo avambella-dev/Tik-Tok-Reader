@@ -441,7 +441,7 @@ class TikTokLiveConnector(
                                     userId = user?.long(1)?.toString().orEmpty(),
                                     displayName = displayName(user),
                                     text = comment,
-                                    id = messageId.takeIf { it != "0" } ?: UUID.randomUUID().toString(),
+                                    id = deduplicationKey.ifBlank { UUID.randomUUID().toString() },
                                     profileUsername = user?.string(38)?.trim().orEmpty(),
                                     avatarUrl = user?.let { sender ->
                                         sender.message(9)?.strings(1)?.firstOrNull()
