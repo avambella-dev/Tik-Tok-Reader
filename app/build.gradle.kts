@@ -12,8 +12,8 @@ android {
         applicationId = "com.tiktokreader"
         minSdk = 26
         targetSdk = 35
-        versionCode = 37
-        versionName = "0.13.20"
+        versionCode = 38
+        versionName = "0.13.21"
     }
 
     signingConfigs {
