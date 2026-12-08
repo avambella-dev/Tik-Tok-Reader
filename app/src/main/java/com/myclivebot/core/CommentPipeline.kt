@@ -176,69 +176,83 @@ class CommentPipeline(
         return CommentHandlingResult.ACCEPTED
     }
 
-    fun onEvent(event: LiveEvent): Boolean {
+    /** Compatibility helper for callers/tests that only need a queued/not-queued answer. */
+    fun onEvent(event: LiveEvent): Boolean = handleEvent(event) == CommentHandlingResult.ACCEPTED
+
+    /** Distinguishes intentionally filtered events from events that must be retried by TikTok. */
+    fun handleEvent(event: LiveEvent): CommentHandlingResult {
         eventsReceived.incrementAndGet()
-        if (closed) return false
+        if (closed) return CommentHandlingResult.RETRY
         val current = settings.get()
-        val queued = when (event.type) {
-            LiveEventType.FOLLOW -> queueFollow(event, current)
-            LiveEventType.GIFT -> queueGift(event, current)
+        val outcome = when (event.type) {
+            LiveEventType.FOLLOW -> queueFollowResult(event, current)
+            LiveEventType.GIFT -> queueGiftResult(event, current)
             LiveEventType.SHARE -> {
-                val speech = shareAlertTracker.render(event, current).orEmpty()
-                if (speech.isBlank()) false else {
+                val speech = shareAlertTracker.render(event, current)
+                if (speech.isNullOrBlank()) CommentHandlingResult.FILTERED else {
                     val accepted = speechQueue.enqueue(speech, priority = true)
-                    if (accepted) shareAlertTracker.confirmQueued(event)
-                    else shareAlertTracker.rollbackIfNotQueued(event)
-                    accepted
+                    if (accepted) {
+                        shareAlertTracker.confirmQueued(event)
+                        CommentHandlingResult.ACCEPTED
+                    } else {
+                        shareAlertTracker.rollbackIfNotQueued(event)
+                        CommentHandlingResult.RETRY
+                    }
                 }
             }
             LiveEventType.JOIN -> {
-                val speech = if (current.readJoins &&
-                    (!current.joinFollowerOnly || event.isFollower == true)
-                ) {
-                    "@${ChatCommandParser.spokenUsername(event.displayName).removePrefix("@")} se ha unido al live"
-                } else ""
-                speech.isNotBlank() && speechQueue.enqueue(speech, priority = true)
+                if (!current.readJoins || current.joinFollowerOnly && event.isFollower != true) {
+                    CommentHandlingResult.FILTERED
+                } else {
+                    val speech = "@${ChatCommandParser.spokenUsername(event.displayName).removePrefix("@")} se ha unido al live"
+                    if (speechQueue.enqueue(speech, priority = true)) CommentHandlingResult.ACCEPTED
+                    else CommentHandlingResult.RETRY
+                }
             }
             LiveEventType.LIKE -> {
-                val speech = likeAlertTracker.render(event, current).orEmpty()
-                if (speech.isBlank()) false else {
+                val speech = likeAlertTracker.render(event, current)
+                if (speech.isNullOrBlank()) CommentHandlingResult.FILTERED else {
                     val accepted = speechQueue.enqueue(speech, priority = true)
-                    if (accepted) likeAlertTracker.confirmQueued(event)
-                    else likeAlertTracker.rollbackIfNotQueued(event)
-                    accepted
+                    if (accepted) {
+                        likeAlertTracker.confirmQueued(event)
+                        CommentHandlingResult.ACCEPTED
+                    } else {
+                        likeAlertTracker.rollbackIfNotQueued(event)
+                        CommentHandlingResult.RETRY
+                    }
                 }
             }
         }
-        if (queued) eventsQueued.incrementAndGet()
-        return queued
+        if (outcome == CommentHandlingResult.ACCEPTED) eventsQueued.incrementAndGet()
+        return outcome
     }
 
-    private fun queueFollow(event: LiveEvent, current: ReaderSettings): Boolean {
-        if (!current.readFollows) return false
+    private fun queueFollowResult(event: LiveEvent, current: ReaderSettings): CommentHandlingResult {
+        if (!current.readFollows) return CommentHandlingResult.FILTERED
         val name = ChatCommandParser.spokenUsername(event.displayName)
         val key = event.userId.trim().ifBlank { event.displayName.trim().lowercase() }
-        if (key.isBlank()) return false
+        if (key.isBlank()) return CommentHandlingResult.FILTERED
         synchronized(alertLock) {
-            if (closed || pendingFollows.containsKey(key) || announcedFollows.contains(key)) return false
-            // Bound each batch without counting untracked IDs: otherwise duplicate
-            // overflow events can inflate the spoken follower total.
-            if (pendingFollows.size >= MAX_BATCH_USERS) return false
+            if (closed) return CommentHandlingResult.RETRY
+            if (pendingFollows.containsKey(key) || announcedFollows.contains(key)) {
+                return CommentHandlingResult.FILTERED
+            }
+            // A full pending batch is temporary backpressure: let the connector retry this event.
+            if (pendingFollows.size >= MAX_BATCH_USERS) return CommentHandlingResult.RETRY
             pendingFollows[key] = name
-            // Only a genuinely new follower extends the quiet window.
             scheduleFollowFlushLocked(followBatchWindowMs.coerceAtLeast(0L))
         }
-        return true
+        return CommentHandlingResult.ACCEPTED
     }
 
-    private fun queueGift(event: LiveEvent, current: ReaderSettings): Boolean {
-        if (!GiftAlertRules.shouldAnnounce(event, current)) return false
+    private fun queueGiftResult(event: LiveEvent, current: ReaderSettings): CommentHandlingResult {
+        if (!GiftAlertRules.shouldAnnounce(event, current)) return CommentHandlingResult.FILTERED
         val name = ChatCommandParser.spokenUsername(event.displayName)
         val key = event.userId.trim().ifBlank { event.displayName.trim().lowercase() }
-        if (key.isBlank()) return false
+        if (key.isBlank()) return CommentHandlingResult.FILTERED
         val count = GiftAlertRules.repeatCount(event).toLong()
         synchronized(alertLock) {
-            if (closed) return false
+            if (closed) return CommentHandlingResult.RETRY
             val groupId = event.giftGroupId.trim()
             val giftName = event.giftName.trim().ifBlank { "regalo" }
             val batchKey = "$key|" + giftName.lowercase()
@@ -252,8 +266,6 @@ class CommentPipeline(
                     val previousGroupCount = existing.groupCounts[groupId]
                     when {
                         previousGroupCount == null -> {
-                            // Once the per-user combo map is full, ignore unseen combo IDs
-                            // rather than adding counts that could be duplicated by later updates.
                             if (existing.groupCounts.size < MAX_GIFT_GROUPS_PER_USER) {
                                 existing.groupCounts[groupId] = count
                                 existing.count = addGiftCounts(existing.count, count)
@@ -279,11 +291,10 @@ class CommentPipeline(
                 } else pendingGiftOverflowCount + count
                 added = true
             }
-            if (!added) return false
-            // Duplicate cumulative updates for the same combo do not extend the quiet window.
+            if (!added) return CommentHandlingResult.RETRY
             scheduleGiftFlushLocked(giftBatchWindowMs.coerceAtLeast(0L))
         }
-        return true
+        return CommentHandlingResult.ACCEPTED
     }
 
     private fun addGiftCounts(current: Long, increment: Long): Long =

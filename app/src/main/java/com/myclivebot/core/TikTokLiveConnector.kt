@@ -15,6 +15,7 @@ import java.io.IOException
 import java.util.LinkedHashSet
 import java.util.UUID
 import java.util.Locale
+import java.security.MessageDigest
 import java.util.TimeZone
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
@@ -32,7 +33,7 @@ import java.util.zip.GZIPInputStream
 class TikTokLiveConnector(
     private val onComment: (LiveComment) -> CommentHandlingResult,
     private val onStatus: (String) -> Unit,
-    private val onEvent: (LiveEvent) -> Unit = {},
+    private val onEvent: (LiveEvent) -> CommentHandlingResult = { CommentHandlingResult.FILTERED },
     private val cookieFallback: (() -> String)? = null
 ) : Closeable {
 
@@ -419,10 +420,13 @@ class TikTokLiveConnector(
         result.messages(1).forEach { raw ->
             if (raw.bool(6)) return@forEach
             val type = raw.string(1)
-            val payloadMessage = ProtoMessage(raw.bytes(2))
-            val messageId = raw.long(3).toString()
-            if (messageId != "0" && isMessageRemembered(messageId)) return@forEach
+            val rawPayload = raw.bytes(2)
+            val payloadMessage = ProtoMessage(rawPayload)
+            val messageId = raw.long(3)
+            val deduplicationKey = webcastMessageDeduplicationKey(messageId, type, rawPayload)
+            if (deduplicationKey.isNotBlank() && isMessageRemembered(deduplicationKey)) return@forEach
             if (!isSessionActive(sessionId)) return@forEach
+            var retryEvent = false
 
             when (type) {
                 "WebcastChatMessage" -> {
@@ -472,37 +476,43 @@ class TikTokLiveConnector(
                     val userId = user?.long(1)?.takeIf { it != 0L }?.toString().orEmpty()
                     val follower = followerStatus(user)
                     when (payloadMessage.long(4)) {
-                        1L -> if (isSessionActive(sessionId)) onEvent(
-                            LiveEvent(LiveEventType.FOLLOW, userName, userId = userId, isFollower = follower)
-                        )
-                        3L -> if (isSessionActive(sessionId)) onEvent(
-                            LiveEvent(LiveEventType.SHARE, userName, userId = userId, isFollower = follower)
-                        )
+                        1L -> if (isSessionActive(sessionId)) {
+                            retryEvent = deliverEvent(
+                                LiveEvent(LiveEventType.FOLLOW, userName, userId = userId, isFollower = follower)
+                            ) == CommentHandlingResult.RETRY
+                        }
+                        3L -> if (isSessionActive(sessionId)) {
+                            retryEvent = deliverEvent(
+                                LiveEvent(LiveEventType.SHARE, userName, userId = userId, isFollower = follower)
+                            ) == CommentHandlingResult.RETRY
+                        }
                     }
                 }
                 "WebcastMemberMessage" -> {
                     val user = payloadMessage.message(2)
-                    if (user != null && isSessionActive(sessionId)) onEvent(
-                        LiveEvent(
-                            LiveEventType.JOIN,
-                            displayName(user),
-                            userId = user.long(1).takeIf { it != 0L }?.toString().orEmpty(),
-                            isFollower = followerStatus(user)
-                        )
-                    )
+                    if (user != null && isSessionActive(sessionId)) {
+                        retryEvent = deliverEvent(
+                            LiveEvent(
+                                LiveEventType.JOIN,
+                                displayName(user),
+                                userId = user.long(1).takeIf { it != 0L }?.toString().orEmpty(),
+                                isFollower = followerStatus(user)
+                            )
+                        ) == CommentHandlingResult.RETRY
+                    }
                 }
                 "WebcastLikeMessage" -> {
                     val user = payloadMessage.message(5)
                     if (user != null && isSessionActive(sessionId)) {
                         val likesInEvent = payloadMessage.long(2).coerceAtLeast(1L)
-                        onEvent(
+                        retryEvent = deliverEvent(
                             LiveEvent(
                                 LiveEventType.LIKE,
                                 displayName(user),
                                 detail = likesInEvent.toString(),
                                 userId = user.long(1).takeIf { it != 0L }?.toString().orEmpty()
                             )
-                        )
+                        ) == CommentHandlingResult.RETRY
                     }
                 }
                 "WebcastGiftMessage" -> {
@@ -510,24 +520,31 @@ class TikTokLiveConnector(
                     val repeatCount = payloadMessage.long(5).coerceAtLeast(1L)
                     val detail = if (repeatCount > 1L) "x$repeatCount" else ""
                     val giftName = payloadMessage.message(15)?.string(16)?.trim().orEmpty()
-                    if (isSessionActive(sessionId)) onEvent(
-                        LiveEvent(
-                            LiveEventType.GIFT,
-                            displayName(user),
-                            detail,
-                            userId = user?.long(1)?.takeIf { it != 0L }?.toString().orEmpty(),
-                            giftGroupId = payloadMessage.long(11).takeIf { it != 0L }?.toString().orEmpty(),
-                            giftName = giftName
-                        )
-                    )
+                    if (isSessionActive(sessionId)) {
+                        retryEvent = deliverEvent(
+                            LiveEvent(
+                                LiveEventType.GIFT,
+                                displayName(user),
+                                detail,
+                                userId = user?.long(1)?.takeIf { it != 0L }?.toString().orEmpty(),
+                                giftGroupId = payloadMessage.long(11).takeIf { it != 0L }?.toString().orEmpty(),
+                                giftName = giftName
+                            )
+                        ) == CommentHandlingResult.RETRY
+                    }
                 }
             }
 
-            // Only mark a message after its processing outcome is durable/accepted.
-            if (messageId != "0") rememberMessage(messageId)
+            // Only mark events after the pipeline accepted or intentionally filtered them.
+            // A full speech queue leaves the message unseen so a retransmitted frame can retry it.
+            if (retryEvent) shouldAcknowledge = false
+            else if (deduplicationKey.isNotBlank()) rememberMessage(deduplicationKey)
         }
         return shouldAcknowledge
     }
+
+    private fun deliverEvent(event: LiveEvent): CommentHandlingResult =
+        runCatching { onEvent(event) }.getOrElse { CommentHandlingResult.RETRY }
 
     @Synchronized
     private fun isMessageRemembered(id: String): Boolean = seenIds.contains(id)
@@ -751,4 +768,13 @@ private fun readProtoVarint(bytes: ByteArray, start: Int): Pair<Long, Int> {
         shift += 7
     }
     throw IOException("Invalid or truncated protobuf varint")
+}
+
+
+/** Stable per-message identity: the transport ID alone can collide across distinct payloads. */
+internal fun webcastMessageDeduplicationKey(messageId: Long, type: String, payload: ByteArray): String {
+    if (messageId == 0L) return ""
+    val digest = MessageDigest.getInstance("SHA-256").digest(payload)
+        .joinToString("") { byte -> "%02x".format(byte) }
+    return "$messageId:$type:$digest"
 }
