@@ -12,7 +12,12 @@ data class LiveRankEntry(
 data class LiveSessionStatsSnapshot(
     val topDonors: List<LiveRankEntry>,
     val topLikes: List<LiveRankEntry>,
-    val totalLikes: Long
+    val totalLikes: Long,
+    val commentsReceived: Long = 0L,
+    val newFollowers: Long = 0L,
+    val shares: Long = 0L,
+    val totalDiamonds: Long = 0L,
+    val recentFollowers: List<String> = emptyList()
 )
 
 /**
@@ -27,6 +32,11 @@ class LiveSessionStats {
     private val likes = LinkedHashMap<String, UserTotal>()
     private val giftCombos = LinkedHashMap<String, GiftCombo>()
     private var totalLikes = 0L
+    private var commentsReceived = 0L
+    private var shares = 0L
+    private var totalDiamonds = 0L
+    private val followerIds = LinkedHashMap<String, String>()
+    private val recentFollowers = ArrayList<String>()
 
     companion object {
         private const val MAX_TRACKED_GIFT_COMBOS = 20_000
@@ -38,6 +48,16 @@ class LiveSessionStats {
         likes.clear()
         giftCombos.clear()
         totalLikes = 0L
+        commentsReceived = 0L
+        shares = 0L
+        totalDiamonds = 0L
+        followerIds.clear()
+        recentFollowers.clear()
+    }
+
+    @Synchronized
+    fun recordComment() {
+        commentsReceived = safeAdd(commentsReceived, 1L)
     }
 
     @Synchronized
@@ -48,6 +68,17 @@ class LiveSessionStats {
         if (key.isBlank()) return
 
         when (event.type) {
+            LiveEventType.FOLLOW -> {
+                if (followerIds.putIfAbsent(key, displayName) == null) {
+                    recentFollowers.add(0, displayName)
+                    while (recentFollowers.size > 10) recentFollowers.removeAt(recentFollowers.lastIndex)
+                    while (followerIds.size > 20_000) {
+                        val iterator = followerIds.keys.iterator()
+                        if (iterator.hasNext()) { iterator.next(); iterator.remove() } else break
+                    }
+                }
+            }
+            LiveEventType.SHARE -> shares = safeAdd(shares, 1L)
             LiveEventType.GIFT -> {
                 val unitDiamonds = event.giftDiamondValue.coerceAtLeast(0L)
                 if (unitDiamonds <= 0L) return
@@ -76,7 +107,10 @@ class LiveSessionStats {
                         0L
                     }
                 }
-                if (increment > 0L) addTo(donors, key, displayName, increment)
+                if (increment > 0L) {
+                    addTo(donors, key, displayName, increment)
+                    totalDiamonds = safeAdd(totalDiamonds, increment)
+                }
             }
             LiveEventType.LIKE -> {
                 val increment = event.likeCount.coerceAtLeast(0L)
@@ -98,7 +132,12 @@ class LiveSessionStats {
         return LiveSessionStatsSnapshot(
             topDonors = ranked(donors),
             topLikes = ranked(likes),
-            totalLikes = totalLikes
+            totalLikes = totalLikes,
+            commentsReceived = commentsReceived,
+            newFollowers = followerIds.size.toLong(),
+            shares = shares,
+            totalDiamonds = totalDiamonds,
+            recentFollowers = recentFollowers.toList()
         )
     }
 
