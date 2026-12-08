@@ -34,4 +34,20 @@
     <string name="settings_clear_cache">CACHE LEEREN</string>
     <string name="settings_cache_cleared">Temporärer Cache geleert.</string>
     <string name="settings_cache_failed">Cache konnte nicht vollständig geleert werden: %1$s</string>
+    <string name="settings_updater_title">App aktualisieren</string>
+    <string name="settings_updater_desc">Lade die neueste offizielle Version von Tik Tok Reader herunter</string>
+    <string name="settings_updates_label">UPDATES</string>
+    <string name="settings_auto_update">Beim Start nach Updates suchen</string>
+    <string name="settings_check_updates">NACH UPDATES SUCHEN</string>
+    <string name="settings_diagnostics_label">DIAGNOSE</string>
+    <string name="settings_diagnostics_desc">Teile das aktuelle App-Protokoll und Geräteinformationen</string>
+    <string name="settings_export_diagnostics">DIAGNOSEBERICHT EXPORTIEREN</string>
+    <string name="settings_live_reading_title">Vorlesen und Moderation</string>
+    <string name="settings_live_reading_desc">Lege fest, welche Inhalte in Sprache umgewandelt werden</string>
+    <string name="settings_chat_automation_title">Chat-Automatisierungen</string>
+    <string name="settings_chat_automation_desc">Lokale Befehle, Begrüßungen und erweiterte Hinweise</string>
+    <string name="settings_voice_provider_title">Sprachanbieter</string>
+    <string name="settings_voice_provider_desc">Wähle die Engine zum Vorlesen der Kommentare</string>
+    <string name="settings_panel_title">PANEL</string>
+    <string name="settings_panel_desc">Wiedergabesteuerung</string>
 </resources>
