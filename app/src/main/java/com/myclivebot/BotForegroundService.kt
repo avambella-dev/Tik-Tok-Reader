@@ -8,7 +8,6 @@ import android.content.Intent
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
-import android.os.SystemClock
 import android.provider.Settings
 import com.myclivebot.core.CommentFilter
 import com.myclivebot.core.CommentPipeline
@@ -116,7 +115,6 @@ class BotForegroundService : Service() {
     private var liveSessionStats: LiveSessionStats? = null
     @Volatile private var lastKnownStatus: String = "Detenido"
     @Volatile private var lastStatsPublishAt: Long = 0L
-    @Volatile private var lastPanelStatsPublishAt: Long = 0L
     private var isolatedVoiceTests = 0
     private val liveSessionGeneration = AtomicLong(0L)
     private val commentSideEffectLock = Any()
@@ -157,7 +155,7 @@ class BotForegroundService : Service() {
                 pipeline?.close()
                 pipeline = null
                 liveSessionStats = null
-                publishPanelStats(force = true)
+                publishPanelStats()
                 activeSettings = null
                 updateStatus("Detenido")
                 speechQueue?.close()
@@ -414,10 +412,7 @@ class BotForegroundService : Service() {
         }
     }
 
-    private fun publishPanelStats(force: Boolean = false) {
-        val now = SystemClock.elapsedRealtime()
-        if (!force && now - lastPanelStatsPublishAt < 250L) return
-        lastPanelStatsPublishAt = now
+    private fun publishPanelStats() {
         val snapshot = liveSessionStats?.snapshot()
         val payload = JSONObject()
             .put("totalLikes", snapshot?.totalLikes ?: 0L)
