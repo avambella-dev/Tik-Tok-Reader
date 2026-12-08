@@ -95,4 +95,22 @@
     <string name="voice_tiktok_desc">TikTok TTS · أصوات TikTok</string>
     <string name="voice_select_api">اختر صوت API</string>
     <string name="voice_api_dialog_title">أصوات API · %1$s</string>
+    <string name="home_control_center">مركز التحكم</string>
+    <string name="home_connections">الاتصالات</string>
+    <string name="home_platforms">المنصات</string>
+    <string name="home_coming_soon">قريبًا</string>
+    <string name="home_profiles">ملفاتك الشخصية</string>
+    <string name="home_switch_account">بدّل الحسابات فورًا</string>
+    <string name="home_add_profile_connection">أضف ملفًا شخصيًا من اتصال LIVE</string>
+    <string name="home_live_connect">اتصال LIVE</string>
+    <string name="home_live_disconnect">قطع اتصال LIVE</string>
+    <string name="home_tiktok_connection">اتصال TikTok LIVE</string>
+    <string name="home_search_add_profile">ابحث عن ملف شخصي وأضفه</string>
+    <string name="home_tiktok_username">اسم مستخدم TikTok</string>
+    <string name="home_live_chat">الدردشة المباشرة</string>
+    <string name="panel_volume">مستوى الصوت</string>
+    <string name="panel_reading_speed">سرعة القراءة</string>
+    <string name="panel_slow">بطيء</string>
+    <string name="panel_fast">سريع</string>
+    <string name="panel_test_voice">اختبار الصوت</string>
 </resources>
