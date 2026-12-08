@@ -34,4 +34,20 @@
     <string name="settings_clear_cache">कैश साफ़ करें</string>
     <string name="settings_cache_cleared">अस्थायी कैश साफ़ किया गया।</string>
     <string name="settings_cache_failed">कैश साफ़ करना पूरा नहीं हो सका: %1$s</string>
+    <string name="settings_updater_title">ऐप अपडेट करें</string>
+    <string name="settings_updater_desc">Tik Tok Reader का नवीनतम आधिकारिक संस्करण डाउनलोड करें</string>
+    <string name="settings_updates_label">अपडेट</string>
+    <string name="settings_auto_update">शुरू होने पर अपडेट जांचें</string>
+    <string name="settings_check_updates">अपडेट जांचें</string>
+    <string name="settings_diagnostics_label">डायग्नोस्टिक्स</string>
+    <string name="settings_diagnostics_desc">ऐप का हालिया लॉग और डिवाइस जानकारी साझा करें</string>
+    <string name="settings_export_diagnostics">डायग्नोस्टिक रिपोर्ट निर्यात करें</string>
+    <string name="settings_live_reading_title">पढ़ना और मॉडरेशन</string>
+    <string name="settings_live_reading_desc">चुनें कि कौन-सी सामग्री आवाज़ में बदली जाए</string>
+    <string name="settings_chat_automation_title">चैट ऑटोमेशन</string>
+    <string name="settings_chat_automation_desc">स्थानीय कमांड, स्वागत संदेश और उन्नत अलर्ट</string>
+    <string name="settings_voice_provider_title">वॉइस प्रदाता</string>
+    <string name="settings_voice_provider_desc">टिप्पणियां पढ़ने वाला इंजन चुनें</string>
+    <string name="settings_panel_title">पैनल</string>
+    <string name="settings_panel_desc">प्लेबैक नियंत्रण</string>
 </resources>
