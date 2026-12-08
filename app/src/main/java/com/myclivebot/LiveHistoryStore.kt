@@ -68,7 +68,7 @@ class LiveHistoryStore(context: Context) {
             fun encode(entries: List<HistoryRankEntry>): JSONArray = JSONArray().also { values ->
                 entries.forEach { entry -> values.put(JSONObject().put("name", entry.displayName).put("total", entry.total)) }
             }
-            val followers = JSONArray().also { values -> session.recentFollowers.forEach(values::put) }
+            val followers = JSONArray().also { values -> session.recentFollowers.forEach { values.put(it) } }
             array.put(
                 JSONObject()
                     .put("startedAt", session.startedAt)
