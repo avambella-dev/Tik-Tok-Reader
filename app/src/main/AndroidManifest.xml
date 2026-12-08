@@ -10,6 +10,7 @@
         android:name=".TikTokReaderApplication"
         android:allowBackup="false"
         android:label="Tik Tok Reader"
+        android:localeConfig="@xml/locales_config"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/Theme.TikLBot.Starting"
