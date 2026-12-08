@@ -19,6 +19,7 @@ import com.myclivebot.core.EdgeTtsVoiceCatalog
 import com.myclivebot.core.TikTokTtsVoiceCatalog
 import com.myclivebot.core.LocalBridgeServer
 import com.myclivebot.core.LiveComment
+import com.myclivebot.core.LiveSessionStats
 import com.myclivebot.core.DjMusicController
 import com.myclivebot.core.PiperSpeechEngine
 import com.myclivebot.core.PiperVoiceCatalog
@@ -33,6 +34,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import org.json.JSONArray
 import java.util.LinkedHashSet
 import java.util.concurrent.atomic.AtomicLong
 
@@ -44,6 +46,8 @@ class BotForegroundService : Service() {
         const val ACTION_UPDATE_SETTINGS = "com.myclivebot.UPDATE_SETTINGS"
         const val ACTION_SKIP_COMMENT = "com.myclivebot.SKIP_COMMENT"
         const val ACTION_COMMENT_SKIPPED = "com.myclivebot.COMMENT_SKIPPED"
+        const val ACTION_PANEL_STATS = "com.myclivebot.PANEL_STATS"
+        const val EXTRA_PANEL_STATS = "panel_live_stats"
         const val ACTION_SET_MUTE = "com.myclivebot.SET_MUTE"
         const val EXTRA_MUTED = "voice_muted"
         const val ACTION_STATUS = "com.myclivebot.STATUS"
@@ -108,6 +112,7 @@ class BotForegroundService : Service() {
     private var activeSettings: ReaderSettings? = null
     @Volatile private var voiceMuted: Boolean = false
     private var pipeline: CommentPipeline? = null
+    private var liveSessionStats: LiveSessionStats? = null
     @Volatile private var lastKnownStatus: String = "Detenido"
     @Volatile private var lastStatsPublishAt: Long = 0L
     private var isolatedVoiceTests = 0
@@ -149,6 +154,8 @@ class BotForegroundService : Service() {
                 releaseLiveWakeLock()
                 pipeline?.close()
                 pipeline = null
+                liveSessionStats = null
+                publishPanelStats()
                 activeSettings = null
                 updateStatus("Detenido")
                 speechQueue?.close()
@@ -191,6 +198,7 @@ class BotForegroundService : Service() {
                 sendBroadcast(Intent(ACTION_STATUS).setPackage(packageName)
                     .putExtra(EXTRA_STATUS, status)
                     .putExtra(EXTRA_MUTED, voiceMuted))
+                publishPanelStats()
                 if (activeSettings == null && isolatedVoiceTests == 0) stopSelf(startId)
             }
 
@@ -353,6 +361,8 @@ class BotForegroundService : Service() {
         }
         val livePipeline = CommentPipeline(CommentFilter(), speechQueue!!, settings)
         pipeline = livePipeline
+        liveSessionStats = LiveSessionStats()
+        publishPanelStats()
         val liveConnector = TikTokLiveConnector(
             onComment = { comment ->
                 if (liveSessionGeneration.get() != sessionToken) {
@@ -382,7 +392,11 @@ class BotForegroundService : Service() {
             onEvent = { event ->
                 livePipeline.handleEvent(event).also { publishLiveStatsIfDue() }
             },
-            cookieFallback = { TikTokWebViewCookieProvider(this).acquireTtwid() }
+            cookieFallback = { TikTokWebViewCookieProvider(this).acquireTtwid() },
+            onStatsEvent = { event ->
+                liveSessionStats?.record(event)
+                publishPanelStats()
+            }
         )
         connector = liveConnector
         serviceScope.launch(Dispatchers.IO) {
@@ -394,6 +408,30 @@ class BotForegroundService : Service() {
                     .onFailure { updateStatus("No se pudo conectar: ${it.message ?: "error desconocido"}") }
             }
         }
+    }
+
+    private fun publishPanelStats() {
+        val snapshot = liveSessionStats?.snapshot()
+        val payload = JSONObject()
+            .put("totalLikes", snapshot?.totalLikes ?: 0L)
+        fun encode(entries: List<com.myclivebot.core.LiveRankEntry>): JSONArray {
+            val array = JSONArray()
+            entries.forEach { entry ->
+                array.put(
+                    JSONObject()
+                        .put("userId", entry.userId)
+                        .put("displayName", entry.displayName)
+                        .put("total", entry.total)
+                )
+            }
+            return array
+        }
+        payload.put("topDonors", encode(snapshot?.topDonors.orEmpty()))
+        payload.put("topLikes", encode(snapshot?.topLikes.orEmpty()))
+        sendBroadcast(
+            Intent(ACTION_PANEL_STATS).setPackage(packageName)
+                .putExtra(EXTRA_PANEL_STATS, payload.toString())
+        )
     }
 
     private fun ensureSpeechQueue(capacity: Int, settings: ReaderSettings) {
