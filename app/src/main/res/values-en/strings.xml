@@ -56,7 +56,7 @@
     <string name="live_only_username">Read name only (skip comments)</string>
     <string name="live_ignore_emojis">Ignore emojis</string>
     <string name="live_ignore_symbols">Ignore symbols and punctuation</string>
-    <string name="live_followers_only">Read followers' comments only</string>
+    <string name="live_followers_only">Read comments from followers only</string>
     <string name="live_alert_follows">Announce new followers</string>
     <string name="live_alert_gifts">Announce gifts received</string>
     <string name="live_activity_alerts">ACTIVITY ALERTS</string>
