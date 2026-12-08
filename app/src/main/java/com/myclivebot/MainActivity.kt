@@ -2864,109 +2864,131 @@ private fun InitialSetupDialog(onFinish: () -> Unit) {
             shadowElevation = 0.dp
         ) {
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp, vertical = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                Modifier.fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(horizontal = 24.dp)
             ) {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    AsyncImage(
-                        model = "https://avatars.githubusercontent.com/u/319782514?v=4",
-                        contentDescription = "Avatar de GitHub avambella-dev",
-                        modifier = Modifier.size(82.dp).clip(CircleShape)
-                            .border(2.dp, Brush.linearGradient(listOf(Color(0xFF64D9C5), Color(0xFF75A9FF))), CircleShape),
-                        contentScale = androidx.compose.ui.layout.ContentScale.Crop
-                    )
-                }
-                var greetingVisible by remember { mutableStateOf(false) }
-                var soyVisible by remember { mutableStateOf(false) }
-                var nameVisibleChars by remember { mutableStateOf(0) }
-                val welcomeName = "A. Vambella Dev"
-                LaunchedEffect(Unit) {
-                    delay(70)
-                    greetingVisible = true
-                    delay(320)
-                    soyVisible = true
-                    for (index in 1..welcomeName.length) {
-                        nameVisibleChars = index
-                        delay(65)
+                Column(
+                    Modifier.weight(1f).fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(top = 16.dp, bottom = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        AsyncImage(
+                            model = "https://avatars.githubusercontent.com/u/319782514?v=4",
+                            contentDescription = "Avatar de GitHub avambella-dev",
+                            modifier = Modifier.size(76.dp).clip(CircleShape)
+                                .border(2.dp, Brush.linearGradient(listOf(Color(0xFF64D9C5), Color(0xFF75A9FF))), CircleShape),
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                        )
                     }
-                }
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text(
-                        text = if (greetingVisible) "Hola," else " ",
-                        color = Color(0xFF8DE5D5),
-                        fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.titleLarge,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    var greetingVisible by remember { mutableStateOf(false) }
+                    var soyVisible by remember { mutableStateOf(false) }
+                    var nameVisibleChars by remember { mutableStateOf(0) }
+                    val welcomeName = "A. Vambella Dev"
+                    LaunchedEffect(Unit) {
+                        delay(70)
+                        greetingVisible = true
+                        delay(320)
+                        soyVisible = true
+                        for (index in 1..welcomeName.length) {
+                            nameVisibleChars = index
+                            delay(65)
+                        }
+                    }
+                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(
+                            text = if (greetingVisible) "Hola," else " ",
+                            color = Color(0xFF8DE5D5),
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleLarge,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (soyVisible) {
+                                Text(
+                                    "Soy ",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.SemiBold,
+                                    style = MaterialTheme.typography.headlineSmall
+                                )
+                                Text(
+                                    welcomeName.take(nameVisibleChars),
+                                    color = Color.White,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                        Text("Bienvenido a Tik Tok Reader", color = Color(0xFF8DE5D5), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            "Vamos a preparar tu teléfono para mantener la lectura LIVE estable, incluso cuando la pantalla esté apagada.",
+                            color = Color(0xFFADB8C7), style = MaterialTheme.typography.bodySmall,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                    }
+                    HorizontalDivider(color = Color.White.copy(alpha = .10f))
+                    Text("CONFIGURACIÓN INICIAL", color = Color(0xFF8DE5D5), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium, letterSpacing = 1.1.sp)
+                    InitialSetupRow(
+                        icon = Icons.Default.Notifications,
+                        title = "Notificaciones",
+                        description = "Permite ver el estado del servicio mientras Tik Tok Reader funciona.",
+                        status = if (notificationsGranted) "Configurado" else "Pendiente",
+                        complete = notificationsGranted,
+                        actionLabel = "ABRIR",
+                        onClick = { openInitialSetupSettings(context, Settings.ACTION_APP_NOTIFICATION_SETTINGS) }
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (soyVisible) {
+                    InitialSetupRow(
+                        icon = Icons.Default.Settings,
+                        title = "Actividad en segundo plano",
+                        description = "Revisa los ajustes de batería y selecciona 'Sin restricciones' o permite la actividad en segundo plano. El modo Ahorro/Optimizado no se marca como permiso activo.",
+                        status = if (backgroundAllowed) "Sin restricciones" else "Ahorro o restricción activa",
+                        complete = backgroundAllowed,
+                        actionLabel = "ABRIR AJUSTES",
+                        onClick = { openInitialSetupSettings(context, Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }
+                    )
+                    Surface(color = Color.White.copy(alpha = .045f), shape = RoundedCornerShape(16.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+                            Icon(Icons.Default.Info, contentDescription = null, tint = Color(0xFF8DE5D5), modifier = Modifier.size(19.dp))
                             Text(
-                                "Soy ",
-                                color = Color.White,
-                                fontWeight = FontWeight.SemiBold,
-                                style = MaterialTheme.typography.headlineSmall
-                            )
-                            Text(
-                                welcomeName.take(nameVisibleChars),
-                                color = Color.White,
-                                fontWeight = FontWeight.ExtraBold,
-                                style = MaterialTheme.typography.headlineSmall,
-                                maxLines = 1
+                                "Después, vuelve a Home, selecciona tu perfil de TikTok y pulsa Iniciar LIVE. En algunos teléfonos también existe un ajuste de inicio automático del fabricante.",
+                                color = Color(0xFFADB8C7), style = MaterialTheme.typography.bodySmall
                             )
                         }
                     }
-                    Text("Bienvenido a Tik Tok Reader", color = Color(0xFF8DE5D5), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        "Vamos a preparar tu teléfono para mantener la lectura LIVE estable, incluso cuando la pantalla esté apagada.",
-                        color = Color(0xFFADB8C7), style = MaterialTheme.typography.bodySmall,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                    )
                 }
-                HorizontalDivider(color = Color.White.copy(alpha = .10f))
-                Text("CONFIGURACIÓN INICIAL", color = Color(0xFF8DE5D5), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium, letterSpacing = 1.1.sp)
-                InitialSetupRow(
-                    icon = Icons.Default.Notifications,
-                    title = "Notificaciones",
-                    description = "Permite ver el estado del servicio mientras Tik Tok Reader funciona.",
-                    status = if (notificationsGranted) "Configurado" else "Pendiente",
-                    complete = notificationsGranted,
-                    actionLabel = "ABRIR",
-                    onClick = { openInitialSetupSettings(context, Settings.ACTION_APP_NOTIFICATION_SETTINGS) }
-                )
-                InitialSetupRow(
-                    icon = Icons.Default.Settings,
-                    title = "Actividad en segundo plano",
-                    description = "Revisa los ajustes de batería y selecciona 'Sin restricciones' o permite la actividad en segundo plano. El modo Ahorro/Optimizado no se marca como permiso activo.",
-                    status = if (backgroundAllowed) "Sin restricciones" else "Ahorro o restricción activa",
-                    complete = backgroundAllowed,
-                    actionLabel = "ABRIR AJUSTES",
-                    onClick = { openInitialSetupSettings(context, Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }
-                )
-                Surface(color = Color.White.copy(alpha = .045f), shape = RoundedCornerShape(16.dp)) {
-                    Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
-                        Icon(Icons.Default.Info, contentDescription = null, tint = Color(0xFF8DE5D5), modifier = Modifier.size(19.dp))
-                        Text(
-                            "Después, vuelve a Home, selecciona tu perfil de TikTok y pulsa Iniciar LIVE. En algunos teléfonos también existe un ajuste de inicio automático del fabricante.",
-                            color = Color(0xFFADB8C7), style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                }
-                Button(
-                    onClick = onFinish,
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
-                    shape = RoundedCornerShape(15.dp)
+                Column(
+                    Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
-                    Text("LISTO, CONTINUAR", fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.width(8.dp))
-                    Icon(Icons.Default.ArrowForward, contentDescription = null)
-                }
-                TextButton(onClick = onFinish, modifier = Modifier.fillMaxWidth()) {
-                    Text("CONFIGURAR MÁS TARDE", color = Color(0xFFADB8C7))
+                    Button(
+                        onClick = onFinish,
+                        modifier = Modifier.fillMaxWidth().height(54.dp),
+                        shape = RoundedCornerShape(17.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF16A34A),
+                            contentColor = Color.White
+                        ),
+                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp, pressedElevation = 1.dp)
+                    ) {
+                        Text("LISTO, CONTINUAR", fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.width(8.dp))
+                        Icon(Icons.Default.ArrowForward, contentDescription = null)
+                    }
+                    TextButton(
+                        onClick = onFinish,
+                        modifier = Modifier.fillMaxWidth().height(44.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFB8C4D1))
+                    ) {
+                        Text("CONFIGURAR MÁS TARDE", fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
         }
