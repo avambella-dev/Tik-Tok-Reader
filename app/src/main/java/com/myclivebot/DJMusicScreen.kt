@@ -244,7 +244,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text("DJ MUSIC", color = palette.secondary, style = MaterialTheme.typography.labelMedium)
-                            Text(stringResource(R.string.dj_studio_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis
+                            Text(stringResource(R.string.dj_studio_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                             Text(stringResource(R.string.dj_studio_subtitle), color = palette.muted, style = MaterialTheme.typography.bodySmall)
                         }
                         Box {
