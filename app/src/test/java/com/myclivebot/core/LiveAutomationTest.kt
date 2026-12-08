@@ -325,16 +325,46 @@ class LiveAutomationTest {
             giftBatchWindowMs = 150L
         )
         try {
-            assertTrue(pipeline.onEvent(LiveEvent(LiveEventType.GIFT, "Ana", "x2", userId = "g1", giftName = "Rosa")))
-            assertTrue(pipeline.onEvent(LiveEvent(LiveEventType.GIFT, "Ana", "x1", userId = "g1", giftName = "Rosa")))
-            assertTrue(pipeline.onEvent(LiveEvent(LiveEventType.GIFT, "Ana", "x1", userId = "g1", giftName = "Galaxia")))
-            assertTrue(pipeline.onEvent(LiveEvent(LiveEventType.GIFT, "Luis", "x1", userId = "g2", giftName = "Galaxia")))
+            assertTrue(pipeline.onEvent(LiveEvent(LiveEventType.GIFT, "Ana", "x2", userId = "g1", giftGroupId = "combo-rosa", giftName = "Rosa")))
+            assertTrue(pipeline.onEvent(LiveEvent(LiveEventType.GIFT, "Ana", "x3", userId = "g1", giftGroupId = "combo-rosa", giftName = "Rosa")))
+            assertTrue(pipeline.onEvent(LiveEvent(LiveEventType.GIFT, "Ana", "x1", userId = "g1", giftGroupId = "combo-galaxia-ana", giftName = "Galaxia")))
+            assertTrue(pipeline.onEvent(LiveEvent(LiveEventType.GIFT, "Luis", "x1", userId = "g2", giftGroupId = "combo-galaxia-luis", giftName = "Galaxia")))
             assertTrue(spoken.isEmpty())
             assertTrue(latch.await(2, TimeUnit.SECONDS))
             assertEquals(
                 "Ana te ha enviado 3 Rositas. Ana te ha enviado una Galaxia. Luis te ha enviado una Galaxia.",
                 spoken.single()
             )
+        } finally {
+            pipeline.close()
+            queue.close()
+            scope.cancel()
+        }
+    }
+
+    @Test fun standaloneSingleGiftIsAnnouncedImmediatelyWithoutWaitingForComboWindow() {
+        val spoken = Collections.synchronizedList(mutableListOf<String>())
+        val latch = CountDownLatch(1)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val engine = object : SpeechEngine {
+            override suspend fun initialize() = Unit
+            override suspend fun speak(text: String) {
+                spoken += text
+                latch.countDown()
+            }
+            override suspend fun stop() = Unit
+        }
+        val queue = SpeechQueueWorker(engine, scope, capacity = 4)
+        val pipeline = CommentPipeline(
+            CommentFilter(), queue, ReaderSettings(readGifts = true),
+            giftBatchWindowMs = 60_000L
+        )
+        try {
+            assertTrue(pipeline.onEvent(
+                LiveEvent(LiveEventType.GIFT, "Erika", "x1", userId = "single-gift", giftName = "Rose")
+            ))
+            assertTrue(latch.await(2, TimeUnit.SECONDS))
+            assertEquals(listOf("Erika te ha enviado una Rosita."), spoken.toList())
         } finally {
             pipeline.close()
             queue.close()

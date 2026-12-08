@@ -297,7 +297,9 @@ class CommentPipeline(
                 return if (duplicateCumulativeUpdate) CommentHandlingResult.FILTERED
                 else CommentHandlingResult.RETRY
             }
-            scheduleGiftFlushLocked(giftBatchWindowMs.coerceAtLeast(0L))
+            // A gift without a combo/group ID is a standalone gift: announce it immediately.
+            // Combo gifts keep a short quiet window so cumulative repeat updates can be counted together.
+            scheduleGiftFlushLocked(if (groupId.isBlank()) 0L else giftBatchWindowMs.coerceAtLeast(0L))
         }
         return CommentHandlingResult.ACCEPTED
     }

@@ -581,7 +581,7 @@ private fun BotApp(
             .putString("selected_profile", nextSelected)
             .apply()
     }
-    var readUsername by remember { mutableStateOf(prefs.getBoolean("read_username", false)) }
+    var readUsername by remember { mutableStateOf(prefs.getBoolean("read_username", true)) }
     var readAccountUsername by remember { mutableStateOf(prefs.getBoolean("read_account_username", true)) }
     var onlyUsername by remember { mutableStateOf(prefs.getBoolean("only_username", false)) }
     var ignoreEmojis by remember { mutableStateOf(prefs.getBoolean("ignore_emojis", true)) }
