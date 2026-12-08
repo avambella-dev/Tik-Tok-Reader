@@ -113,4 +113,21 @@
     <string name="panel_slow">遅い</string>
     <string name="panel_fast">速い</string>
     <string name="panel_test_voice">音声をテスト</string>
+    <string name="dj_studio_title">あなたのミュージックスタジオ</string>
+    <string name="dj_studio_subtitle">YouTube・LIVE用の音楽</string>
+    <string name="dj_access_label">アクセス</string>
+    <string name="dj_access_all">全員</string>
+    <string name="dj_access_followers">フォロワーのみ</string>
+    <string name="dj_access_moderators">モデレーターのみ</string>
+    <string name="dj_quick_commands">クイックコマンド</string>
+    <string name="dj_live_label">LIVE</string>
+    <string name="dj_search_youtube">YouTubeで検索</string>
+    <string name="dj_search_question">何を聴きたいですか？</string>
+    <string name="dj_search_placeholder">アーティスト、曲名、YouTubeリンク</string>
+    <string name="dj_youtube_library">YouTubeライブラリ</string>
+    <string name="dj_discover_songs">曲を見つける</string>
+    <string name="dj_choose_track">曲を選んでスタジオに追加</string>
+    <string name="dj_searching_tracks">曲、サムネイル、アーティストのプロフィールを検索中…</string>
+    <string name="dj_empty_search_title">次の曲はここから</string>
+    <string name="dj_empty_search_desc">曲名やアーティストで検索するか、YouTubeリンクを貼り付けてください。</string>
 </resources>
