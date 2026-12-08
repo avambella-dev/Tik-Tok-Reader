@@ -666,7 +666,7 @@ class TikTokLiveConnector(
         currentRoomId = null
         currentTtwid = null
         seenIds.clear()
-        seenStatsIds.clear()
+        synchronized(seenStatsIds) { seenStatsIds.clear() }
     }
 
     override fun close() = disconnect()
