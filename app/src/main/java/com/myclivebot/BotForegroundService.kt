@@ -394,8 +394,10 @@ class BotForegroundService : Service() {
             },
             cookieFallback = { TikTokWebViewCookieProvider(this).acquireTtwid() },
             onStatsEvent = { event ->
-                liveSessionStats?.record(event)
-                publishPanelStats()
+                if (liveSessionGeneration.get() == sessionToken) {
+                    liveSessionStats?.record(event)
+                    publishPanelStats()
+                }
             }
         )
         connector = liveConnector
