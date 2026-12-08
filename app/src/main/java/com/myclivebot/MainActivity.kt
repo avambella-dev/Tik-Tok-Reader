@@ -1026,8 +1026,8 @@ private fun BotApp(
                                             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Text("CONEXIONES", modifier = Modifier.weight(1f), color = appTheme.secondary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium, letterSpacing = 1.sp)
-                                            Text("PLATAFORMAS", color = appTheme.muted, style = MaterialTheme.typography.labelSmall)
+                                            Text(stringResource(R.string.home_connections), modifier = Modifier.weight(1f), color = appTheme.secondary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium, letterSpacing = 1.sp)
+                                            Text(stringResource(R.string.home_platforms), color = appTheme.muted, style = MaterialTheme.typography.labelSmall)
                                         }
                                         HorizontalDivider(color = Color.White.copy(alpha = .10f))
                                         DropdownMenuItem(
@@ -1045,7 +1045,7 @@ private fun BotApp(
                                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                                     Image(painterResource(R.drawable.platform_twitch), contentDescription = "Twitch", modifier = Modifier.size(23.dp))
                                                     Text("Twitch", modifier = Modifier.weight(1f), color = appTheme.muted)
-                                                    Text("PRÓXIMAMENTE", color = appTheme.muted, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                                    Text(stringResource(R.string.home_coming_soon), color = appTheme.muted, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                                 }
                                             },
                                             enabled = false,
@@ -1113,8 +1113,8 @@ private fun BotApp(
                                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
                                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                            Text("TUS PERFILES", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, letterSpacing = .9.sp)
-                                            Text("Cambia de cuenta al instante", color = appTheme.muted, style = MaterialTheme.typography.labelSmall)
+                                            Text(stringResource(R.string.home_profiles), color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, letterSpacing = .9.sp)
+                                            Text(stringResource(R.string.home_switch_account), color = appTheme.muted, style = MaterialTheme.typography.labelSmall)
                                         }
                                         Surface(shape = RoundedCornerShape(20.dp), color = appTheme.primary.copy(alpha = .16f), border = androidx.compose.foundation.BorderStroke(1.dp, appTheme.primary.copy(alpha = .30f))) {
                                             Text("${recentUsernames.size}/8", modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp), color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
@@ -1122,7 +1122,7 @@ private fun BotApp(
                                     }
                                     HorizontalDivider(Modifier.padding(horizontal = 12.dp), color = Color.White.copy(alpha = .10f))
                                     if (recentUsernames.isEmpty()) DropdownMenuItem(
-                                        text = { Text("Agrega un perfil desde Conexión LIVE") },
+                                        text = { Text(stringResource(R.string.home_add_profile_connection)) },
                                         onClick = { profileMenuExpanded = false },
                                         enabled = false
                                     ) else recentUsernames.forEach { recent ->
@@ -1219,7 +1219,7 @@ private fun BotApp(
                                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text("Volumen", fontWeight = FontWeight.SemiBold)
+                                            Text(stringResource(R.string.panel_volume), fontWeight = FontWeight.SemiBold)
                                             Spacer(Modifier.weight(1f))
                                             Text("${(volume * 100).toInt()}%", color = LocalAppThemeColors.current.secondary, fontWeight = FontWeight.Bold)
                                         }
@@ -1227,14 +1227,14 @@ private fun BotApp(
                                     }
                                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text("Velocidad de lectura", fontWeight = FontWeight.SemiBold)
+                                            Text(stringResource(R.string.panel_reading_speed), fontWeight = FontWeight.SemiBold)
                                             Spacer(Modifier.weight(1f))
                                             Text(String.format(java.util.Locale.US, "%.2fx", speed), color = LocalAppThemeColors.current.secondary, fontWeight = FontWeight.Bold)
                                         }
                                         Slider(value = speed, onValueChange = { speed = it }, valueRange = 0.65f..1.5f)
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                            Text("Lenta", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.labelSmall)
-                                            Text("Rápida", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.labelSmall)
+                                            Text(stringResource(R.string.panel_slow), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.labelSmall)
+                                            Text(stringResource(R.string.panel_fast), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.labelSmall)
                                         }
                                     }
                                     OutlinedButton(
@@ -1252,7 +1252,7 @@ private fun BotApp(
                                         shape = RoundedCornerShape(15.dp)
                                     ) {
                                         Icon(Icons.Default.VolumeUp, null)
-                                        Text("  PROBAR VOZ")
+                                        Text("  " + stringResource(R.string.panel_test_voice))
                                     }
                                 }
                             }
@@ -1315,7 +1315,7 @@ private fun BotApp(
                                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                         Icon(Icons.Default.GraphicEq, null, tint = appTheme.secondary, modifier = Modifier.size(22.dp))
-                                        Text("CENTRO DE CONTROL", color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+                                        Text(stringResource(R.string.home_control_center), color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
                                         Spacer(Modifier.weight(1f))
                                         Box(
                                             Modifier.size(9.dp).graphicsLayer { scaleX = pulse; scaleY = pulse }
@@ -1377,7 +1377,7 @@ private fun BotApp(
                                                     Icon(Icons.Default.PlayArrow, null, tint = Color.White, modifier = Modifier.size(25.dp))
                                                     Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                                                         Text("INICIAR", color = Color.White, fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelLarge, letterSpacing = .8.sp)
-                                                        Text("Conectar LIVE", color = Color.White.copy(alpha = .78f), style = MaterialTheme.typography.labelSmall)
+                                                        Text(stringResource(R.string.home_live_connect), color = Color.White.copy(alpha = .78f), style = MaterialTheme.typography.labelSmall)
                                                     }
                                                 }
                                             }
@@ -1398,7 +1398,7 @@ private fun BotApp(
                                                 Spacer(Modifier.width(9.dp))
                                                 Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                                                     Text("DETENER", color = Color.White, fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelLarge, letterSpacing = .8.sp)
-                                                    Text("Desconectar LIVE", color = appTheme.muted, style = MaterialTheme.typography.labelSmall)
+                                                    Text(stringResource(R.string.home_live_disconnect), color = appTheme.muted, style = MaterialTheme.typography.labelSmall)
                                                 }
                                             }
                                         }
@@ -1410,15 +1410,15 @@ private fun BotApp(
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                                         Text("01", color = appTheme.secondary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Black)
                                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                            Text("Conexión TikTok LIVE", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                                            Text("Busca y agrega un perfil", color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
+                                            Text(stringResource(R.string.home_tiktok_connection), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                            Text(stringResource(R.string.home_search_add_profile), color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
                                         }
                                         Icon(Icons.Default.PersonSearch, null, tint = appTheme.secondary, modifier = Modifier.size(23.dp))
                                     }
                                     OutlinedTextField(
                                         value = username,
                                         onValueChange = { username = it },
-                                        label = { Text("Usuario de TikTok") },
+                                        label = { Text(stringResource(R.string.home_tiktok_username)) },
                                         placeholder = { Text("@ejemplo_usuario") },
                                         leadingIcon = { Icon(Icons.Default.Search, null, tint = appTheme.secondary) },
                                         trailingIcon = {
@@ -1510,7 +1510,7 @@ private fun BotApp(
                                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                                         Text("02", color = appTheme.secondary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Black)
-                                        Text("Chat en vivo", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                        Text(stringResource(R.string.home_live_chat), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                                         Spacer(Modifier.weight(1f))
                                         Icon(Icons.Default.Forum, null, tint = appTheme.secondary, modifier = Modifier.size(20.dp))
                                     }
