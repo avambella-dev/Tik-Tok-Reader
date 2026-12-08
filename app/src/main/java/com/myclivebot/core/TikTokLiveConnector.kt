@@ -479,14 +479,14 @@ class TikTokLiveConnector(
                     val follower = followerStatus(user)
                     when (payloadMessage.long(4)) {
                         1L -> if (isSessionActive(sessionId)) {
-                            retryEvent = deliverEvent(
-                                LiveEvent(LiveEventType.FOLLOW, userName, userId = userId, isFollower = follower)
-                            ) == CommentHandlingResult.RETRY
+                            val event = LiveEvent(LiveEventType.FOLLOW, userName, userId = userId, isFollower = follower)
+                            recordStatsEventOnce(statsDeduplicationKey(deduplicationKey, type, rawPayload), event)
+                            retryEvent = deliverEvent(event) == CommentHandlingResult.RETRY
                         }
                         3L -> if (isSessionActive(sessionId)) {
-                            retryEvent = deliverEvent(
-                                LiveEvent(LiveEventType.SHARE, userName, userId = userId, isFollower = follower)
-                            ) == CommentHandlingResult.RETRY
+                            val event = LiveEvent(LiveEventType.SHARE, userName, userId = userId, isFollower = follower)
+                            recordStatsEventOnce(statsDeduplicationKey(deduplicationKey, type, rawPayload), event)
+                            retryEvent = deliverEvent(event) == CommentHandlingResult.RETRY
                         }
                     }
                 }
