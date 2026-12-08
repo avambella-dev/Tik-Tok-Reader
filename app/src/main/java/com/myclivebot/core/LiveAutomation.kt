@@ -185,7 +185,7 @@ object GiftAlertRules {
         return when (cleaned.lowercase(Locale.ROOT)) {
             "rose", "roses", "rosa", "rosas" -> "Rosita"
             "galaxy" -> "Galaxia"
-            "quereme" -> "Quiéreme"
+            "quereme", "quiereme", "quiéreme" -> "Quiéreme"
             else -> cleaned
         }
     }
