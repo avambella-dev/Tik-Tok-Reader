@@ -95,4 +95,22 @@
     <string name="voice_tiktok_desc">TikTok TTS · TikTok 语音</string>
     <string name="voice_select_api">选择 API 语音</string>
     <string name="voice_api_dialog_title">API 语音 · %1$s</string>
+    <string name="home_control_center">控制中心</string>
+    <string name="home_connections">连接</string>
+    <string name="home_platforms">平台</string>
+    <string name="home_coming_soon">即将推出</string>
+    <string name="home_profiles">你的个人资料</string>
+    <string name="home_switch_account">即时切换账号</string>
+    <string name="home_add_profile_connection">从 LIVE 连接中添加个人资料</string>
+    <string name="home_live_connect">连接 LIVE</string>
+    <string name="home_live_disconnect">断开 LIVE</string>
+    <string name="home_tiktok_connection">TikTok LIVE 连接</string>
+    <string name="home_search_add_profile">搜索并添加个人资料</string>
+    <string name="home_tiktok_username">TikTok 用户名</string>
+    <string name="home_live_chat">实时聊天</string>
+    <string name="panel_volume">音量</string>
+    <string name="panel_reading_speed">朗读速度</string>
+    <string name="panel_slow">慢</string>
+    <string name="panel_fast">快</string>
+    <string name="panel_test_voice">测试语音</string>
 </resources>
