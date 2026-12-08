@@ -2859,7 +2859,7 @@ private fun InitialSetupDialog(onFinish: () -> Unit) {
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
-            shape = androidx.compose.foundation.shape.RectangleShape,
+            shape = androidx.compose.ui.graphics.RectangleShape,
             color = Color(0xFF10151D),
             shadowElevation = 0.dp
         ) {
