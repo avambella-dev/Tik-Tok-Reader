@@ -354,9 +354,9 @@ class MainActivity : ComponentActivity() {
                                 modifier = Modifier.size(92.dp)
                             )
                             Spacer(Modifier.height(18.dp))
-                            Text("TikTok Live Reader", color = Color(0xFFE3E7EC), fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                            Text("Tik Tok Reader", color = Color(0xFFE3E7EC), fontSize = 23.sp, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(6.dp))
-                            Text("LECTOR INTELIGENTE DE DIRECTOS", color = Color(0xFF9AA3AE), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp)
+                            Text(stringResource(R.string.splash_tagline), color = Color(0xFF9AA3AE), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp)
                         }
                     }
                 }
@@ -1056,7 +1056,7 @@ private fun BotApp(
                                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                                     Image(painterResource(R.drawable.platform_kick), contentDescription = "Kick", modifier = Modifier.size(23.dp))
                                                     Text("Kick", modifier = Modifier.weight(1f), color = appTheme.muted)
-                                                    Text("PRÓXIMAMENTE", color = appTheme.muted, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                                    Text(stringResource(R.string.home_coming_soon_badge), color = appTheme.muted, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                                 }
                                             },
                                             enabled = false,
@@ -1376,7 +1376,7 @@ private fun BotApp(
                                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                                                     Icon(Icons.Default.PlayArrow, null, tint = Color.White, modifier = Modifier.size(25.dp))
                                                     Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                                        Text("INICIAR", color = Color.White, fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelLarge, letterSpacing = .8.sp)
+                                                        Text(stringResource(R.string.home_start_live), color = Color.White, fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelLarge, letterSpacing = .8.sp)
                                                         Text(stringResource(R.string.home_live_connect), color = Color.White.copy(alpha = .78f), style = MaterialTheme.typography.labelSmall)
                                                     }
                                                 }
@@ -1397,7 +1397,7 @@ private fun BotApp(
                                                 Icon(Icons.Default.StopCircle, null, tint = Color(0xFFFF7884), modifier = Modifier.size(24.dp))
                                                 Spacer(Modifier.width(9.dp))
                                                 Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                                    Text("DETENER", color = Color.White, fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelLarge, letterSpacing = .8.sp)
+                                                    Text(stringResource(R.string.home_stop_live), color = Color.White, fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelLarge, letterSpacing = .8.sp)
                                                     Text(stringResource(R.string.home_live_disconnect), color = appTheme.muted, style = MaterialTheme.typography.labelSmall)
                                                 }
                                             }
@@ -1496,7 +1496,7 @@ private fun BotApp(
                                             }
                                         }
                                         if (recentUsernames.any { it.equals(normalizedProfileUsername, true) }) {
-                                            Text("Este perfil ya está en tu bandeja.", color = appTheme.muted, style = MaterialTheme.typography.labelSmall)
+                                            Text(stringResource(R.string.home_profile_already_added), color = appTheme.muted, style = MaterialTheme.typography.labelSmall)
                                         }
                                     }
                                     Text(
@@ -2335,7 +2335,7 @@ private fun BotApp(
                                     shape = RoundedCornerShape(15.dp),
                                     border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = .18f))
                                 ) {
-                                    Text("MÁS TARDE", color = Color(0xFFD4DCE5))
+                                    Text(stringResource(R.string.common_later), color = Color(0xFFD4DCE5))
                                 }
                                 Button(
                                     onClick = { startAppUpdate() },
@@ -2390,7 +2390,7 @@ private fun LiveChatPanel(
         SectionHeader("LIVE", "Comentarios del directo", "Mensajes recibidos en tiempo real")
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("CHAT EN VIVO", color = LocalAppThemeColors.current.secondary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
+                    Text(stringResource(R.string.home_live_chat_title), color = LocalAppThemeColors.current.secondary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
                     Spacer(Modifier.weight(1f))
                     Text("${liveComments.size} mensajes", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.labelSmall)
                     IconButton(
