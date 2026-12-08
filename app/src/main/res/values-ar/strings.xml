@@ -194,4 +194,11 @@
     <string name="home_search_profile_placeholder">@اسم_مستخدم_مثال</string>
     <string name="home_clean_chat">مسح الدردشة</string>
     <string name="common_remove_item_accessibility">إزالة %1$s</string>
+    <string name="home_start_live">بدء</string>
+    <string name="home_stop_live">إيقاف</string>
+    <string name="home_coming_soon_badge">قريبًا</string>
+    <string name="home_profile_already_added">هذا الملف الشخصي موجود بالفعل في قائمتك.</string>
+    <string name="home_live_chat_title">الدردشة المباشرة</string>
+    <string name="splash_tagline">قارئ البث المباشر الذكي</string>
+    <string name="common_later">لاحقًا</string>
 </resources>
