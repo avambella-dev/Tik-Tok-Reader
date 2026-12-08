@@ -10,5 +10,7 @@ data class LiveEvent(
     val userId: String = "",
     val isFollower: Boolean? = null,
     val giftGroupId: String = "",
-    val giftName: String = ""
+    val giftName: String = "",
+    val giftDiamondValue: Long = 0L,
+    val likeCount: Long = 0L
 )
