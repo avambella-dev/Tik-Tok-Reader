@@ -194,4 +194,11 @@
     <string name="home_search_profile_placeholder">@exemplo_usuario</string>
     <string name="home_clean_chat">Limpar chat</string>
     <string name="common_remove_item_accessibility">Remover %1$s</string>
+    <string name="home_start_live">INICIAR</string>
+    <string name="home_stop_live">PARAR</string>
+    <string name="home_coming_soon_badge">EM BREVE</string>
+    <string name="home_profile_already_added">Este perfil já está na sua lista.</string>
+    <string name="home_live_chat_title">CHAT AO VIVO</string>
+    <string name="splash_tagline">LEITOR INTELIGENTE DE TRANSMISSÕES AO VIVO</string>
+    <string name="common_later">MAIS TARDE</string>
 </resources>
