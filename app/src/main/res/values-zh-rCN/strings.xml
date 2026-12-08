@@ -141,4 +141,16 @@
     <string name="dj_queue_description">整理接下来歌曲的播放顺序</string>
     <string name="dj_clear_queue">清空</string>
     <string name="dj_queue_empty">队列中还没有歌曲</string>
+    <string name="app_auto_update_help">关闭后，新版本提示不会自动出现。你仍可随时手动检查更新。</string>
+    <string name="app_install_verification_help">下载文件会通过 SHA-256 校验。Android 会显示安装确认；签名匹配时会保留应用数据。</string>
+    <string name="automation_custom_commands">启用自定义命令</string>
+    <string name="automation_command_help">每个触发词都会在评论开头进行匹配。回复只会在你的设备上播放，不会发布到 TikTok 聊天中。</string>
+    <string name="automation_welcome_toggle">首次评论时向每位用户发送欢迎消息</string>
+    <string name="automation_welcome_label">欢迎消息</string>
+    <string name="automation_welcome_help">可以使用 {user}。每位用户在每次连接中只触发一次。</string>
+    <string name="automation_gift_repeat_label">触发提醒所需的最少重复次数（1–999）</string>
+    <string name="automation_gift_template_label">礼物提醒模板（可选）</string>
+    <string name="automation_gift_template_placeholder">{user} 送出了 {count} 个礼物</string>
+    <string name="automation_gift_template_help">可用变量：{user} 和 {count}。使用 TikTok 事件中收到的重复次数。</string>
+    <string name="automation_gift_counter_help">提醒仅使用 Webcast 事件提供的重复次数，不会编造礼物名称或钻石数量。</string>
 </resources>
