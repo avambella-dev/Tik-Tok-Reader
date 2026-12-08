@@ -1154,6 +1154,7 @@ private fun BotApp(
                         selectedHome = !showSettings && !showDjMusic && !showPanel,
                         selectedDjMusic = showDjMusic,
                         selectedSettings = showSettings,
+                        selectedPanel = showPanel,
                         onHomeClick = { showSettings = false; showDjMusic = false; showPanel = false },
                         onDjMusicClick = { showSettings = false; showDjMusic = true; showPanel = false },
                         onSettingsClick = { showSettings = true; showDjMusic = false; showPanel = false; selectedSettingsCategory = null; settingsSearchQuery = "" },
@@ -2409,6 +2410,7 @@ private fun FloatingBottomNavigationBar(
     selectedHome: Boolean,
     selectedDjMusic: Boolean,
     selectedSettings: Boolean,
+    selectedPanel: Boolean,
     onHomeClick: () -> Unit,
     onDjMusicClick: () -> Unit,
     onSettingsClick: () -> Unit,
@@ -2467,7 +2469,7 @@ private fun FloatingBottomNavigationBar(
             )
             FloatingBottomNavigationItem(
                 modifier = Modifier.weight(1f),
-                selected = false,
+                selected = selectedPanel,
                 selectedColor = appTheme.secondary,
                 inactiveColor = appTheme.muted,
                 indicatorColor = appTheme.primary,
