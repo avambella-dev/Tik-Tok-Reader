@@ -1,12 +1,20 @@
 package com.myclivebot
 
+import android.app.Activity
+import android.app.LocaleManager
 import android.content.Context
-import androidx.appcompat.app.AppCompatDelegate
-import androidx.core.os.LocaleListCompat
+import android.content.ContextWrapper
+import android.content.res.Configuration
+import android.os.Build
+import android.os.LocaleList
+import java.util.Locale
 
 data class AppLanguage(val tag: String, val nativeName: String)
 
 object AppLanguages {
+    private const val PREFERENCES_NAME = "tiklbot_preferences"
+    private const val LANGUAGE_KEY = "app_language"
+
     val supported = listOf(
         AppLanguage("es", "Español"),
         AppLanguage("en", "English"),
@@ -21,12 +29,42 @@ object AppLanguages {
         AppLanguage("ar", "العربية")
     )
 
+    /**
+     * Applies the saved locale to the Activity base context. This keeps
+     * Compose stringResource() and Android resources in sync on every API level.
+     */
+    fun wrapContext(base: Context): Context {
+        val languageTag = base.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+            .getString(LANGUAGE_KEY, "es")
+            .orEmpty()
+            .ifBlank { "es" }
+        val locale = Locale.forLanguageTag(languageTag)
+        val configuration = Configuration(base.resources.configuration).apply {
+            setLocale(locale)
+            setLayoutDirection(locale)
+        }
+        return base.createConfigurationContext(configuration)
+    }
+
     fun apply(context: Context, languageTag: String) {
         val supportedTag = supported.firstOrNull { it.tag == languageTag }?.tag ?: "es"
-        context.getSharedPreferences("tiklbot_preferences", Context.MODE_PRIVATE)
+        context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
             .edit()
-            .putString("app_language", supportedTag)
+            .putString(LANGUAGE_KEY, supportedTag)
             .apply()
-        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(supportedTag))
+
+        // Keep Android 13+ per-app language settings synchronized with the in-app selector.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.getSystemService(LocaleManager::class.java)?.applicationLocales =
+                LocaleList.forLanguageTags(supportedTag)
+        }
+
+        context.findActivity()?.recreate()
+    }
+
+    private tailrec fun Context.findActivity(): Activity? = when (this) {
+        is Activity -> this
+        is ContextWrapper -> baseContext.findActivity()
+        else -> null
     }
 }
