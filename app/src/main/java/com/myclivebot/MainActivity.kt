@@ -81,6 +81,8 @@ import com.myclivebot.core.DjMusicController
 import com.myclivebot.core.PiperSpeechEngine
 import com.myclivebot.core.PiperVoiceCatalog
 import com.myclivebot.core.ReaderSettings
+import com.myclivebot.core.LiveRankEntry
+import com.myclivebot.core.LiveSessionStatsSnapshot
 import com.myclivebot.core.TikFinityVoiceCatalog
 import com.myclivebot.core.EdgeTtsVoiceCatalog
 import com.myclivebot.core.TikTokTtsVoiceCatalog
@@ -91,6 +93,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import java.io.File
+import org.json.JSONObject
 
 private data class LiveCommentUi(val id: String, val username: String, val message: String, val avatarUrl: String?, val replyToDisplayName: String?, val receivedAt: Long, val isModerator: Boolean = false, val isFollower: Boolean = false, val skipped: Boolean = false)
 private data class CustomCommandEntry(val title: String, val trigger: String, val response: String)
@@ -118,6 +121,7 @@ class MainActivity : ComponentActivity() {
 
     private val readerStatus = mutableStateOf("Detenido")
     private val liveComments = mutableStateListOf<LiveCommentUi>()
+    private val panelStats = mutableStateOf(LiveSessionStatsSnapshot(emptyList(), emptyList(), 0L))
     private val liveCommentIds = HashSet<String>()
     private val voiceMutedFromService = mutableStateOf(false)
     private var statusReceiverRegistered = false
@@ -146,6 +150,28 @@ class MainActivity : ComponentActivity() {
                                 isModerator = intent.getBooleanExtra(BotForegroundService.EXTRA_COMMENT_IS_MODERATOR, false),
                                 isFollower = intent.getBooleanExtra(BotForegroundService.EXTRA_COMMENT_IS_FOLLOWER, false),
                             )
+                        )
+                    }
+                }
+                BotForegroundService.ACTION_PANEL_STATS -> {
+                    val raw = intent.getStringExtra(BotForegroundService.EXTRA_PANEL_STATS).orEmpty()
+                    runCatching {
+                        val json = JSONObject(raw)
+                        fun entries(key: String): List<LiveRankEntry> {
+                            val array = json.optJSONArray(key) ?: return emptyList()
+                            return (0 until array.length()).mapNotNull { index ->
+                                val item = array.optJSONObject(index) ?: return@mapNotNull null
+                                LiveRankEntry(
+                                    userId = item.optString("userId"),
+                                    displayName = item.optString("displayName", "Usuario"),
+                                    total = item.optLong("total").coerceAtLeast(0L)
+                                )
+                            }
+                        }
+                        panelStats.value = LiveSessionStatsSnapshot(
+                            topDonors = entries("topDonors"),
+                            topLikes = entries("topLikes"),
+                            totalLikes = json.optLong("totalLikes").coerceAtLeast(0L)
                         )
                     }
                 }
@@ -210,6 +236,7 @@ class MainActivity : ComponentActivity() {
             BotApp(
                 externalStatus = readerStatus.value,
                 liveComments = liveComments,
+                liveStats = panelStats.value,
                 externalMuted = voiceMutedFromService.value,
                 onStart = { username, settings ->
                     liveComments.clear()
@@ -399,6 +426,7 @@ class MainActivity : ComponentActivity() {
                     addAction(BotForegroundService.ACTION_STATUS)
                     addAction(BotForegroundService.ACTION_COMMENT)
                     addAction(BotForegroundService.ACTION_COMMENT_SKIPPED)
+                    addAction(BotForegroundService.ACTION_PANEL_STATS)
                 }
                 if (Build.VERSION.SDK_INT >= 33) registerReceiver(statusReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
                 else {
@@ -458,6 +486,7 @@ class MainActivity : ComponentActivity() {
 private fun BotApp(
     externalStatus: String,
     liveComments: SnapshotStateList<LiveCommentUi>,
+    liveStats: LiveSessionStatsSnapshot,
     externalMuted: Boolean,
     onStart: (String, ReaderSettings) -> Unit,
     onStop: () -> Unit,
@@ -1259,6 +1288,54 @@ private fun BotApp(
                                     ) {
                                         Icon(Icons.Default.VolumeUp, null)
                                         Text("  " + stringResource(R.string.panel_test_voice))
+                                    }
+                                }
+                            }
+                            GlassCard {
+                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = LocalAppThemeColors.current.secondary)
+                                        Text("TOP 10 DONADORES", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                        Text("Diamantes", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    if (liveStats.topDonors.isEmpty()) {
+                                        Text("Los donadores aparecerán aquí cuando envíen regalos durante el LIVE.", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                                    } else {
+                                        liveStats.topDonors.reversed().forEachIndexed { index, entry ->
+                                            Row(
+                                                Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                            ) {
+                                                Text("#${liveStats.topDonors.size - index}", color = LocalAppThemeColors.current.secondary, fontWeight = FontWeight.Black, modifier = Modifier.width(32.dp))
+                                                Text(entry.displayName, modifier = Modifier.weight(1f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                                Text(String.format(java.util.Locale.US, "%,d", entry.total), color = LocalAppThemeColors.current.secondary, fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            GlassCard {
+                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Default.Favorite, contentDescription = null, tint = Color(0xFFFF6B86))
+                                        Text("TOP DE LIKES", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                        Text("Total: ${String.format(java.util.Locale.US, "%,d", liveStats.totalLikes)}", color = LocalAppThemeColors.current.secondary, fontWeight = FontWeight.Bold)
+                                    }
+                                    if (liveStats.topLikes.isEmpty()) {
+                                        Text("Los likes por usuario aparecerán aquí durante el LIVE.", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                                    } else {
+                                        liveStats.topLikes.forEachIndexed { index, entry ->
+                                            Row(
+                                                Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                            ) {
+                                                Text("#${index + 1}", color = LocalAppThemeColors.current.secondary, fontWeight = FontWeight.Black, modifier = Modifier.width(32.dp))
+                                                Text(entry.displayName, modifier = Modifier.weight(1f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                                Text(String.format(java.util.Locale.US, "%,d", entry.total), color = LocalAppThemeColors.current.secondary, fontWeight = FontWeight.Bold)
+                                            }
+                                        }
                                     }
                                 }
                             }
