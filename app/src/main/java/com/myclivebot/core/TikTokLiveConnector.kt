@@ -538,10 +538,41 @@ class TikTokLiveConnector(
                 }
             }
 
-            // Only mark events after the pipeline accepted or intentionally filtered them.
-            // A full speech queue leaves the message unseen so a retransmitted frame can retry it.
-            if (retryEvent) shouldAcknowledge = false
-            else if (deduplicationKey.isNotBlank()) rememberMessage(deduplicationKey)
+            // Only count events after the pipeline accepted or intentionally filtered them.
+            // A RETRY stays unseen and is not counted until a later successful delivery.
+            if (retryEvent) {
+                shouldAcknowledge = false
+            } else {
+                when (type) {
+                    "WebcastGiftMessage" -> runCatching {
+                        val user = payloadMessage.message(7)
+                        onStatsEvent(
+                            LiveEvent(
+                                LiveEventType.GIFT,
+                                displayName(user),
+                                detail = "x${payloadMessage.long(5).coerceAtLeast(1L)}",
+                                userId = user?.long(1)?.takeIf { it != 0L }?.toString().orEmpty(),
+                                giftGroupId = payloadMessage.long(11).takeIf { it != 0L }?.toString().orEmpty(),
+                                giftName = payloadMessage.message(15)?.string(16)?.trim().orEmpty(),
+                                giftDiamondValue = payloadMessage.message(15)?.long(2)?.coerceAtLeast(0L) ?: 0L
+                            )
+                        )
+                    }
+                    "WebcastLikeMessage" -> runCatching {
+                        val user = payloadMessage.message(5)
+                        onStatsEvent(
+                            LiveEvent(
+                                LiveEventType.LIKE,
+                                displayName(user),
+                                detail = payloadMessage.long(2).coerceAtLeast(1L).toString(),
+                                userId = user?.long(1)?.takeIf { it != 0L }?.toString().orEmpty(),
+                                likeCount = payloadMessage.long(2).coerceAtLeast(1L)
+                            )
+                        )
+                    }
+                }
+                if (deduplicationKey.isNotBlank()) rememberMessage(deduplicationKey)
+            }
         }
         return shouldAcknowledge
     }
