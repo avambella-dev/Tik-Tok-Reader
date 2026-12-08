@@ -34,4 +34,20 @@
     <string name="settings_clear_cache">VIDER LE CACHE</string>
     <string name="settings_cache_cleared">Cache temporaire effacé.</string>
     <string name="settings_cache_failed">Impossible de terminer le nettoyage : %1$s</string>
+    <string name="settings_updater_title">Mettre à jour l’application</string>
+    <string name="settings_updater_desc">Téléchargez la dernière version officielle de Tik Tok Reader</string>
+    <string name="settings_updates_label">MISES À JOUR</string>
+    <string name="settings_auto_update">Rechercher les mises à jour au démarrage</string>
+    <string name="settings_check_updates">RECHERCHER DES MISES À JOUR</string>
+    <string name="settings_diagnostics_label">DIAGNOSTIC</string>
+    <string name="settings_diagnostics_desc">Partagez le journal récent de l’application et les informations de l’appareil</string>
+    <string name="settings_export_diagnostics">EXPORTER LE RAPPORT DE DIAGNOSTIC</string>
+    <string name="settings_live_reading_title">Lecture et modération</string>
+    <string name="settings_live_reading_desc">Personnalisez le contenu converti en voix</string>
+    <string name="settings_chat_automation_title">Automatisations du chat</string>
+    <string name="settings_chat_automation_desc">Commandes locales, messages de bienvenue et alertes avancées</string>
+    <string name="settings_voice_provider_title">Fournisseur vocal</string>
+    <string name="settings_voice_provider_desc">Choisissez le moteur qui lira les commentaires</string>
+    <string name="settings_panel_title">PANNEAU</string>
+    <string name="settings_panel_desc">Commandes de lecture</string>
 </resources>
