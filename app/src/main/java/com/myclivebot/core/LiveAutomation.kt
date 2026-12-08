@@ -126,7 +126,7 @@ object GiftAlertRules {
         val count = repeatCount(event)
         val gift = giftNameForSpeech(event.giftName)
         val spokenGift = if (count == 1) gift else pluralizeGiftName(gift)
-        val giftPhrase = giftPhrase(gift, count.toLong())
+        val giftPhrase = formatGiftPhrase(gift, count.toLong())
         val template = settings.giftAlertTemplate
         val speech = if (template.isBlank()) {
             "$name te ha enviado $giftPhrase."
@@ -157,7 +157,7 @@ object GiftAlertRules {
             val gift = giftNameForSpeech(rawGift)
             val count = rawCount.coerceAtLeast(1L)
             val pluralGift = if (count == 1L) gift else pluralizeGiftName(gift)
-            val phrase = giftPhrase(gift, count)
+            val phrase = formatGiftPhrase(gift, count)
             val template = settings.giftAlertTemplate
             val speech = if (template.isNotBlank()) {
                 template
@@ -190,7 +190,7 @@ object GiftAlertRules {
         }
     }
 
-    private fun giftPhrase(name: String, count: Long): String {
+    private fun formatGiftPhrase(name: String, count: Long): String {
         val article = when (name.lowercase(Locale.ROOT)) {
             "rosita", "galaxia", "rosa", "mariposa", "corona" -> "una"
             "regalo", "león", "leon", "corazón", "corazon", "quiéreme" -> "un"
