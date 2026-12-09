@@ -2,11 +2,15 @@
 
 ## Estado actual
 
-La única ruta habilitada es:
+Rutas habilitadas en Staging:
 
 - `GET /health`: comprobación técnica sin datos de usuario ni credenciales.
+- `GET /v1/auth/discord/start`: inicia OAuth2 Authorization Code + PKCE S256.
+- `GET /v1/auth/discord/callback`: valida state, cookie de vinculación, issuer, intercambio del código, scopes y rol requerido del miembro de Discord.
 
-Todas las rutas `/v1/*` responden `501 NOT_IMPLEMENTED` hasta que sus controles de seguridad estén implementados. No se simula OAuth ni se aceptan planes o permisos enviados por el cliente.
+El flujo OAuth es únicamente una verificación de identidad/rol. No crea cuentas, sesiones, membresías ni entrega tokens de Discord al cliente. El access token se usa solo en el servidor y se intenta revocar al terminar. Los verificadores PKCE se almacenan cifrados y con vencimiento en D1; state y la cookie de navegador se almacenan como hashes. Los endpoints OAuth tienen límites básicos por IP.
+
+Todas las demás rutas `/v1/*` responden `501 NOT_IMPLEMENTED`. No se aceptan planes ni permisos enviados por el cliente.
 
 ## Reglas obligatorias antes de habilitar rutas de negocio
 
