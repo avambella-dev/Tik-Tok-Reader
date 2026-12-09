@@ -136,13 +136,13 @@ test("rotates once and returns the identical response for a same-key retry", asy
   const initial = await issueOpaqueSessionToken();
   const db = makeDb(initial);
   const key = Buffer.alloc(16, 3).toString("base64url");
-  const first = await rotateRefreshToken(db, initial.token, key, encryptionKey, now);
+  const first = await rotateRefreshToken(db, initial.token, key, "device-1", "device-1", encryptionKey, now);
   assert.equal(first.ok, true);
   assert.equal(first.replayed, false);
   if (!first.ok) return;
   assert.equal(db.state.sessions.size, 2);
   assert.equal(db.state.sessions.get("session-0").consumed_at, now);
-  const retry = await rotateRefreshToken(db, initial.token, key, encryptionKey, now + 1);
+  const retry = await rotateRefreshToken(db, initial.token, key, "device-1", "device-1", "device-1", encryptionKey, now + 1);
   assert.deepEqual(retry, { ok: true, session: first.session, replayed: true });
   assert.equal(db.state.sessions.size, 2);
 });
@@ -150,16 +150,16 @@ test("rotates once and returns the identical response for a same-key retry", asy
 test("refresh reuse with a different idempotency key revokes only the family and records an incident", async () => {
   const initial = await issueOpaqueSessionToken();
   const db = makeDb(initial);
-  const first = await rotateRefreshToken(db, initial.token, Buffer.alloc(16, 4).toString("base64url"), encryptionKey, now);
+  const first = await rotateRefreshToken(db, initial.token, Buffer.alloc(16, 4).toString("base64url"), "device-1", "device-1", encryptionKey, now);
   assert.equal(first.ok, true);
-  const replay = await rotateRefreshToken(db, initial.token, Buffer.alloc(16, 5).toString("base64url"), encryptionKey, now + 1);
+  const replay = await rotateRefreshToken(db, initial.token, Buffer.alloc(16, 5).toString("base64url"), "device-1", "device-1", "device-1", encryptionKey, now + 1);
   assert.deepEqual(replay, { ok: false, reason: "REPLAY_DETECTED" });
   assert.equal(db.state.family.revoked_at, now + 1);
   assert.ok([...db.state.sessions.values()].every(s => s.revoked_at === now + 1));
   assert.equal(db.state.incidents.length, 1);
   assert.equal(db.state.audits.length, 1);
   const originalKey = Buffer.alloc(16, 4).toString("base64url");
-  const retryAfterRevocation = await rotateRefreshToken(db, initial.token, originalKey, encryptionKey, now + 2);
+  const retryAfterRevocation = await rotateRefreshToken(db, initial.token, originalKey, "device-1", "device-1", "device-1", encryptionKey, now + 2);
   assert.deepEqual(retryAfterRevocation, { ok: false, reason: "REVOKED" });
 });
 
@@ -167,10 +167,10 @@ test("rejects idempotency-key reuse with a different refresh generation", async 
   const initial = await issueOpaqueSessionToken();
   const db = makeDb(initial);
   const key = Buffer.alloc(16, 6).toString("base64url");
-  const first = await rotateRefreshToken(db, initial.token, key, encryptionKey, now);
+  const first = await rotateRefreshToken(db, initial.token, key, "device-1", "device-1", encryptionKey, now);
   assert.equal(first.ok, true);
   if (!first.ok) return;
-  const conflict = await rotateRefreshToken(db, first.session.refreshToken, key, encryptionKey, now + 1);
+  const conflict = await rotateRefreshToken(db, first.session.refreshToken, key, "device-1", "device-1", "device-1", encryptionKey, now + 1);
   assert.deepEqual(conflict, { ok: false, reason: "IDEMPOTENCY_CONFLICT" });
 });
 
@@ -179,8 +179,8 @@ test("concurrent use of one refresh token with different keys cannot create two 
   const initial = await issueOpaqueSessionToken();
   const db = makeDb(initial);
   const [left, right] = await Promise.all([
-    rotateRefreshToken(db, initial.token, Buffer.alloc(16, 21).toString("base64url"), encryptionKey, now),
-    rotateRefreshToken(db, initial.token, Buffer.alloc(16, 22).toString("base64url"), encryptionKey, now),
+    rotateRefreshToken(db, initial.token, Buffer.alloc(16, 21).toString("base64url"), "device-1", "device-1", encryptionKey, now),
+    rotateRefreshToken(db, initial.token, Buffer.alloc(16, 22).toString("base64url"), "device-1", "device-1", encryptionKey, now),
   ]);
   assert.equal(db.state.sessions.size, 2);
   assert.ok([left, right].some(result => !result.ok && result.reason === "REPLAY_DETECTED"));
@@ -193,7 +193,7 @@ test("rejects refresh when the account or device is no longer active", async () 
   const inactiveAccountDb = makeDb(inactiveAccountToken);
   inactiveAccountDb.state.account.status = "SUSPENDED";
   assert.deepEqual(
-    await rotateRefreshToken(inactiveAccountDb, inactiveAccountToken.token, Buffer.alloc(16, 23).toString("base64url"), encryptionKey, now),
+    await rotateRefreshToken(inactiveAccountDb, inactiveAccountToken.token, Buffer.alloc(16, 23).toString("base64url"), "device-1", "device-1", encryptionKey, now),
     { ok: false, reason: "REVOKED" },
   );
 
@@ -201,7 +201,7 @@ test("rejects refresh when the account or device is no longer active", async () 
   const inactiveDeviceDb = makeDb(inactiveDeviceToken);
   inactiveDeviceDb.state.device.status = "SUSPENDED";
   assert.deepEqual(
-    await rotateRefreshToken(inactiveDeviceDb, inactiveDeviceToken.token, Buffer.alloc(16, 24).toString("base64url"), encryptionKey, now),
+    await rotateRefreshToken(inactiveDeviceDb, inactiveDeviceToken.token, Buffer.alloc(16, 24).toString("base64url"), "device-1", "device-1", encryptionKey, now),
     { ok: false, reason: "REVOKED" },
   );
 });
@@ -211,7 +211,7 @@ test("rejects an expired refresh family without creating a generation", async ()
   const db = makeDb(initial);
   db.state.family.idle_expires_at = now;
   const result = await rotateRefreshToken(
-    db, initial.token, Buffer.alloc(16, 25).toString("base64url"), encryptionKey, now,
+    db, initial.token, Buffer.alloc(16, 25).toString("base64url"), "device-1", encryptionKey, now,
   );
   assert.deepEqual(result, { ok: false, reason: "EXPIRED" });
   assert.equal(db.state.sessions.size, 1);
@@ -220,7 +220,7 @@ test("rejects an expired refresh family without creating a generation", async ()
 test("rejects malformed idempotency keys before touching session state", async () => {
   const initial = await issueOpaqueSessionToken();
   const db = makeDb(initial);
-  const result = await rotateRefreshToken(db, initial.token, "not-a-random-key", encryptionKey, now);
+  const result = await rotateRefreshToken(db, initial.token, "not-a-random-key", "device-1", "device-1", encryptionKey, now);
   assert.deepEqual(result, { ok: false, reason: "INVALID" });
   assert.equal(db.state.sessions.size, 1);
 });
