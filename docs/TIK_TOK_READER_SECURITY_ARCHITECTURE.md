@@ -1201,3 +1201,16 @@ Se incorporó `backend/src/security/session-tokens.ts` con utilidades criptográ
 - Verificación estricta de formato al recibir un token y comprobación de ambos límites temporales.
 
 Estas son primitivas de emisión/hash y política temporal, no un servicio completo de autenticación. Aún falta conectarlas a D1, hacer rotación atómica de refresh, emitir/validar access tokens en middleware, detectar reutilización y revocar familias. Ninguna ruta de negocio debe habilitarse antes de completar esas operaciones.
+
+
+### 26.6 Esquema de generaciones de sesión
+
+Se añadió `backend/migrations/0004_session_generation_tokens.sql` para completar el almacenamiento por generación:
+
+- Hash único del access token y su expiración independiente de la expiración refresh.
+- Índice que permite una sola generación refresh vigente/no consumida por familia.
+- Secuencia de generaciones contigua (0, 1, 2...) validada por trigger.
+- Vinculación de cada generación con la misma cuenta y dispositivo de su familia.
+- Índices de consulta por expiración de access token y por historial de rotaciones.
+
+El validador de migraciones ahora debe comprobar también que no se reutilicen hashes de access token, que no coexistan dos generaciones actuales, que no se salten generaciones y que una generación no pueda cambiar de cuenta/dispositivo.
