@@ -9,6 +9,7 @@
     "test:compile": "tsc --target ES2022 --module commonjs --moduleResolution node --outDir .test-build --rootDir src src/index.ts src/domain/access-policy.ts src/domain/lease.ts"
   },
   "devDependencies": {
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "wrangler": "^4.102.0"
   }
 }
