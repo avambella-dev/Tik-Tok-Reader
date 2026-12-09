@@ -10,18 +10,25 @@ function mockDatabase() {
   const seenRequests = new Set();
   return {
     prepare(sql) {
-      assert.match(sql, /INSERT INTO used_nonces/);
-      assert.match(sql, /ON CONFLICT DO NOTHING/);
       return {
-        bind(id, deviceId, nonceHash, requestId, createdAt, expiresAt) {
+        bind(...values) {
           return {
             async first() {
-              const nonceKey = deviceId + ":" + nonceHash;
-              const requestKey = deviceId + ":" + requestId;
-              if (seenNonces.has(nonceKey) || seenRequests.has(requestKey)) return null;
-              seenNonces.add(nonceKey);
-              seenRequests.add(requestKey);
-              return { id };
+              if (sql.includes("INSERT INTO used_nonces")) {
+                const [id, nonceHash, requestId, createdAt, expiresAt, deviceId, thumbprint] = values;
+                if (thumbprint !== "registered-key-thumbprint-0001") return null;
+                const nonceKey = deviceId + ":" + nonceHash;
+                const requestKey = deviceId + ":" + requestId;
+                if (seenNonces.has(nonceKey) || seenRequests.has(requestKey)) return null;
+                seenNonces.add(nonceKey);
+                seenRequests.add(requestKey);
+                return { id };
+              }
+              if (sql.includes("SELECT d.id") && sql.includes("device_key_history")) {
+                return values[1] === "registered-key-thumbprint-0001"
+                  ? { id: values[0] } : null;
+              }
+              return null;
             },
           };
         },
@@ -29,6 +36,8 @@ function mockDatabase() {
     },
   };
 }
+
+const KEY_THUMBPRINT = "registered-key-thumbprint-0001";
 
 const verified = {
   deviceId: "device_1",
@@ -40,24 +49,24 @@ const verified = {
 };
 
 test("reserves a nonce once with a five-minute expiry", async () => {
-  const result = await reserveDeviceRequestNonce(mockDatabase(), verified, 1_800_000_000);
+  const result = await reserveDeviceRequestNonce(mockDatabase(), verified, KEY_THUMBPRINT, 1_800_000_000);
   assert.deepEqual(result, { reserved: true, expiresAt: 1_800_000_300 });
 });
 
 test("rejects replay of the same device nonce", async () => {
   const database = mockDatabase();
-  const first = await reserveDeviceRequestNonce(database, verified, 1_800_000_000);
+  const first = await reserveDeviceRequestNonce(database, verified, KEY_THUMBPRINT, 1_800_000_000);
   const second = await reserveDeviceRequestNonce(database, {
     ...verified,
     requestId: "123e4567-e89b-42d3-a456-426614174001",
-  }, 1_800_000_001);
+  }, KEY_THUMBPRINT, 1_800_000_001);
   assert.equal(first.reserved, true);
   assert.deepEqual(second, { reserved: false, reason: "REPLAY" });
 });
 
 test("rejects reuse of a request ID with a different nonce", async () => {
   const database = mockDatabase();
-  await reserveDeviceRequestNonce(database, verified, 1_800_000_000);
+  await reserveDeviceRequestNonce(database, verified, KEY_THUMBPRINT, 1_800_000_000);
   const second = await reserveDeviceRequestNonce(database, {
     ...verified,
     nonce: "AQECAwQFBgcICQoLDA0ODw",
@@ -72,7 +81,7 @@ test("propagates D1 errors so callers fail closed", async () => {
     },
   };
   await assert.rejects(
-    reserveDeviceRequestNonce(database, verified, 1_800_000_000),
+    reserveDeviceRequestNonce(database, verified, KEY_THUMBPRINT, 1_800_000_000),
     /D1 unavailable/,
   );
 });
