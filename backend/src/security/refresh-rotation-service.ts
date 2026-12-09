@@ -191,6 +191,12 @@ export async function rotateRefreshToken(
     return { ok: false, reason: "REVOKED" };
   }
 
+  if (row.session_expires_at <= nowSeconds ||
+      row.idle_expires_at <= nowSeconds ||
+      row.absolute_expires_at <= nowSeconds) {
+    return { ok: false, reason: "EXPIRED" };
+  }
+
   const keyHash = await hashText(idempotencyKey);
   const requestDigest = await hashText(`refresh-rotation:v1:${refreshHash}:${row.device_id}`);
   const existing = await database.prepare(
@@ -223,12 +229,6 @@ export async function rotateRefreshToken(
       }
     }
     return { ok: false, reason: existing.status === "PROCESSING" ? "IN_PROGRESS" : "REVOKED" };
-  }
-
-  if (row.session_expires_at <= nowSeconds ||
-      row.idle_expires_at <= nowSeconds ||
-      row.absolute_expires_at <= nowSeconds) {
-    return { ok: false, reason: "EXPIRED" };
   }
 
   if (row.consumed_at !== null) {
