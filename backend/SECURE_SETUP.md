@@ -4,14 +4,15 @@ Este documento registra la preparación de infraestructura. La existencia de rec
 
 ## Estado actual
 
-**Actualización de implementación (rama `login-acceso`):** el adaptador HTTP `POST /v1/sessions/refresh` ya está implementado en el código y cubierto por CI. Permanece cerrado por defecto: exige `APP_ENV=staging`, el hostname exacto de Staging y `SESSION_REFRESH_ENDPOINT_ENABLED=true`. El flag no se ha activado y no se ha desplegado esta versión del Worker. La disponibilidad del Worker remoto debe comprobarse por separado; no inferirla del estado del código en GitHub.
+**Actualización de implementación (rama `login-acceso`):** el callback Discord y las rutas nativas `POST /v1/auth/native/start|status|finalize|cancel` están conectados en el código y cubiertos por CI. Solo responden cuando `APP_ENV=staging`, el hostname es exactamente el Worker Staging y existen DB y Discord client secret. El registro de dispositivo, consumo de bootstrap ligado a proof-of-possession y primera sesión todavía no están conectados a una ruta HTTP. El refresh continúa cerrado por defecto y exige `SESSION_REFRESH_ENDPOINT_ENABLED=true`. Ninguna de estas versiones de código se ha desplegado.
 
 - Worker Staging creado en Cloudflare: `tik-tok-reader-membership-staging`, disponible en `https://tik-tok-reader-membership-staging.rxxsk8.workers.dev/`. En este momento sigue ejecutando el ejemplo inicial Hello World del panel.
 - D1 Staging creada: `tik-tok-reader-membership-staging`.
 - La configuración local del repositorio `wrangler.jsonc` registra el binding D1 `DB` con el ID confirmado de Staging.
 - Las migraciones todavía no se han aplicado a la base remota; no crear tablas manualmente desde el panel.
 - Durable Objects: arquitectura prevista; clases y bindings aún no implementados.
-- Discord OAuth: pendiente de crear/verificar la aplicación, el dominio y la URI de retorno.
+- Discord OAuth Staging: Client ID, Client Secret, Guild ID y Required Role ID están configurados como variables/secretos del entorno según el inventario de infraestructura; callback configurado en `https://tik-tok-reader-membership-staging.rxxsk8.workers.dev/v1/auth/discord/callback`. No incluir aquí valores secretos.
+- Login nativo: los endpoints de inicio/polling/finalización/cancelación están implementados en la rama, pero no desplegados.
 - Secretos: ninguno debe añadirse al repositorio, APK o historial de Git.
 
 ## Recursos Staging confirmados
@@ -48,7 +49,7 @@ El Database ID es un identificador de recurso, no un secreto. Los tokens y clave
 
 ### 3. Migraciones D1
 
-El repositorio contiene actualmente las migraciones `0001_initial.sql` a `0005_security_incident_deduplication.sql`. La CI las valida en una base SQLite efímera, incluidas sus restricciones e índices. Esto no significa que estén aplicadas en D1 remoto.
+El repositorio contiene actualmente las migraciones `0001_initial.sql` a `0007_device_registration_atomicity.sql`. La CI las valida en una base SQLite efímera, incluidas sus restricciones, índices, triggers y tablas de login nativo/registro de dispositivos. La última CI de esquema validó siete migraciones y 35 tablas requeridas. Esto no significa que estén aplicadas en D1 remoto.
 
 La migración inicial está en `migrations/0001_initial.sql`. Antes de aplicarla remotamente:
 1. Revisar el SQL y los cambios esperados.
@@ -62,14 +63,14 @@ No crear tablas manualmente desde el dashboard, porque se perdería la trazabili
 
 Agregar Durable Objects cuando sus clases, migraciones de namespace y pruebas estén implementadas. No crear bindings vacíos ni inventar IDs.
 
-### 5. Preparar Discord Developer Portal
+### 5. Discord Developer Portal y OAuth Staging
 
-1. Entrar directamente en https://discord.com/developers/applications
-2. Comprobar si ya existe una aplicación para Tik Tok Reader; si no, crearla.
-3. Guardar el Application ID/Client ID en el registro de configuración no secreta del entorno.
-4. No configurar aún una Redirect URI inventada: primero se debe decidir y verificar el dominio HTTPS y el endpoint OAuth del Worker.
-5. Mantener Authorization Code + PKCE para el flujo Android. El Client Secret nunca se incluye en Android.
-6. Antes de habilitar el login, decidir y probar cómo se verificará el rol del usuario: lectura autorizada de membresía mediante OAuth o consulta desde el backend con un bot instalado en el servidor. No crear un bot ni solicitar permisos de servidor hasta tomar esa decisión.
+1. La configuración de Staging ya utiliza el Client ID, Client Secret, Guild ID y Required Role ID del inventario de infraestructura.
+2. Redirect URI configurada: `https://tik-tok-reader-membership-staging.rxxsk8.workers.dev/v1/auth/discord/callback`.
+3. Mantener Authorization Code + PKCE. El Client Secret nunca se incluye en Android.
+4. El callback verifica scopes `identify` y `guilds.members.read`, issuer, state, cookie de navegador, identidad y rol requerido.
+5. No cambiar la URI ni los scopes sin actualizar la configuración de Discord y las pruebas de integración.
+6. No se requiere un Discord Bot Token para el flujo OAuth implementado actualmente.
 
 ### 6. Inventario de configuración
 
@@ -78,7 +79,7 @@ Agregar Durable Objects cuando sus clases, migraciones de namespace y pruebas es
 - `SESSION_REFRESH_ENDPOINT_ENABLED`: solo `true` para habilitar explícitamente la ruta de refresh después de aprobar integración y pruebas en Staging; mantener ausente o `false` mientras esté en desarrollo.
 - `DISCORD_CLIENT_ID`: Client ID de la aplicación.
 - `DISCORD_GUILD_ID`: ID del servidor Discord autorizado.
-- `DISCORD_FULL_ROLE_ID`: ID del rol que acredita Full.
+- `DISCORD_REQUIRED_ROLE_ID`: ID del rol requerido para completar OAuth (no equivale por sí solo a conceder membresía FULL).
 - `API_PUBLIC_ORIGIN`: origen HTTPS real del Worker.
 - `ANDROID_APP_LINK_HOST`: host HTTPS verificado para App Links.
 
