@@ -1446,3 +1446,34 @@ La migración será aditiva y se validará con SQLite local/CI. No se aplicará 
 #### Estado
 
 Esto es un contrato de integración documentado, no una función implementada. No se añadió deep link, no se modificó Android, no se creó una migración ni se expuso un endpoint. El flujo actual de OAuth continúa siendo verificación de Discord sin crear cuentas ni sesiones TTR.
+
+
+### 26.14 Servicio interno de resolución de identidad Discord (implementación aislada)
+
+Se añadió `backend/src/identity/discord-account-service.ts` para convertir una identidad Discord **ya verificada en el servidor** en una cuenta propia de Tik Tok Reader. El servicio todavía no está conectado al callback OAuth ni expuesto como endpoint.
+
+**Contrato y controles**
+- La función `resolveOrCreateDiscordAccount` acepta un subject Discord validado por el servidor; rechaza valores vacíos o que no cumplan el formato numérico de Discord.
+- No acepta un account ID del cliente, no recibe tokens OAuth y no devuelve ni incluye el subject Discord en el resultado.
+- La identidad externa se resuelve por la restricción única `UNIQUE(provider, provider_subject)` de `external_identities`.
+- La creación de `accounts`, `external_identities` y la membresía inicial FREE se ejecuta en un único D1 batch. Si una de las inserciones falla, el lote debe revertirse completo: no debe quedar una cuenta huérfana ni una identidad parcialmente vinculada.
+- Ante callbacks concurrentes para el mismo subject, la restricción única decide el ganador; la solicitud perdedora vuelve a consultar la identidad comprometida y devuelve la misma cuenta. No genera una segunda cuenta.
+- Las identidades desvinculadas no se reasignan silenciosamente. Las cuentas suspendidas, en revisión, pendientes de eliminación o eliminadas no pueden iniciar sesión por esta ruta.
+- Las nuevas cuentas reciben un identificador TTR opaco aleatorio de 128 bits y un alias provisional aleatorio con prefijo `Usuario-`. La presentación y edición del alias siguen siendo decisiones de producto pendientes; este valor es solo un valor inicial de base de datos.
+- No se añadió migración: el esquema existente ya contiene los campos y restricciones necesarios. No se aplicó ni ejecutó ninguna migración remota.
+
+**Pruebas añadidas**
+- Creación atómica de cuenta, identidad Discord y membresía FREE.
+- Callback repetido y resolución idempotente.
+- Tres callbacks simultáneos para el mismo subject: una sola cuenta.
+- Subjects distintos: cuentas distintas.
+- Rechazo de cuenta suspendida e identidad previamente desvinculada.
+- Rollback de cuenta e identidad si falla la inserción de membresía.
+- Rechazo de subjects vacíos/malformados y comprobación de que el resultado no expone el subject Discord.
+
+**Estado y límites**
+- Implementación aislada en backend y suite SQLite basada en las cinco migraciones reales.
+- El callback OAuth actual continúa siendo solo verificación; todavía no crea ni resuelve cuentas.
+- No se crean dispositivos, claves, sesiones TTR, Membership Lease ni bootstrap credentials en esta etapa.
+- No se habilitó ningún endpoint, no se desplegó Worker, no se modificó D1 remoto ni Android, y no se tocó `main`.
+- La validación CI de esta implementación queda pendiente de la ejecución del workflow backend correspondiente al push. No considerar esta etapa aprobada hasta comprobar el resultado real de TypeScript, pruebas y migraciones.
