@@ -198,25 +198,29 @@ test("real SQLite nonce reservation prunes only expired rows for the same device
 });
 
 
-async function signedRefreshRequest(privateKey, bodyText, nonceSeed) {
+async function signedRefreshRequest(privateKey, bodyText, nonceSeed, options = {}) {
   const body = new TextEncoder().encode(bodyText);
-  const timestamp = Math.floor(Date.now() / 1000);
+  const timestamp = options.timestamp ?? Math.floor(Date.now() / 1000);
+  const deviceId = options.deviceId ?? "device-sqlite";
   const nonce = Buffer.alloc(16, nonceSeed).toString("base64url");
   const requestId = crypto.randomUUID();
   const pathAndQuery = "/v1/sessions/refresh";
   const canonical = await createDeviceRequestCanonicalPayload({
-    method: "POST", pathAndQuery, body, timestamp, nonce, requestId, deviceId: "device-sqlite",
+    method: "POST", pathAndQuery, body, timestamp, nonce, requestId, deviceId,
   });
-  const signature = Buffer.from(await crypto.subtle.sign(
+  let signature = Buffer.from(await crypto.subtle.sign(
     { name: "ECDSA", hash: "SHA-256" },
     privateKey,
     new TextEncoder().encode(canonical),
   )).toString("base64url");
+  if (options.corruptSignature) {
+    signature = (signature[0] === "A" ? "B" : "A") + signature.slice(1);
+  }
   return new Request("https://tik-tok-reader-membership-staging.rxxsk8.workers.dev" + pathAndQuery, {
     method: "POST",
     headers: {
       "content-type": "application/json",
-      "x-ttr-device-id": "device-sqlite",
+      "x-ttr-device-id": deviceId,
       "x-ttr-timestamp": String(timestamp),
       "x-ttr-nonce": nonce,
       "x-ttr-request-id": requestId,
@@ -279,4 +283,123 @@ test("signed HTTP refresh performs ECDSA, nonce, rate limit and SQLite rotation 
     .get("family-sqlite").revoked_at !== null);
   assert.equal(db.raw.prepare("SELECT COUNT(*) AS count FROM security_incidents WHERE dedupe_key = ?")
     .get("SESSION_REFRESH_REPLAY:family-sqlite").count, 1);
+});
+
+
+test("top-level Worker rejects a forged ECDSA signature without consuming a nonce", async t => {
+  const db = createD1Sqlite();
+  t.after(() => db.close());
+  const keyPair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+  const publicKeyJwk = await crypto.subtle.exportKey("jwk", keyPair.publicKey);
+  delete publicKeyJwk.key_ops; delete publicKeyJwk.ext; delete publicKeyJwk.alg; delete publicKeyJwk.use;
+  const initial = await issueOpaqueSessionToken();
+  await seedSession(db, initial, publicKeyJwk, "forged-signature-key-thumbprint");
+  const env = {
+    APP_ENV: "staging", SESSION_REFRESH_ENDPOINT_ENABLED: "true",
+    SESSION_IDEMPOTENCY_ENCRYPTION_KEY: ENCRYPTION_KEY,
+    DEVICE_RATE_LIMIT_PEPPER: "independent-device-rate-limit-pepper-for-integration",
+    DB: db,
+  };
+  const body = JSON.stringify({ refreshToken: initial.token, idempotencyKey: idem(41) });
+  const request = await signedRefreshRequest(keyPair.privateKey, body, 41, { corruptSignature: true });
+  const response = await worker.fetch(request, env);
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).error.code, "DEVICE_AUTHENTICATION_FAILED");
+  assert.equal(db.raw.prepare("SELECT COUNT(*) AS count FROM used_nonces").get().count, 0);
+  assert.equal(db.raw.prepare("SELECT COUNT(*) AS count FROM oauth_rate_limits").get().count, 0);
+});
+
+test("top-level Worker rejects stale signed timestamps and inactive devices", async t => {
+  const db = createD1Sqlite();
+  t.after(() => db.close());
+  const keyPair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+  const publicKeyJwk = await crypto.subtle.exportKey("jwk", keyPair.publicKey);
+  delete publicKeyJwk.key_ops; delete publicKeyJwk.ext; delete publicKeyJwk.alg; delete publicKeyJwk.use;
+  const initial = await issueOpaqueSessionToken();
+  await seedSession(db, initial, publicKeyJwk, "stale-device-key-thumbprint");
+  const env = {
+    APP_ENV: "staging", SESSION_REFRESH_ENDPOINT_ENABLED: "true",
+    SESSION_IDEMPOTENCY_ENCRYPTION_KEY: ENCRYPTION_KEY,
+    DEVICE_RATE_LIMIT_PEPPER: "independent-device-rate-limit-pepper-for-integration",
+    DB: db,
+  };
+  const body = JSON.stringify({ refreshToken: initial.token, idempotencyKey: idem(42) });
+  const stale = await signedRefreshRequest(keyPair.privateKey, body, 42, {
+    timestamp: Math.floor(Date.now() / 1000) - 180,
+  });
+  const staleResponse = await worker.fetch(stale, env);
+  assert.equal(staleResponse.status, 401);
+  assert.equal((await staleResponse.json()).error.code, "DEVICE_AUTHENTICATION_FAILED");
+  assert.equal(db.raw.prepare("SELECT COUNT(*) AS count FROM used_nonces").get().count, 0);
+
+  db.raw.prepare("UPDATE devices SET status = 'REVOKED', revoked_at = ? WHERE id = ?")
+    .run(Math.floor(Date.now() / 1000), "device-sqlite");
+  const inactive = await signedRefreshRequest(keyPair.privateKey, body, 43);
+  const inactiveResponse = await worker.fetch(inactive, env);
+  assert.equal(inactiveResponse.status, 403);
+  assert.equal((await inactiveResponse.json()).error.code, "DEVICE_INACTIVE");
+});
+
+test("top-level Worker enforces the per-device limit and returns Retry-After", async t => {
+  const db = createD1Sqlite();
+  t.after(() => db.close());
+  const keyPair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+  const publicKeyJwk = await crypto.subtle.exportKey("jwk", keyPair.publicKey);
+  delete publicKeyJwk.key_ops; delete publicKeyJwk.ext; delete publicKeyJwk.alg; delete publicKeyJwk.use;
+  const initial = await issueOpaqueSessionToken();
+  await seedSession(db, initial, publicKeyJwk, "rate-limit-key-thumbprint");
+  const env = {
+    APP_ENV: "staging", SESSION_REFRESH_ENDPOINT_ENABLED: "true",
+    SESSION_IDEMPOTENCY_ENCRYPTION_KEY: ENCRYPTION_KEY,
+    DEVICE_RATE_LIMIT_PEPPER: "independent-device-rate-limit-pepper-for-integration",
+    DB: db,
+  };
+  const invalidButWellFormedBody = JSON.stringify({
+    refreshToken: "Z".repeat(43), idempotencyKey: idem(44),
+  });
+  let lastResponse;
+  for (let i = 0; i < 11; i++) {
+    const request = await signedRefreshRequest(keyPair.privateKey, invalidButWellFormedBody, 50 + i);
+    lastResponse = await worker.fetch(request, env);
+    if (i < 10) assert.equal(lastResponse.status, 401);
+  }
+  assert.equal(lastResponse.status, 429);
+  assert.equal((await lastResponse.json()).error.code, "RATE_LIMITED");
+  const retryAfter = Number(lastResponse.headers.get("retry-after"));
+  assert.ok(Number.isInteger(retryAfter) && retryAfter >= 1 && retryAfter <= 60);
+});
+
+test("top-level Worker maps malformed JSON and database failures to safe HTTP errors", async t => {
+  const db = createD1Sqlite();
+  t.after(() => db.close());
+  const malformed = new Request("https://tik-tok-reader-membership-staging.rxxsk8.workers.dev/v1/sessions/refresh", {
+    method: "POST", headers: { "content-type": "application/json" }, body: "{not-json",
+  });
+  const env = {
+    APP_ENV: "staging", SESSION_REFRESH_ENDPOINT_ENABLED: "true",
+    SESSION_IDEMPOTENCY_ENCRYPTION_KEY: ENCRYPTION_KEY,
+    DEVICE_RATE_LIMIT_PEPPER: "independent-device-rate-limit-pepper-for-integration",
+    DB: db,
+  };
+  const malformedResponse = await worker.fetch(malformed, env);
+  assert.equal(malformedResponse.status, 400);
+  assert.equal((await malformedResponse.json()).error.code, "INVALID_BODY");
+
+  const failingEnv = { ...env, DB: { prepare() { throw new Error("synthetic database outage"); } } };
+  const validShape = new Request("https://tik-tok-reader-membership-staging.rxxsk8.workers.dev/v1/sessions/refresh", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-ttr-device-id": "device-sqlite",
+      "x-ttr-timestamp": String(Math.floor(Date.now() / 1000)),
+      "x-ttr-nonce": Buffer.alloc(16, 99).toString("base64url"),
+      "x-ttr-request-id": crypto.randomUUID(),
+      "x-ttr-signature": "A".repeat(86),
+    },
+    body: JSON.stringify({ refreshToken: "A".repeat(43), idempotencyKey: idem(99) }),
+  });
+  const failureResponse = await worker.fetch(validShape, failingEnv);
+  assert.equal(failureResponse.status, 503);
+  assert.equal((await failureResponse.json()).error.code, "SERVICE_UNAVAILABLE");
+  assert.equal(failureResponse.headers.get("cache-control"), "no-store");
 });
