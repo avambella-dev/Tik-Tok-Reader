@@ -8,12 +8,15 @@ export interface MembershipLeaseClaims {
   issuer: "tik-tok-reader-membership-api";
   subject: string; // TTR account ID, not Discord ID
   deviceId: string;
+  deviceKeyThumbprint: string;
   plan: AccessPlan;
   permissions: Readonly<Partial<Record<Permission, boolean>>>;
   issuedAt: number; // Unix seconds from server clock
-  expiresAt: number; // Must not exceed issuedAt + 24h
+  expiresAt: number; // Must not exceed issuedAt + 24h, membership and session deadlines
+  absoluteSessionExpiresAt: number;
   policyVersion: number;
   leaseId: string;
+  signingKeyId: string;
 }
 
 export const MAX_OFFLINE_LEASE_SECONDS = 24 * 60 * 60;
