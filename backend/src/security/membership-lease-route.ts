@@ -12,6 +12,7 @@ import {
 
 type LeaseRouteDatabase = SessionDatabase & AuthenticatedDeviceDatabase & MembershipLeaseDatabase;
 export interface MembershipLeaseEnvironment extends LeaseSigningEnvironment {
+  MEMBERSHIP_LEASE_ENDPOINT_ENABLED?: string;
   DEVICE_RATE_LIMIT_PEPPER?: string;
   DB?: LeaseRouteDatabase;
 }
@@ -87,7 +88,8 @@ export async function handleMembershipLeaseRoute(
   requestId: string,
 ): Promise<Response> {
   const url = new URL(request.url);
-  if (env.APP_ENV !== "staging" || url.hostname !== HOST || !env.DB ||
+  if (env.APP_ENV !== "staging" || env.MEMBERSHIP_LEASE_ENDPOINT_ENABLED !== "true" ||
+      url.hostname !== HOST || !env.DB ||
       !env.DEVICE_RATE_LIMIT_PEPPER || env.DEVICE_RATE_LIMIT_PEPPER.length < 32 ||
       !env.LEASE_SIGNING_PRIVATE_KEY_PEM || !env.LEASE_SIGNING_KEY_ID ||
       !env.LEASE_ROOT_PUBLIC_KEY_JWK) {
