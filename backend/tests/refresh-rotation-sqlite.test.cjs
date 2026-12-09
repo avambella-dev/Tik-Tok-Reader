@@ -11,6 +11,7 @@ const { rotateRefreshToken } = require("../.test-build/security/refresh-rotation
 const { reserveDeviceRequestNonce } = require("../.test-build/security/nonce-store.js");
 const { createDeviceRequestCanonicalPayload } = require("../.test-build/security/device-request-signature.js");
 const { handleSessionRefresh } = require("../.test-build/security/session-refresh-route.js");
+const worker = require("../.test-build/index.js").default;
 
 const NOW = 1_800_000_000;
 const ENCRYPTION_KEY = Buffer.alloc(32, 41).toString("base64url");
@@ -254,7 +255,7 @@ test("signed HTTP refresh performs ECDSA, nonce, rate limit and SQLite rotation 
   const bodyText = JSON.stringify({ refreshToken: initial.token, idempotencyKey });
 
   const firstRequest = await signedRefreshRequest(keyPair.privateKey, bodyText, 31);
-  const firstResponse = await handleSessionRefresh(firstRequest, env, "e2e-request-1");
+  const firstResponse = await worker.fetch(firstRequest, env);
   assert.equal(firstResponse.status, 200);
   const firstBody = await firstResponse.json();
   assert.equal(firstBody.replayed, false);
@@ -264,7 +265,7 @@ test("signed HTTP refresh performs ECDSA, nonce, rate limit and SQLite rotation 
   assert.equal(firstResponse.headers.get("cache-control"), "no-store");
 
   const retryRequest = await signedRefreshRequest(keyPair.privateKey, bodyText, 32);
-  const retryResponse = await handleSessionRefresh(retryRequest, env, "e2e-request-2");
+  const retryResponse = await worker.fetch(retryRequest, env);
   assert.equal(retryResponse.status, 200);
   const retryBody = await retryResponse.json();
   assert.equal(retryBody.replayed, true);
@@ -272,7 +273,7 @@ test("signed HTTP refresh performs ECDSA, nonce, rate limit and SQLite rotation 
 
   const replayBody = JSON.stringify({ refreshToken: initial.token, idempotencyKey: idem(32) });
   const replayRequest = await signedRefreshRequest(keyPair.privateKey, replayBody, 33);
-  const replayResponse = await handleSessionRefresh(replayRequest, env, "e2e-request-3");
+  const replayResponse = await worker.fetch(replayRequest, env);
   assert.equal(replayResponse.status, 401);
   assert.equal((await replayResponse.json()).error.code, "REFRESH_REPLAY_DETECTED");
   assert.ok(db.raw.prepare("SELECT revoked_at FROM session_families WHERE id = ?")
