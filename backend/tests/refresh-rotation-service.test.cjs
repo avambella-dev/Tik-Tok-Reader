@@ -88,14 +88,22 @@ function makeDb(initialRefresh) {
             state.requests.set(request.id, request);
           }
         } else if (q.includes("UPDATE auth_sessions") && q.includes("SET consumed_at")) {
-          const s = state.sessions.get(v[3]);
-          if (!s || s.family_id !== v[4] || s.refresh_token_hash !== v[5] ||
-              s.consumed_at !== null || s.revoked_at !== null || s.expires_at <= v[6]) changes = 0;
-          else { s.consumed_at = v[0]; s.rotation_id = v[1]; s.replaced_by_session_id = v[2]; }
+          const s = state.sessions.get(v[2]);
+          if (!s || s.family_id !== v[3] || s.refresh_token_hash !== v[4] ||
+              s.consumed_at !== null || s.revoked_at !== null || s.expires_at <= v[5] ||
+              state.family.revoked_at !== null || state.device.status !== "ACTIVE" ||
+              state.account.status !== "ACTIVE") changes = 0;
+          else { s.consumed_at = v[0]; s.rotation_id = v[1]; }
+        } else if (q.includes("UPDATE auth_sessions") && q.includes("SET replaced_by_session_id")) {
+          const s = state.sessions.get(v[1]);
+          const child = state.sessions.get(v[5]);
+          if (!s || !child || s.consumed_at !== v[3] || s.rotation_id !== v[4] ||
+              child.parent_session_id !== v[7] || s.replaced_by_session_id !== null) changes = 0;
+          else s.replaced_by_session_id = v[0];
         } else if (q.includes("INSERT INTO auth_sessions")) {
           const old = state.sessions.get(v[13]);
           if (!old || old.family_id !== v[14] || old.consumed_at !== v[15] ||
-              old.rotation_id !== v[16] || old.replaced_by_session_id !== v[17] ||
+              old.rotation_id !== v[16] || old.replaced_by_session_id !== null ||
               state.family.revoked_at !== null || state.device.status !== "ACTIVE" ||
               state.account.status !== "ACTIVE") changes = 0;
           else {
