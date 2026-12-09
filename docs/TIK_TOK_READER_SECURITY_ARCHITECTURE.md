@@ -1476,4 +1476,5 @@ Se añadió `backend/src/identity/discord-account-service.ts` para convertir una
 - El callback OAuth actual continúa siendo solo verificación; todavía no crea ni resuelve cuentas.
 - No se crean dispositivos, claves, sesiones TTR, Membership Lease ni bootstrap credentials en esta etapa.
 - No se habilitó ningún endpoint, no se desplegó Worker, no se modificó D1 remoto ni Android, y no se tocó `main`.
-- La validación CI de esta implementación queda pendiente de la ejecución del workflow backend correspondiente al push. No considerar esta etapa aprobada hasta comprobar el resultado real de TypeScript, pruebas y migraciones.
+- **CI backend verificada:** run `48246089285`, commit `b6895e04748bbde95c105065d560a026e8b698d0`: TypeScript strict SUCCESS; 92/92 pruebas SUCCESS (incluidas las nueve pruebas de resolución de identidad Discord); validador SQLite SUCCESS con cinco migraciones y 32 tablas requeridas. La suite confirmó concurrencia de callbacks, idempotencia y rollback ante fallo de membresía.
+- Esta CI utiliza SQLite en memoria con las migraciones reales del repositorio; no equivale a una prueba contra Cloudflare D1 remoto ni contra un Worker desplegado. No se ejecutó ninguna migración remota ni despliegue.
