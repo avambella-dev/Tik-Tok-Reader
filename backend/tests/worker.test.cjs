@@ -24,3 +24,18 @@ test("unknown routes do not expose implementation details", async () => {
   assert.equal(response.status, 404);
   assert.equal((await response.json()).error.code, "NOT_FOUND");
 });
+
+test("Discord OAuth issuer validation is exact", () => {
+  const { isValidDiscordIssuer } = require("../.test-build/index.js");
+  assert.equal(isValidDiscordIssuer("https://discord.com"), true);
+  assert.equal(isValidDiscordIssuer("https://discord.com.attacker.test"), false);
+  assert.equal(isValidDiscordIssuer(null), false);
+});
+
+test("Discord role validation requires an exact string role ID", () => {
+  const { hasRequiredDiscordRole } = require("../.test-build/index.js");
+  assert.equal(hasRequiredDiscordRole(["role-a", "role-required"], "role-required"), true);
+  assert.equal(hasRequiredDiscordRole(["role-a"], "role-required"), false);
+  assert.equal(hasRequiredDiscordRole(["role-required", 123], "role-required"), false);
+  assert.equal(hasRequiredDiscordRole("role-required", "role-required"), false);
+});
