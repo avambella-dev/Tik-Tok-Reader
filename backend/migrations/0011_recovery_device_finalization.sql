@@ -83,3 +83,30 @@ ON recovery_device_registration_requests
 BEGIN
   SELECT RAISE(ABORT, 'recovery_device_registration_request_immutable');
 END;
+
+-- A completed recovery is a system transition, not another action by the
+-- administrator who approved the request. Cancellation belongs to the account.
+DROP TRIGGER IF EXISTS trg_recovery_event_status_changed;
+CREATE TRIGGER trg_recovery_event_status_changed
+AFTER UPDATE OF status ON account_recoveries
+WHEN NEW.status <> OLD.status
+BEGIN
+  INSERT INTO account_recovery_events (
+    event_id, recovery_id, event_type, from_status, to_status,
+    actor_type, actor_account_id, reason_code, occurred_at
+  ) VALUES (
+    lower(hex(randomblob(16))), NEW.recovery_id, 'STATUS_CHANGED', OLD.status, NEW.status,
+    CASE
+      WHEN NEW.status = 'COMPLETED' THEN 'SYSTEM'
+      WHEN NEW.cancelled_at IS NOT NULL THEN 'ACCOUNT'
+      WHEN NEW.reviewed_by_account_id IS NOT NULL THEN 'ADMIN'
+      ELSE 'SYSTEM'
+    END,
+    CASE
+      WHEN NEW.status = 'COMPLETED' OR NEW.cancelled_at IS NOT NULL THEN NULL
+      ELSE NEW.reviewed_by_account_id
+    END,
+    NEW.reason_code,
+    unixepoch()
+  );
+END;
