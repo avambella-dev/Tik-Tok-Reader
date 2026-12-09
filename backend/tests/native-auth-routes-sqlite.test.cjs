@@ -12,7 +12,7 @@ const {
   consumeNativeBootstrapCredential,
 } = require("../.test-build/security/native-login-service.js");
 
-const NOW = 1_800_000_000;
+const NOW = Math.floor(Date.now() / 1000);
 const HOST = "tik-tok-reader-membership-staging.rxxsk8.workers.dev";
 const SECRET = "discord-client-secret-for-native-route-tests";
 
