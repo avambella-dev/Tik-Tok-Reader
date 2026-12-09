@@ -29,3 +29,7 @@ Este directorio contiene la futura API aislada de identidad, membresías y segur
 5. Implementar registro de dispositivos y sesiones rotatorias.
 6. Implementar MembershipProvider, lease firmado e invitaciones.
 7. Añadir Admin API en una superficie separada.
+
+## Validación continua
+
+El workflow `.github/workflows/membership-backend.yml` ejecuta TypeScript estricto, pruebas automatizadas y validación de invariantes de las migraciones. Esta validación no despliega el Worker ni crea recursos de Cloudflare.
