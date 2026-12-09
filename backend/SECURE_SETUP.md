@@ -123,3 +123,6 @@ npx wrangler secret put DISCORD_BOT_TOKEN
 ## Lo que nunca debes enviar por chat o guardar en Git
 
 Client Secret, Bot Token, Cloudflare API Token, claves privadas, recovery codes, refresh tokens o archivos reales `.dev.vars`/`.env`. Si alguno se expone accidentalmente, revocarlo/rotarlo desde el proveedor.
+
+
+La suite `npm test` incluye `refresh-rotation-sqlite.test.cjs`: aplica las cinco migraciones en SQLite en memoria y prueba rotación, idempotencia, rollback, concurrencia y anti-replay. No sustituye la prueba contra Cloudflare D1 remoto.
