@@ -363,7 +363,7 @@ test("OAuth callback rejects expired transactions before contacting Discord", as
     DISCORD_REQUIRED_ROLE_ID: REQUIRED_ROLE,
   };
   const { cookie, callbackUrl } = await beginBrowserOAuth(env, "203.0.113.31");
-  sqlite.prepare("UPDATE oauth_transactions SET expires_at = 0").run();
+  sqlite.prepare("UPDATE oauth_transactions SET created_at = 0, expires_at = 1").run();
   const originalFetch = globalThis.fetch;
   let discordCalls = 0;
   globalThis.fetch = async () => {
