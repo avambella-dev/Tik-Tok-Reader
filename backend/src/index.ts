@@ -9,6 +9,7 @@ import { handleMembershipLeaseRoute } from "./security/membership-lease-route";
 import { handleDeviceManagementRoute } from "./security/device-management-route";
 import { handleDeviceKeyRotationRoute } from "./security/device-key-rotation-route";
 import { performDiscordRecoveryAction } from "./security/discord-recovery-action";
+import { handleRecoveryDeviceCompletionRoute } from "./security/recovery-device-routes";
 
 /**
  * Tik Tok Reader Membership API.
@@ -53,6 +54,7 @@ interface Env {
   ACCOUNT_RECOVERY_ENDPOINT_ENABLED?: string;
   RECOVERY_CODE_ISSUANCE_ENDPOINT_ENABLED?: string;
   ACCOUNT_RECOVERY_DISCORD_ENDPOINT_ENABLED?: string;
+  ACCOUNT_RECOVERY_DEVICE_ENDPOINT_ENABLED?: string;
   RECOVERY_CODE_HMAC_CURRENT_VERSION?: string;
   RECOVERY_CODE_HMAC_KEY_V1?: string;
   RECOVERY_CODE_HMAC_KEY_V2?: string;
@@ -627,6 +629,14 @@ export default {
         return await discordOAuthCallback(request, env);
       } catch {
         return textResponse("No fue posible completar la verificación temporalmente.", 503, true);
+      }
+    }
+
+    if (url.pathname === "/v1/account-recovery/device/complete") {
+      try {
+        return await handleRecoveryDeviceCompletionRoute(request, env, requestId);
+      } catch {
+        return jsonResponse(errorBody("SERVICE_UNAVAILABLE", "El registro del dispositivo sustituto no está disponible temporalmente."), 503, requestId);
       }
     }
 
