@@ -142,7 +142,7 @@ export async function handleRecoveryCodeIssuanceRoute(
       method: "POST", pathAndQuery: url.pathname + url.search, body,
       timestamp: Number(timestampText), nonce, requestId: signedRequestId, deviceId, signature,
     }, env.DEVICE_RATE_LIMIT_PEPPER, "recovery-code-issue");
-    if (!authenticated.ok) return deviceFailure(authenticated.reason, requestId, authenticated.retryAfterSeconds);
+    if (authenticated.ok === false) return deviceFailure(authenticated.reason, requestId, authenticated.retryAfterSeconds);
 
     const session = await authenticateAccessToken(env.DB, bearer[1]);
     if (!session.authenticated || session.deviceId !== authenticated.value.deviceId) {
