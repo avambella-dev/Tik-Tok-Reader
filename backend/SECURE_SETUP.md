@@ -126,3 +126,6 @@ Client Secret, Bot Token, Cloudflare API Token, claves privadas, recovery codes,
 
 
 La suite `npm test` incluye `refresh-rotation-sqlite.test.cjs`: aplica las cinco migraciones en SQLite en memoria y prueba rotación, idempotencia, rollback, concurrencia y anti-replay. No sustituye la prueba contra Cloudflare D1 remoto.
+
+
+La suite SQLite también ejecuta el handler HTTP de refresh con firma ECDSA P-256 real y valida nonce, rate limit, rotación, retry idempotente y replay. No sustituye la prueba contra Cloudflare D1 remoto ni contra un Worker desplegado.
