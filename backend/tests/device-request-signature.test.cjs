@@ -84,7 +84,8 @@ test("rejects malformed and private JWK material", async () => {
 });
 
 test("rejects malformed P1363 signature encoding", async () => {
-  const request = await signedRequest({ signature: "abc" });
+  const request = await signedRequest();
+  request.signature = "abc";
   const result = await verifyDeviceRequestSignature(request, 1_800_000_060);
   assert.deepEqual(result, { ok: false, reason: "INVALID_SIGNATURE_ENCODING" });
 });
