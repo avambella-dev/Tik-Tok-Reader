@@ -81,6 +81,7 @@ Agregar Durable Objects cuando sus clases, migraciones de namespace y pruebas es
 - `DISCORD_CLIENT_SECRET`: secreto OAuth de la aplicación.
 - `LEASE_SIGNING_PRIVATE_KEY_PEM`: clave privada del backend para firmar leases.
 - `SESSION_IDEMPOTENCY_ENCRYPTION_KEY`: clave independiente de 32 bytes (Base64URL) para cifrar las respuestas de rotación idempotente de refresh; no reutilizar secretos OAuth ni claves Lease.
+- `DEVICE_RATE_LIMIT_PEPPER`: secreto aleatorio independiente (mínimo 32 bytes) para generar identificadores HMAC de buckets de rate limit por dispositivo; no reutilizar la clave de cifrado de idempotencia.
 - `DISCORD_BOT_TOKEN`: solo si finalmente se elige verificación de roles mediante bot. Si no se usa ese método, no se crea.
 
 Los nombres son un inventario previsto, no una orden para cargar secretos ahora. No declarar secretos como requeridos hasta que el código que los consume esté implementado y probado.
@@ -93,6 +94,7 @@ Desde `backend/`, Wrangler permite cargar un secreto con:
 npx wrangler secret put DISCORD_CLIENT_SECRET
 npx wrangler secret put LEASE_SIGNING_PRIVATE_KEY_PEM
 npx wrangler secret put SESSION_IDEMPOTENCY_ENCRYPTION_KEY
+npx wrangler secret put DEVICE_RATE_LIMIT_PEPPER
 ```
 
 Solo ejecutar el comando del bot si se eligió y configuró la estrategia basada en bot:
