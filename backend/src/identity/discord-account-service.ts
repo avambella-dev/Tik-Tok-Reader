@@ -144,27 +144,6 @@ export async function resolveOrCreateDiscordAccount(
           results.some((result) => result?.success === false)) {
         throw new IdentityResolutionError("ACCOUNT_RESOLUTION_FAILED");
       }
-
-      const persisted = await database.prepare(
-        `SELECT e.account_id, e.unlinked_at, a.ttr_id, a.public_alias,
-                a.status AS account_status
-           FROM external_identities e
-           JOIN accounts a ON a.id = e.account_id
-          WHERE e.provider = 'DISCORD' AND e.provider_subject = ?
-          LIMIT 1`,
-      ).bind(verifiedDiscordSubject).first<ExistingIdentityRow>();
-
-      if (!persisted || persisted.account_id !== accountId ||
-          persisted.unlinked_at !== null || persisted.account_status !== "ACTIVE") {
-        throw new IdentityResolutionError("ACCOUNT_RESOLUTION_FAILED");
-      }
-
-      return {
-        accountId,
-        ttrId: persisted.ttr_id,
-        publicAlias: persisted.public_alias,
-        created: true,
-      };
     } catch (error) {
       // If another callback won the unique identity race, its committed row
       // is authoritative. Never return the losing request's random account.
@@ -175,7 +154,29 @@ export async function resolveOrCreateDiscordAccount(
       if (attempt === 2) {
         throw new IdentityResolutionError("ACCOUNT_RESOLUTION_FAILED");
       }
+      continue;
     }
+
+    const persisted = await database.prepare(
+      `SELECT e.account_id, e.unlinked_at, a.ttr_id, a.public_alias,
+              a.status AS account_status
+         FROM external_identities e
+         JOIN accounts a ON a.id = e.account_id
+        WHERE e.provider = 'DISCORD' AND e.provider_subject = ?
+        LIMIT 1`,
+    ).bind(verifiedDiscordSubject).first<ExistingIdentityRow>();
+
+    if (!persisted || persisted.account_id !== accountId ||
+        persisted.unlinked_at !== null || persisted.account_status !== "ACTIVE") {
+      throw new IdentityResolutionError("ACCOUNT_RESOLUTION_FAILED");
+    }
+
+    return {
+      accountId,
+      ttrId: persisted.ttr_id,
+      publicAlias: persisted.public_alias,
+      created: true,
+    };
   }
 
   throw new IdentityResolutionError("ACCOUNT_RESOLUTION_FAILED");
