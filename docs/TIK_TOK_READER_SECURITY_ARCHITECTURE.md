@@ -1168,3 +1168,22 @@ Este documento es la referencia maestra de arquitectura. Si una decisión cambia
 6. No cambiar Producción ni Android por consecuencia implícita de una actualización documental.
 
 La arquitectura solo se considera lista para iniciar una fase de implementación cuando los contratos de esa fase están claros y sus dependencias identificadas. La finalización de diseño no equivale a aprobación de despliegue ni a autorización de Producción.
+
+
+### 26.4 Implementación inicial de solicitudes firmadas por dispositivo
+
+Se incorporó una primera capa criptográfica reutilizable en `backend/src/security/device-request-signature.ts`:
+
+- ECDSA P-256 con SHA-256 mediante Web Crypto.
+- Clave pública JWK EC/P-256; se rechaza material privado (`d`).
+- Formato de firma de transporte definido como IEEE-P1363 `r || s` de 64 bytes codificado Base64URL. El cliente Android deberá convertir la firma DER de su proveedor criptográfico a este formato antes de enviarla.
+- Mensaje canónico ligado a método HTTP, ruta y query exactas, SHA-256 del cuerpo, timestamp, nonce, request ID y device ID.
+- Ventana temporal estricta de ±120 segundos.
+- Nonce con al menos 128 bits de entropía.
+- Límites de tamaño y validación estricta de ruta, método, identificadores, clave y firma.
+
+Se incorporó `backend/src/security/nonce-store.ts` para reservar el nonce en D1 mediante un único `INSERT ... ON CONFLICT DO NOTHING RETURNING`. Las restricciones únicas de `used_nonces` impiden repetir nonce o request ID por dispositivo incluso ante concurrencia entre Workers. La retención inicial es de cinco minutos. Los errores D1 se propagan para que el adaptador HTTP responda de forma cerrada (503); no se permite continuar con la operación protegida si D1 no confirma la reserva.
+
+**Límite deliberado de esta entrega:** los módulos verifican la firma y reservan anti-replay, pero aún no están conectados a endpoints de negocio ni a la autenticación de sesiones. No se debe considerar una ruta protegida hasta que el middleware valide también el estado ACTIVE del dispositivo, la sesión, permisos, política, límites y reserva del nonce antes de ejecutar la operación.
+
+Pruebas añadidas cubren firma válida, alteración de cuerpo/ruta, timestamp vencido, nonce débil, clave privada suministrada, codificación de firma incorrecta, reserva única, replay de nonce, replay de request ID y fallo D1.
