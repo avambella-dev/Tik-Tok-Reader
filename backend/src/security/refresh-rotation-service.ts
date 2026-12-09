@@ -46,6 +46,7 @@ interface RefreshRow {
   family_id: string;
   account_id: string;
   device_id: string;
+  device_key_thumbprint: string;
   generation: number;
   consumed_at: number | null;
   rotation_id: string | null;
@@ -152,12 +153,15 @@ export async function rotateRefreshToken(
   presentedRefreshToken: string,
   idempotencyKey: string,
   expectedDeviceId: string,
+  expectedDeviceKeyThumbprint: string,
   encryptionSecret: string,
   nowSeconds = Math.floor(Date.now() / 1000),
 ): Promise<RefreshRotationResult> {
   assertNow(nowSeconds);
   if (typeof idempotencyKey !== "string" || !KEY_PATTERN.test(idempotencyKey) ||
-      typeof expectedDeviceId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(expectedDeviceId)) {
+      typeof expectedDeviceId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(expectedDeviceId) ||
+      typeof expectedDeviceKeyThumbprint !== "string" ||
+      expectedDeviceKeyThumbprint.length < 16 || expectedDeviceKeyThumbprint.length > 128) {
     return { ok: false, reason: "INVALID" };
   }
 
@@ -173,17 +177,22 @@ export async function rotateRefreshToken(
             s.consumed_at, s.rotation_id, s.revoked_at,
             s.expires_at AS session_expires_at,
             f.revoked_at AS family_revoked_at, f.idle_expires_at,
-            f.absolute_expires_at, d.status AS device_status,
+            f.absolute_expires_at, k.key_thumbprint AS device_key_thumbprint,
+            d.status AS device_status,
             d.revoked_at AS device_revoked_at, a.status AS account_status
        FROM auth_sessions s
        JOIN session_families f ON f.id = s.family_id
        JOIN devices d ON d.id = s.device_id AND d.account_id = s.account_id
+       JOIN device_key_history k ON k.device_id = d.id AND k.status = 'ACTIVE'
        JOIN accounts a ON a.id = s.account_id
       WHERE s.refresh_token_hash = ?
       LIMIT 1`,
   ).bind(refreshHash).first<RefreshRow>();
 
-  if (!row || row.device_id !== expectedDeviceId) return { ok: false, reason: "INVALID" };
+  if (!row || row.device_id !== expectedDeviceId ||
+      row.device_key_thumbprint !== expectedDeviceKeyThumbprint) {
+    return { ok: false, reason: "INVALID" };
+  }
 
   if (row.revoked_at !== null || row.family_revoked_at !== null ||
       row.account_status !== "ACTIVE" || row.device_status !== "ACTIVE" ||
@@ -323,6 +332,11 @@ export async function rotateRefreshToken(
              AND f.idle_expires_at > ? AND f.absolute_expires_at > ?
              AND d.status = 'ACTIVE' AND d.revoked_at IS NULL
              AND a.status = 'ACTIVE'
+             AND EXISTS (
+               SELECT 1 FROM device_key_history k
+                WHERE k.device_id = d.id AND k.status = 'ACTIVE'
+                  AND k.key_thumbprint = ?
+             )
         )`,
     ).bind(
       newSessionId, row.account_id, row.device_id, refresh.tokenHash,
@@ -330,6 +344,7 @@ export async function rotateRefreshToken(
       row.generation + 1, row.id, row.absolute_expires_at,
       access.tokenHash, accessExpiresAt, row.id, row.family_id,
       nowSeconds, rotationId, newSessionId, row.family_id, nowSeconds, nowSeconds,
+      expectedDeviceKeyThumbprint,
     ),
     database.prepare(
       `UPDATE session_families
