@@ -1187,3 +1187,17 @@ Se incorporó `backend/src/security/nonce-store.ts` para reservar el nonce en D1
 **Límite deliberado de esta entrega:** los módulos verifican la firma y reservan anti-replay, pero aún no están conectados a endpoints de negocio ni a la autenticación de sesiones. No se debe considerar una ruta protegida hasta que el middleware valide también el estado ACTIVE del dispositivo, la sesión, permisos, política, límites y reserva del nonce antes de ejecutar la operación.
 
 Pruebas añadidas cubren firma válida, alteración de cuerpo/ruta, timestamp vencido, nonce débil, clave privada suministrada, codificación de firma incorrecta, reserva única, replay de nonce, replay de request ID y fallo D1.
+
+
+### 26.5 Primitivas de tokens opacos de sesión
+
+Se incorporó `backend/src/security/session-tokens.ts` con utilidades criptográficas y de política temporal:
+
+- Access token opaco de 256 bits, Base64URL, vigencia de 10 minutos.
+- Refresh token opaco de 256 bits, con inactividad máxima de 30 días.
+- Vida absoluta de familia de sesión de 90 días.
+- Persistencia exclusiva de hashes SHA-256; el token en claro solo se devuelve al proceso emisor para entrega única al cliente.
+- El vencimiento por inactividad nunca puede superar la fecha absoluta de la familia.
+- Verificación estricta de formato al recibir un token y comprobación de ambos límites temporales.
+
+Estas son primitivas de emisión/hash y política temporal, no un servicio completo de autenticación. Aún falta conectarlas a D1, hacer rotación atómica de refresh, emitir/validar access tokens en middleware, detectar reutilización y revocar familias. Ninguna ruta de negocio debe habilitarse antes de completar esas operaciones.
