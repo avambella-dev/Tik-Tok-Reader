@@ -66,19 +66,20 @@ function seedAccountAndDevice(sqlite, {
     `INSERT INTO devices
       (id, account_id, public_key_jwk, key_thumbprint, platform, linked_at,
        last_seen_at, revoked_at, status)
-     VALUES (?, ?, '{}', 'device-thumbprint', 'ANDROID', 100, 100, NULL, ?)`,
+     VALUES (?, ?, '{}', 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', 'ANDROID', 100, 100, NULL, ?)`,
   ).run(deviceId, accountId, deviceStatus);
   sqlite.prepare(
     `INSERT INTO device_key_history
       (id, device_id, key_thumbprint, public_key_jwk, status, created_at, activated_at)
-     VALUES (?, ?, 'device-thumbprint', '{}', 'ACTIVE', 100, 100)`,
+     VALUES (?, ?, 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', '{}', 'ACTIVE', 100, 100)`,
   ).run("key-history-" + deviceId, deviceId);
   sqlite.prepare(
     `INSERT INTO auth_sessions
       (id, account_id, device_id, refresh_token_hash, created_at, expires_at,
-       last_rotated_at, family_id, generation, absolute_expires_at)
-     VALUES (?, ?, ?, ?, 100, 10000, 100, ?, 0, 90000)`,
-  ).run("session-" + deviceId, accountId, deviceId, "refresh-hash-" + deviceId, "family-" + deviceId);
+       last_rotated_at, family_id, generation, absolute_expires_at,
+       access_token_hash, access_expires_at)
+     VALUES (?, ?, ?, ?, 100, 10000, 100, ?, 0, 90000, ?, 1000)`,
+  ).run("session-" + deviceId, accountId, deviceId, "refresh-hash-" + deviceId, "family-" + deviceId, "access-hash-" + deviceId);
   sqlite.prepare(
     `INSERT INTO session_families
       (id, account_id, device_id, created_at, last_activity_at,
@@ -86,16 +87,28 @@ function seedAccountAndDevice(sqlite, {
      VALUES (?, ?, ?, 100, 100, 10000, 90000)`,
   ).run("family-" + deviceId, accountId, deviceId);
   sqlite.prepare(
-    `INSERT OR IGNORE INTO membership_policy_versions
-      (policy_version, policy_digest, status, created_at, activated_at, retired_at)
-     VALUES (1, 'policy-digest-1', 'ACTIVE', 100, 100, NULL)`,
+    `INSERT INTO memberships
+      (id, account_id, provider, provider_subject, plan, status, valid_from,
+       valid_until, last_verified_at, provider_event_version, created_at, updated_at)
+     VALUES (?, ?, 'DISCORD', '12345678901234567', 'FREE', 'ACTIVE', 100,
+             NULL, 100, 0, 100, 100)`,
+  ).run('membership-' + deviceId, accountId);
+  sqlite.prepare(
+    `INSERT INTO signing_key_registry
+      (kid, environment, algorithm, public_jwk, status, valid_from,
+       valid_until, revoked_at, root_signature, created_at)
+     VALUES ('staging-key-1', 'staging', 'ES256', '{}', 'ACTIVE', 0,
+             NULL, NULL, 'test-root-signature', 0)`,
   ).run();
   sqlite.prepare(
     `INSERT INTO lease_issuance_records
       (lease_id, account_id, device_id, policy_version, signing_key_id,
-       lease_digest, issued_at, expires_at, revoked_at)
-     VALUES (?, ?, ?, 1, 'staging-key-1', ?, 100, 50000, NULL)`,
-  ).run("lease-" + deviceId, accountId, deviceId, "lease-digest-" + deviceId);
+       lease_digest, issued_at, expires_at, revoked_at, environment,
+       session_id, membership_id, membership_type, device_key_thumbprint)
+     VALUES (?, ?, ?, 1, 'staging-key-1', ?, 100, 500, NULL, 'staging',
+             ?, ?, 'FREE', 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA')`,
+  ).run('lease-' + deviceId, accountId, deviceId, 'lease-digest-' + deviceId,
+        'session-' + deviceId, 'membership-' + deviceId);
 }
 
 function input(overrides = {}) {
