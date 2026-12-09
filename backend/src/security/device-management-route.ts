@@ -11,7 +11,7 @@ interface Statement {
   all<T = Record<string, unknown>>(): Promise<{ results?: T[] }>;
   run(): Promise<Result>;
 }
-type Database = AuthenticatedDeviceDatabase & SessionDatabase & {
+type Database = {
   prepare(query: string): Statement;
   batch<T = Result>(statements: Statement[]): Promise<T[]>;
 };
