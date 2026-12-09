@@ -22,17 +22,20 @@ export interface D1NonceDatabase {
 
 export type NonceReservationResult =
   | { reserved: true; expiresAt: number }
-  | { reserved: false; reason: "REPLAY" | "INVALID_VERIFIED_REQUEST" };
+  | { reserved: false; reason: "REPLAY" | "DEVICE_INACTIVE" | "INVALID_VERIFIED_REQUEST" };
 
 export async function reserveDeviceRequestNonce(
   database: D1NonceDatabase,
   verified: VerifiedDeviceRequest,
+  expectedKeyThumbprint: string,
   nowSeconds = Math.floor(Date.now() / 1000),
 ): Promise<NonceReservationResult> {
   if (
     !verified.deviceId ||
     !verified.nonce ||
     !verified.requestId ||
+    typeof expectedKeyThumbprint !== "string" ||
+    expectedKeyThumbprint.length < 16 || expectedKeyThumbprint.length > 128 ||
     !Number.isSafeInteger(nowSeconds) ||
     nowSeconds <= 0
   ) {
@@ -44,19 +47,39 @@ export async function reserveDeviceRequestNonce(
   const inserted = await database.prepare(
     `INSERT INTO used_nonces
       (id, device_id, nonce_hash, request_id, created_at, expires_at)
-     VALUES (?, ?, ?, ?, ?, ?)
+     SELECT ?, d.id, ?, ?, ?, ?
+       FROM devices d
+       JOIN accounts a ON a.id = d.account_id
+       JOIN device_key_history k ON k.device_id = d.id
+      WHERE d.id = ? AND d.status = 'ACTIVE' AND d.revoked_at IS NULL
+        AND a.status = 'ACTIVE'
+        AND k.status = 'ACTIVE' AND k.key_thumbprint = ?
      ON CONFLICT DO NOTHING
      RETURNING id`,
   ).bind(
     crypto.randomUUID(),
-    verified.deviceId,
     nonceHash,
     verified.requestId,
     nowSeconds,
     expiresAt,
+    verified.deviceId,
+    expectedKeyThumbprint,
   ).first<{ id: string }>();
 
-  return inserted
-    ? { reserved: true, expiresAt }
-    : { reserved: false, reason: "REPLAY" };
+  if (inserted) return { reserved: true, expiresAt };
+
+  const stillActive = await database.prepare(
+    `SELECT d.id
+       FROM devices d
+       JOIN accounts a ON a.id = d.account_id
+       JOIN device_key_history k ON k.device_id = d.id
+      WHERE d.id = ? AND d.status = 'ACTIVE' AND d.revoked_at IS NULL
+        AND a.status = 'ACTIVE'
+        AND k.status = 'ACTIVE' AND k.key_thumbprint = ?
+      LIMIT 1`,
+  ).bind(verified.deviceId, expectedKeyThumbprint).first<{ id: string }>();
+
+  return stillActive
+    ? { reserved: false, reason: "REPLAY" }
+    : { reserved: false, reason: "DEVICE_INACTIVE" };
 }
