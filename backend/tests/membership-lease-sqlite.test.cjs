@@ -278,9 +278,20 @@ test("rejects invalid root signature, mismatched private key and missing policy 
     accessExpiresAt: device.session.accessExpiresAt, keyThumbprint: device.thumbprint,
   };
 
-  db.sqlite.prepare("UPDATE signing_key_registry SET root_signature=? WHERE kid=?")
-    .run(Buffer.alloc(64, 7).toString("base64url"), signing.kid);
-  await assert.rejects(issueMembershipLease(db, signing.env, binding, NOW),
+  const wrongRoot = await crypto.subtle.generateKey(
+    { name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"],
+  );
+  const wrongRootJwk = canonicalJwk(await crypto.subtle.exportKey("jwk", wrongRoot.publicKey));
+  const wrongRootEnv = { ...signing.env, LEASE_ROOT_PUBLIC_KEY_JWK: JSON.stringify(wrongRootJwk) };
+  await assert.rejects(issueMembershipLease(db, wrongRootEnv, binding, NOW),
+    error => error instanceof MembershipLeaseError && error.code === "SIGNING_KEY_INVALID");
+
+  const wrongSigning = await crypto.subtle.generateKey(
+    { name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"],
+  );
+  const wrongPrivatePem = pemFromPkcs8(await crypto.subtle.exportKey("pkcs8", wrongSigning.privateKey));
+  const wrongPrivateEnv = { ...signing.env, LEASE_SIGNING_PRIVATE_KEY_PEM: wrongPrivatePem };
+  await assert.rejects(issueMembershipLease(db, wrongPrivateEnv, binding, NOW),
     error => error instanceof MembershipLeaseError && error.code === "SIGNING_KEY_INVALID");
 });
 
