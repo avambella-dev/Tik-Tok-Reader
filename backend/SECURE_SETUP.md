@@ -384,3 +384,27 @@ CI backend verificada: run 48268163154, commit 168cb7c1fa6678f4ecd3f3d7daa43dccf
 **Pendiente antes de habilitar recuperación:** límites de intentos por cuenta/IP/dispositivo; integración del key ring con secretos versionados; rutas autenticadas para iniciar, consultar y cancelar; entrega real de notificaciones; registro del nuevo dispositivo en estado `PENDING_RECOVERY`; finalización atómica después de las 24 horas; pruebas de concurrencia entre cancelación y finalización.
 
 No aplicar migración 0010 a D1 remoto, no desplegar el Worker ni habilitar endpoints sin autorización expresa.
+
+### 15. Emisión y regeneración autenticada de códigos de recuperación
+
+En `login-acceso` se implementó `POST /v1/recovery-codes/issue`. La ruta permanece **cerrada por defecto** y solo acepta el host exacto de Staging con `APP_ENV=staging` y `RECOVERY_CODE_ISSUANCE_ENDPOINT_ENABLED=true`.
+
+Controles obligatorios de la ruta:
+
+- Firma ECDSA P-256 sobre método, ruta, cuerpo vacío, timestamp, nonce, request ID y device ID; la clave pública se obtiene del registro activo en D1.
+- Reserva anti-replay de nonce/request ID antes de ejecutar la operación.
+- Access token vigente y no revocado; su sesión debe pertenecer al mismo dispositivo autenticado por firma.
+- Rate limit por dispositivo (3/minuto), cuenta (2/24 horas) e IP (5/minuto). Los identificadores de buckets se derivan mediante HMAC con `DEVICE_RATE_LIMIT_PEPPER`.
+- Key ring HMAC versionado de 32 bytes. D1 conserva únicamente verificadores HMAC; el lote anterior de códigos no usados se invalida atómicamente al regenerar.
+- La respuesta contiene exactamente diez códigos y utiliza `Cache-Control: no-store` y `Pragma: no-cache`. El servidor no ofrece una ruta para volver a consultar el texto claro. La aplicación debe mostrarlos una sola vez y pedir al titular que los guarde de forma segura.
+- El cuerpo HTTP debe estar vacío. La autenticación usa `Authorization: Bearer` y los encabezados firmados `x-ttr-device-id`, `x-ttr-timestamp`, `x-ttr-nonce`, `x-ttr-request-id` y `x-ttr-signature`.
+
+Nueva configuración de Worker Staging:
+
+- Variable de configuración: `RECOVERY_CODE_ISSUANCE_ENDPOINT_ENABLED` (mantener ausente o `false`).
+- Reutiliza `DEVICE_RATE_LIMIT_PEPPER` y `RECOVERY_CODE_HMAC_CURRENT_VERSION` / `RECOVERY_CODE_HMAC_KEY_V1` a `RECOVERY_CODE_HMAC_KEY_V4` ya descritos arriba.
+- No crear claves reales ni cargar secretos durante esta fase. Cada clave HMAC debe ser independiente, aleatoria y de 32 bytes codificada Base64URL. No reutilizar claves OAuth, Lease o cifrado de idempotencia.
+
+La prueba SQLite de la ruta cubre emisión de diez códigos, regeneración e invalidación de los diez anteriores, almacenamiento exclusivo de verificadores, sesión inválida, firma no registrada y cierre por feature flag. Es una prueba local; no equivale a habilitar el endpoint ni probar D1/Worker remoto.
+
+No habilitar el flag, cargar secretos, desplegar el Worker ni aplicar migraciones remotas sin autorización expresa.
