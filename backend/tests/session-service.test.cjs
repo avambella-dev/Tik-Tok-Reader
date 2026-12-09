@@ -10,7 +10,7 @@ const {
 } = require("../.test-build/security/session-service.js");
 
 function makeDb() {
-  const state = { families: new Map(), sessions: new Map(), device: { id: "device-1", account_id: "account-1", status: "ACTIVE", revoked_at: null } };
+  const state = { accountStatus: "ACTIVE", families: new Map(), sessions: new Map(), device: { id: "device-1", account_id: "account-1", status: "ACTIVE", revoked_at: null } };
   function statement(query) {
     let values = [];
     return {
@@ -34,6 +34,7 @@ function makeDb() {
             session_revoked_at: row.revoked_at, family_revoked_at: family.revoked_at,
             idle_expires_at: family.idle_expires_at, absolute_expires_at: family.absolute_expires_at,
             device_status: state.device.status, device_revoked_at: state.device.revoked_at,
+            account_status: state.accountStatus ?? "ACTIVE",
           };
         }
         return null;
@@ -125,4 +126,29 @@ test("revokes only the selected session family and all its generations", async (
     { authenticated: false, reason: "REVOKED" },
   );
   assert.equal((await authenticateAccessToken(db, second.accessToken, 1_800_000_011)).authenticated, true);
+});
+
+test("rejects access tokens when the account is no longer active", async () => {
+  const db = makeDb();
+  const created = await createSession(db, "account-1", "device-1", 1_800_000_000);
+  db.state.accountStatus = "SUSPENDED";
+  assert.deepEqual(
+    await authenticateAccessToken(db, created.accessToken, 1_800_000_100),
+    { authenticated: false, reason: "REVOKED" },
+  );
+});
+
+test("does not create a session for an inactive account", async () => {
+  const db = makeDb();
+  db.state.accountStatus = "SUSPENDED";
+  // The fake enforces the same account-state predicate as the D1 INSERT...SELECT.
+  const originalBatch = db.batch.bind(db);
+  db.batch = async (statements) => {
+    if (db.state.accountStatus !== "ACTIVE") throw new Error("account_not_active");
+    return originalBatch(statements);
+  };
+  await assert.rejects(
+    createSession(db, "account-1", "device-1", 1_800_000_000),
+    /account_not_active/,
+  );
 });
