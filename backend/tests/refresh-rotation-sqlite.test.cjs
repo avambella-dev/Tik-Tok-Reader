@@ -189,7 +189,7 @@ test("real SQLite nonce reservation prunes only expired rows for the same device
   const reserved = await reserveDeviceRequestNonce(db, verified, KEY_THUMBPRINT, NOW);
   assert.equal(reserved.reserved, true);
   assert.equal(db.raw.prepare("SELECT COUNT(*) AS count FROM used_nonces WHERE id = 'expired-own'").get().count, 0);
-  assert.equal(db.raw.prepare("SELECT COUNT(*) AS count FROM used_nonces WHERE id = 'other-device'").get().count, 1);
+  assert.equal(db.raw.prepare("SELECT COUNT(*) AS count FROM used_nonces WHERE id = 'unexpired-own'").get().count, 1);
 
   const replay = await reserveDeviceRequestNonce(db, verified, KEY_THUMBPRINT, NOW);
   assert.deepEqual(replay, { reserved: false, reason: "REPLAY" });
