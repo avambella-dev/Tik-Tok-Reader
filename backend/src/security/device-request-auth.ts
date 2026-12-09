@@ -40,6 +40,7 @@ export type DeviceRequestAuthResult =
 interface ActiveDeviceKeyRow {
   device_id: string;
   public_key_jwk: string;
+  key_thumbprint: string;
 }
 
 function isPlainPublicP256Jwk(value: unknown): value is JsonWebKey {
@@ -67,7 +68,7 @@ export async function authenticateSignedDeviceRequest(
   }
 
   const row = await database.prepare(
-    `SELECT d.id AS device_id, k.public_key_jwk
+    `SELECT d.id AS device_id, k.public_key_jwk, k.key_thumbprint
        FROM devices d
        JOIN accounts a ON a.id = d.account_id
        JOIN device_key_history k ON k.device_id = d.id
@@ -98,12 +99,14 @@ export async function authenticateSignedDeviceRequest(
   const reserved: NonceReservationResult = await reserveDeviceRequestNonce(
     database,
     verified.value,
+    row.key_thumbprint,
     nowSeconds,
   );
   if (reserved.reserved === false) {
     return {
       ok: false,
-      reason: reserved.reason === "REPLAY" ? "NONCE_REPLAY" : "INVALID_REQUEST",
+      reason: reserved.reason === "REPLAY" ? "NONCE_REPLAY" :
+        reserved.reason === "DEVICE_INACTIVE" ? "DEVICE_INACTIVE" : "INVALID_REQUEST",
     };
   }
 
