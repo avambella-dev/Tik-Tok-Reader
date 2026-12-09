@@ -73,7 +73,7 @@ interface OAuthTransaction {
   code_verifier_ciphertext: string;
   login_attempt_id: string | null;
   recovery_id: string | null;
-  recovery_action: "STATUS" | "CANCEL" | null;
+  recovery_action: "STATUS" | "CANCEL" | "CHALLENGE" | null;
 }
 
 interface DiscordTokenResponse {
@@ -350,7 +350,7 @@ async function startDiscordRecoveryOAuth(request: Request, env: Env): Promise<Re
   const action = url.searchParams.get("action") ?? "";
   if (url.searchParams.size !== 2 ||
       !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(recoveryId) ||
-      !["status", "cancel"].includes(action)) {
+      !["status", "cancel", "challenge"].includes(action)) {
     return textResponse("La solicitud de recuperación no es válida.", 400);
   }
   const now = Math.floor(Date.now() / 1000);
