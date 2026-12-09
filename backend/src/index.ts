@@ -5,6 +5,7 @@ import { verifyNativeLoginAttemptFromOAuth } from "./security/native-login-servi
 import { handleDeviceRegistrationRoute } from "./security/device-registration-routes";
 import { handleMembershipLeaseRoute } from "./security/membership-lease-route";
 import { handleDeviceManagementRoute } from "./security/device-management-route";
+import { handleDeviceKeyRotationRoute } from "./security/device-key-rotation-route";
 
 /**
  * Tik Tok Reader Membership API.
@@ -45,6 +46,7 @@ interface Env {
   DEVICE_RATE_LIMIT_PEPPER?: string;
   DEVICE_REGISTRATION_ENDPOINT_ENABLED?: string;
   DEVICE_MANAGEMENT_ENDPOINT_ENABLED?: string;
+  DEVICE_KEY_ROTATION_ENDPOINT_ENABLED?: string;
   MEMBERSHIP_LEASE_ENDPOINT_ENABLED?: string;
   LEASE_SIGNING_PRIVATE_KEY_PEM?: string;
   LEASE_SIGNING_KEY_ID?: string;
@@ -540,6 +542,14 @@ export default {
         return await handleDeviceRegistrationRoute(request, env, requestId);
       } catch {
         return jsonResponse(errorBody("SERVICE_UNAVAILABLE", "El registro del dispositivo no está disponible temporalmente."), 503, requestId);
+      }
+    }
+
+    if (url.pathname.startsWith("/v1/devices/key-rotation/")) {
+      try {
+        return await handleDeviceKeyRotationRoute(request, env, requestId);
+      } catch {
+        return jsonResponse(errorBody("SERVICE_UNAVAILABLE", "La rotación de clave no está disponible temporalmente."), 503, requestId);
       }
     }
 
