@@ -9,6 +9,7 @@ globalThis.crypto = webcrypto;
 const {
   createNativeLoginAttempt,
   verifyNativeLoginAttempt,
+  cancelNativeLoginAttempt,
   getNativeLoginAttemptStatus,
   finalizeNativeLoginAttempt,
   consumeNativeBootstrapCredential,
@@ -255,6 +256,53 @@ test("concurrent finalization can issue at most one bootstrap credential", async
   assert.equal(sqlite.prepare(
     "SELECT status FROM native_login_attempts WHERE id = ?",
   ).get(attempt.attemptId).status, "CONSUMED");
+});
+
+
+test("holder can cancel a pending attempt and it cannot be revived", async () => {
+  const { sqlite, database } = createD1Sqlite();
+  const pollingSecret = randomSecret();
+  const verifier = randomSecret();
+  const attempt = await createNativeLoginAttempt(
+    database, pollingSecret, await challengeFor(verifier), NOW,
+  );
+
+  assert.equal(await cancelNativeLoginAttempt(
+    database, attempt.attemptId, pollingSecret, NOW + 1,
+  ), true);
+  assert.equal(await getNativeLoginAttemptStatus(
+    database, attempt.attemptId, pollingSecret, NOW + 2,
+  ), "CANCELLED");
+  assert.throws(
+    () => sqlite.prepare(
+      "UPDATE native_login_attempts SET status = 'PENDING' WHERE id = ?",
+    ).run(attempt.attemptId),
+    /invalid_native_login_state_transition/,
+  );
+});
+
+test("account deletion cascades native attempts, bootstrap credentials and linked OAuth transactions", async () => {
+  const { sqlite, database } = createD1Sqlite();
+  const accountId = insertActiveAccount(sqlite);
+  const attempt = await setupVerifiedAttempt(database, accountId);
+  const finalized = await finalizeNativeLoginAttempt(
+    database, attempt.attemptId, attempt.pollingSecret, attempt.verifier, NOW + 2,
+  );
+
+  sqlite.prepare(
+    `INSERT INTO oauth_transactions
+      (id, provider, state_hash, browser_binding_hash, code_verifier_ciphertext,
+       created_at, expires_at, consumed_at, login_attempt_id)
+     VALUES ('oauth-native-test', 'DISCORD', 'state-hash', 'binding-hash',
+             'encrypted-verifier', ?, ?, NULL, ?)`,
+  ).run(NOW, NOW + 600, attempt.attemptId);
+  assert.equal(count(sqlite, "native_bootstrap_credentials"), 1);
+  assert.ok(finalized.bootstrapCredential);
+
+  sqlite.prepare("DELETE FROM accounts WHERE id = ?").run(accountId);
+  assert.equal(count(sqlite, "native_login_attempts"), 0);
+  assert.equal(count(sqlite, "native_bootstrap_credentials"), 0);
+  assert.equal(count(sqlite, "oauth_transactions"), 0);
 });
 
 test("bootstrap credentials expire and cannot be consumed after account suspension", async () => {
