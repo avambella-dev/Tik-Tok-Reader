@@ -6,7 +6,7 @@ ALTER TABLE oauth_transactions
   ADD COLUMN recovery_id TEXT REFERENCES account_recoveries(recovery_id) ON DELETE CASCADE;
 
 ALTER TABLE oauth_transactions
-  ADD COLUMN recovery_action TEXT CHECK (recovery_action IN ('STATUS', 'CANCEL'));
+  ADD COLUMN recovery_action TEXT CHECK (recovery_action IN ('STATUS', 'CANCEL', 'CHALLENGE'));
 
 CREATE INDEX IF NOT EXISTS idx_oauth_recovery_action_expiry
   ON oauth_transactions(recovery_id, recovery_action, expires_at, consumed_at)
