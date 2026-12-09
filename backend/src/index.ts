@@ -386,6 +386,7 @@ async function discordOAuthCallback(request: Request, env: Env): Promise<Respons
   }
 
   let token: DiscordTokenResponse | null = null;
+  let accessToken: string | null = null;
   try {
     const verifier = await decryptVerifier(
       transaction.code_verifier_ciphertext,
@@ -395,20 +396,21 @@ async function discordOAuthCallback(request: Request, env: Env): Promise<Respons
     if (token.token_type!.toLowerCase() !== "bearer") {
       throw new Error("Invalid Discord token response");
     }
+    accessToken = token.access_token!;
 
     const grantedScopes = new Set((token.scope ?? "").split(" "));
     if (!grantedScopes.has("identify") || !grantedScopes.has("guilds.members.read")) {
       throw new Error("Required Discord scopes were not granted");
     }
 
-    const user = await fetchDiscordJson<DiscordUser>("/users/@me", token.access_token);
+    const user = await fetchDiscordJson<DiscordUser>("/users/@me", accessToken);
     if (!user.id || !/^\d{17,20}$/.test(user.id)) {
       throw new Error("Invalid Discord user identity");
     }
 
     const member = await fetchDiscordJson<DiscordGuildMember>(
       `/users/@me/guilds/${encodeURIComponent(env.DISCORD_GUILD_ID!)}\/member`,
-      token.access_token,
+      accessToken,
     );
     if (!hasRequiredDiscordRole(member.roles, env.DISCORD_REQUIRED_ROLE_ID!)) {
       return textResponse("Tu cuenta de Discord no tiene el rol requerido.", 403, true);
@@ -422,7 +424,7 @@ async function discordOAuthCallback(request: Request, env: Env): Promise<Respons
   } catch {
     return textResponse("No fue posible verificar la autorización de Discord.", 502, true);
   } finally {
-    if (token?.access_token) await revokeDiscordToken(token.access_token, env);
+    if (accessToken) await revokeDiscordToken(accessToken, env);
   }
 }
 
