@@ -310,3 +310,52 @@ expect_constraint_failure(
 )
 
 print("All migration constraint behavior checks passed.")
+
+
+# Security outbox delivery must retain the legacy event fields and add a complete
+# lease/retry state machine. These checks fail closed if a future migration drops it.
+outbox_columns = {
+    row[1] for row in connection.execute(
+        "PRAGMA table_info(security_event_outbox)"
+    )
+}
+required_outbox_columns = {
+    "id", "event_type", "aggregate_id", "payload_digest", "created_at",
+    "published_at", "attempts", "delivery_status", "next_attempt_at",
+    "locked_until", "lock_token", "delivered_at", "last_error_code",
+    "provider_reference",
+}
+missing_outbox_columns = required_outbox_columns - outbox_columns
+if missing_outbox_columns:
+    print(
+        "Missing security outbox delivery columns: "
+        + ", ".join(sorted(missing_outbox_columns)),
+        file=sys.stderr,
+    )
+    sys.exit(1)
+
+required_outbox_objects = {
+    "idx_security_outbox_delivery_due",
+    "idx_security_outbox_lock_token",
+    "trg_security_outbox_payload_immutable",
+    "trg_security_outbox_terminal_state",
+    "trg_security_outbox_delivery_consistency",
+}
+existing_outbox_objects = {
+    row[0] for row in connection.execute(
+        "SELECT name FROM sqlite_master WHERE name IN ("
+        + ",".join("?" for _ in required_outbox_objects)
+        + ")",
+        tuple(sorted(required_outbox_objects)),
+    )
+}
+missing_outbox_objects = required_outbox_objects - existing_outbox_objects
+if missing_outbox_objects:
+    print(
+        "Missing security outbox indexes/triggers: "
+        + ", ".join(sorted(missing_outbox_objects)),
+        file=sys.stderr,
+    )
+    sys.exit(1)
+
+print("Validated durable security outbox delivery columns, indexes and triggers.")
