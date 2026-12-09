@@ -1199,7 +1199,7 @@ Se incorporó una primera capa criptográfica reutilizable en `backend/src/secur
 
 Se incorporó `backend/src/security/nonce-store.ts` para reservar el nonce en D1 mediante un único `INSERT ... ON CONFLICT DO NOTHING RETURNING`. Las restricciones únicas de `used_nonces` impiden repetir nonce o request ID por dispositivo incluso ante concurrencia entre Workers. La retención inicial es de cinco minutos. Los errores D1 se propagan para que el adaptador HTTP responda de forma cerrada (503); no se permite continuar con la operación protegida si D1 no confirma la reserva.
 
-**Límite deliberado de esta entrega:** los módulos verifican la firma y reservan anti-replay, pero aún no están conectados a endpoints de negocio ni a la autenticación de sesiones. No se debe considerar una ruta protegida hasta que el middleware valide también el estado ACTIVE del dispositivo, la sesión, permisos, política, límites y reserva del nonce antes de ejecutar la operación.
+**Estado actualizado:** la autenticación firmada ya se conecta al adaptador HTTP de renovación de sesión. La secuencia del endpoint es firma con la clave pública activa almacenada en D1 → reserva atómica de nonce/request ID → rate limit por dispositivo → rotación de refresh. Esta ruta permanece deshabilitada por una compuerta explícita de Staging; no se considera disponible para clientes ni desplegada. Las demás rutas protegidas siguen cerradas hasta contar con sus propios controles.
 
 Pruebas añadidas cubren firma válida, alteración de cuerpo/ruta, timestamp vencido, nonce débil, clave privada suministrada, codificación de firma incorrecta, reserva única, replay de nonce, replay de request ID y fallo D1.
 
@@ -1215,7 +1215,7 @@ Se incorporó `backend/src/security/session-tokens.ts` con utilidades criptográ
 - El vencimiento por inactividad nunca puede superar la fecha absoluta de la familia.
 - Verificación estricta de formato al recibir un token y comprobación de ambos límites temporales.
 
-Estas son primitivas de emisión/hash y política temporal, no un servicio completo de autenticación. Aún falta conectarlas a D1, hacer rotación atómica de refresh, emitir/validar access tokens en middleware, detectar reutilización y revocar familias. Ninguna ruta de negocio debe habilitarse antes de completar esas operaciones.
+Estas primitivas ya se conectaron a los servicios D1 de creación, autenticación y revocación de familias, así como al servicio de rotación atómica de refresh. La validación de access token está disponible como servicio interno; todavía no se ha habilitado un conjunto general de rutas protegidas. La ruta HTTP de refresh es la primera integración y permanece bloqueada por feature flag.
 
 
 ### 26.6 Esquema de generaciones de sesión
@@ -1229,3 +1229,37 @@ Se añadió `backend/migrations/0004_session_generation_tokens.sql` para complet
 - Índices de consulta por expiración de access token y por historial de rotaciones.
 
 El validador de migraciones ahora debe comprobar también que no se reutilicen hashes de access token, que no coexistan dos generaciones actuales, que no se salten generaciones y que una generación no pueda cambiar de cuenta/dispositivo.
+
+
+### 26.7 Contrato HTTP de renovación de sesión (implementación inicial cerrada)
+
+Se incorporó `backend/src/security/session-refresh-route.ts` y se conectó desde `backend/src/index.ts` mediante `POST /v1/sessions/refresh`.
+
+**Compuerta de disponibilidad**
+- Requiere `APP_ENV=staging`, el hostname exacto de Worker Staging y `SESSION_REFRESH_ENDPOINT_ENABLED=true`.
+- Sin el feature flag, la ruta responde 404. El código no activa ni despliega el Worker por sí mismo.
+- No se configuró el flag ni se ejecutó un despliegue remoto como parte de esta entrega.
+
+**Solicitud**
+- `Content-Type: application/json`; cuerpo máximo 4 KiB.
+- JSON estricto con exactamente dos campos: `refreshToken` (opaque Base64URL de 256 bits) e `idempotencyKey` (Base64URL de 22 a 128 caracteres). Se rechazan campos adicionales, duplicados y formatos inválidos.
+- Encabezados firmados: `X-TTR-Device-Id`, `X-TTR-Timestamp`, `X-TTR-Nonce`, `X-TTR-Request-Id` y `X-TTR-Signature`.
+- La firma ECDSA P-256 cubre método, ruta y query exactas, hash del cuerpo raw, timestamp, nonce, request ID y device ID. Por tanto, la clave de idempotencia queda incluida dentro del cuerpo firmado.
+- El cliente no envía ni elige la clave pública; se obtiene de `device_key_history` para la instalación y clave ACTIVE.
+
+**Procesamiento**
+1. Validar tipo y tamaño del cuerpo y su esquema estricto.
+2. Verificar la firma con clave pública registrada y timestamp dentro de ±120 segundos.
+3. Reservar nonce y request ID de un solo uso en D1.
+4. Aplicar límite de 10 solicitudes por minuto y dispositivo.
+5. Ejecutar la rotación transaccional; la respuesta idempotente se cifra con AES-256-GCM y la clave independiente `SESSION_IDEMPOTENCY_ENCRYPTION_KEY`.
+
+**Respuestas**
+- Éxito 200: access token, refresh token rotado, tipo Bearer y expiraciones; siempre `Cache-Control: no-store`.
+- Errores controlados: 400 cuerpo/encabezados inválidos; 401 credencial, firma, expiración o replay de refresh; 403 dispositivo inactivo; 404 ruta no disponible; 409 replay de request/nonce, conflicto idempotente o solicitud en curso; 429 rate limit; 503 fallo de D1 o configuración.
+- `Retry-After` se incluye para 409 en curso, 429 y 503 cuando aplica. No se exponen tokens, detalles SQL ni secretos en errores.
+
+**Verificación automatizada**
+- La CI del commit `fcafd81a198692cea1d1cfc50b29e871caae8bd3` completó TypeScript strict check, 71 pruebas y validación de 4 migraciones/32 tablas: SUCCESS.
+- Las pruebas HTTP cubren compuerta deshabilitada, content type, JSON duplicado/extra, cuerpo sobredimensionado y ausencia de encabezados firmados.
+- Esta CI no equivale a una prueba de integración contra el Worker desplegado ni contra una instancia D1 remota. No se ha autorizado ni realizado despliegue ni migración remota.
