@@ -1333,3 +1333,47 @@ Validación CI del commit `363caef5e7353bdb921cb11fb303216f7f62d774`:
 - Restricciones SQL de seguridad verificadas: SUCCESS.
 
 La integración usa SQLite local con las migraciones reales del repositorio y el Worker de prueba; no equivale a una validación de Cloudflare D1 en producción. No se desplegó el Worker ni se aplicaron migraciones remotas. El endpoint de refresh continúa sujeto a su feature flag.
+
+
+
+### 26.12 Puerta de seguridad para el registro de dispositivos
+
+La inspección del Worker y del esquema confirma una dependencia que debe resolverse antes de publicar el alta de dispositivos:
+
+- El callback Discord valida actualmente el OAuth, la identidad del proveedor y el rol requerido, pero termina sin crear ni vincular una cuenta TTR.
+- No existe todavía una sesión TTR autenticada que permita atribuir una operación de registro a una cuenta interna.
+- Por tanto, **no se debe publicar un endpoint de registro que acepte `account_id`, `accountId` ni una identidad equivalente proporcionada por el cliente**. Hacerlo permitiría intentar registrar una instalación en nombre de otra cuenta.
+- La ruta de refresh existente ya exige dispositivo y clave activos en D1; un dispositivo PENDING no debe poder autenticarse mediante `authenticateSignedDeviceRequest` ni obtener una sesión.
+
+#### Secuencia obligatoria antes del registro público
+
+1. Completar el vínculo de identidad Discord → cuenta TTR con unicidad por proveedor/subject y transacción atómica. El subject Discord se obtiene exclusivamente de la respuesta verificada del proveedor; nunca del cuerpo del cliente.
+2. Establecer un mecanismo de bootstrap de autenticación de un solo uso, de corta duración y vinculado a la transacción OAuth/navegador. No devolver ni persistir tokens Discord.
+3. A partir de ese contexto autenticado, emitir un challenge de registro y atribuirlo en servidor a la cuenta TTR. La API no debe confiar en identificadores de cuenta suministrados por el dispositivo.
+4. El dispositivo genera su par ECDSA P-256 en Android Keystore y envía únicamente la clave pública JWK. La clave privada nunca sale del dispositivo.
+5. Crear el dispositivo en estado PENDING y la clave en estado PENDING. Emitir un challenge aleatorio de 256 bits, almacenar únicamente su SHA-256 y limitar su vigencia a cinco minutos.
+6. Exigir una firma ECDSA P-256/SHA-256 sobre un mensaje canónico que vincule, como mínimo, propósito REGISTER, challenge ID y valor, account ID, device ID, thumbprint de la clave y expiración.
+7. Consumir el challenge una sola vez y activar dispositivo + clave en una única operación D1 condicional. La transición permitida es PENDING → ACTIVE; expirado, consumido, revocado o cualquier discrepancia falla cerrada.
+8. Crear la primera familia de sesión solo después de confirmar que cuenta, dispositivo y clave están ACTIVE. La creación debe estar ligada a la misma cuenta/dispositivo y no aceptar identidad alternativa del cliente.
+
+#### Controles que debe incluir la implementación HTTP
+
+- Rate limit por cuenta autenticada y por IP en emisión y finalización; límites distintos para cada fase.
+- Límites estrictos de tamaño y parser JSON sin claves duplicadas ni campos adicionales.
+- Idempotencia explícita para reintentos de red, sin reutilizar challenges consumidos ni emitir dos dispositivos/sesiones.
+- Restricción de una clave ACTIVE por dispositivo y máximo de dos dispositivos ACTIVE por cuenta, ya reflejado en el esquema.
+- Tratamiento explícito de dispositivos PENDING abandonados y limpieza de challenges expirados; no ampliar automáticamente límites ni convertir PENDING en ACTIVE.
+- Auditoría sin JWK privada, challenge en claro, firma completa, tokens ni secretos.
+- Las rutas nuevas permanecerán no publicadas/no disponibles hasta que identidad TTR, bootstrap y registro estén integrados y probados juntos.
+
+#### Estado de implementación comprobado
+
+En la revisión del commit de trabajo actual:
+
+- `device_key_history` y `device_challenges` existen en la migración `0003_identity_sessions_security.sql`.
+- El servicio de autenticación de solicitudes firmadas recupera la clave pública ACTIVE desde D1 y reserva nonce/request ID antes de permitir operaciones protegidas.
+- El servicio de sesiones crea una familia inicial solo para una cuenta ACTIVE y un dispositivo ACTIVE.
+- El callback Discord todavía no crea cuentas ni sesiones TTR.
+- No existe aún un servicio ni endpoint público de registro/activación de dispositivos.
+
+Esta sección fija el orden de implementación y evita abrir una ruta incompleta. No implica que el registro esté implementado, que la migración 0003 esté aplicada a D1 remoto ni que el Worker haya sido desplegado.
