@@ -19,6 +19,7 @@ import {
 interface D1Statement {
   bind(...values: unknown[]): D1Statement;
   first<T = Record<string, unknown>>(): Promise<T | null>;
+  run(): Promise<{ success?: boolean }>;
 }
 export interface DeviceRequestAuthDatabase {
   prepare(query: string): D1Statement;
