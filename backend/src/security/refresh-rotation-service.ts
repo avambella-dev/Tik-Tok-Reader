@@ -306,13 +306,35 @@ export async function rotateRefreshToken(
 
   const results = await database.batch([
     database.prepare(
-      `UPDATE auth_sessions
-          SET consumed_at = ?, rotation_id = ?, replaced_by_session_id = ?
+      \`UPDATE auth_sessions
+          SET consumed_at = ?, rotation_id = ?
         WHERE id = ? AND family_id = ? AND refresh_token_hash = ?
-          AND consumed_at IS NULL AND revoked_at IS NULL AND expires_at > ?`,
-    ).bind(nowSeconds, rotationId, newSessionId, row.id, row.family_id, refreshHash, nowSeconds),
+          AND consumed_at IS NULL AND revoked_at IS NULL AND expires_at > ?
+          AND EXISTS (
+            SELECT 1 FROM session_families f
+            JOIN devices d ON d.id = f.device_id
+            JOIN accounts a ON a.id = f.account_id
+            WHERE f.id = ? AND f.revoked_at IS NULL
+              AND f.idle_expires_at > ? AND f.absolute_expires_at > ?
+              AND d.status = 'ACTIVE' AND d.revoked_at IS NULL
+              AND a.status = 'ACTIVE'
+              AND EXISTS (
+                SELECT 1 FROM device_key_history k
+                WHERE k.device_id = d.id AND k.status = 'ACTIVE'
+                  AND k.key_thumbprint = ?
+              )
+          )
+          AND EXISTS (
+            SELECT 1 FROM refresh_rotation_requests
+            WHERE id = ? AND family_id = ? AND status = 'PROCESSING'
+          )\`,
+    ).bind(
+      nowSeconds, rotationId, row.id, row.family_id, refreshHash, nowSeconds,
+      row.family_id, nowSeconds, nowSeconds, expectedDeviceKeyThumbprint,
+      rotationId, row.family_id,
+    ),
     database.prepare(
-      `INSERT INTO auth_sessions
+      \`INSERT INTO auth_sessions
         (id, account_id, device_id, refresh_token_hash, created_at, expires_at,
          last_rotated_at, revoked_at, replaced_by_session_id, family_id,
          generation, parent_session_id, consumed_at, rotation_id,
@@ -322,7 +344,7 @@ export async function rotateRefreshToken(
         WHERE EXISTS (
           SELECT 1 FROM auth_sessions
            WHERE id = ? AND family_id = ? AND consumed_at = ?
-             AND rotation_id = ? AND replaced_by_session_id = ?
+             AND rotation_id = ? AND replaced_by_session_id IS NULL
         )
           AND EXISTS (
             SELECT 1 FROM session_families f
@@ -337,26 +359,37 @@ export async function rotateRefreshToken(
                 WHERE k.device_id = d.id AND k.status = 'ACTIVE'
                   AND k.key_thumbprint = ?
              )
-        )`,
+        )\`,
     ).bind(
       newSessionId, row.account_id, row.device_id, refresh.tokenHash,
       nowSeconds, refreshIdleExpiresAt, nowSeconds, row.family_id,
       row.generation + 1, row.id, row.absolute_expires_at,
       access.tokenHash, accessExpiresAt, row.id, row.family_id,
-      nowSeconds, rotationId, newSessionId, row.family_id, nowSeconds, nowSeconds,
+      nowSeconds, rotationId, row.family_id, nowSeconds, nowSeconds,
       expectedDeviceKeyThumbprint,
     ),
     database.prepare(
-      `UPDATE session_families
+      \`UPDATE auth_sessions
+          SET replaced_by_session_id = ?
+        WHERE id = ? AND family_id = ? AND consumed_at = ?
+          AND rotation_id = ? AND replaced_by_session_id IS NULL
+          AND EXISTS (
+            SELECT 1 FROM auth_sessions
+            WHERE id = ? AND family_id = ? AND parent_session_id = ?
+          )\`,
+    ).bind(newSessionId, row.id, row.family_id, nowSeconds, rotationId,
+      newSessionId, row.family_id, row.id),
+    database.prepare(
+      \`UPDATE session_families
           SET last_activity_at = ?, idle_expires_at = ?
         WHERE id = ? AND revoked_at IS NULL
-          AND EXISTS (SELECT 1 FROM auth_sessions WHERE id = ? AND family_id = ?)`,
+          AND EXISTS (SELECT 1 FROM auth_sessions WHERE id = ? AND family_id = ?)\`,
     ).bind(nowSeconds, refreshIdleExpiresAt, row.family_id, newSessionId, row.family_id),
     database.prepare(
-      `UPDATE refresh_rotation_requests
+      \`UPDATE refresh_rotation_requests
           SET resulting_session_id = ?, response_ciphertext = ?, status = 'COMPLETED'
         WHERE id = ? AND family_id = ? AND status = 'PROCESSING'
-          AND EXISTS (SELECT 1 FROM auth_sessions WHERE id = ? AND family_id = ?)`,
+          AND EXISTS (SELECT 1 FROM auth_sessions WHERE id = ? AND family_id = ?)\`,
     ).bind(newSessionId, encryptedResponse, rotationId, row.family_id, newSessionId, row.family_id),
   ]);
   assertBatch(results);
