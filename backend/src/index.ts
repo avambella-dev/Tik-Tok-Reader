@@ -202,11 +202,15 @@ async function startDiscordOAuth(request: Request, env: Env): Promise<Response> 
     return textResponse("Demasiados intentos. Espera un minuto e inténtalo de nuevo.", 429);
   }
 
+  const now = Math.floor(Date.now() / 1000);
+  await env.DB!.prepare(
+    "DELETE FROM oauth_transactions WHERE expires_at < ? OR (consumed_at IS NOT NULL AND consumed_at < ?)",
+  ).bind(now, now - 86400).run();
+
   const state = base64Url(randomBytes(32));
   const browserBinding = base64Url(randomBytes(32));
   const verifier = base64Url(randomBytes(32));
   const challenge = base64Url(await sha256(verifier));
-  const now = Math.floor(Date.now() / 1000);
   const stateHash = await hashText(state);
   const bindingHash = await hashText(browserBinding);
   const encryptedVerifier = await encryptVerifier(verifier, env.DISCORD_CLIENT_SECRET!);
