@@ -157,10 +157,9 @@ test("Worker completes native Discord OAuth, creates one FREE identity, and hand
     ).get();
     assert.equal(identity.provider, "DISCORD");
     assert.equal(identity.provider_subject, DISCORD_SUBJECT);
-    assert.deepEqual(
-      sqlite.prepare("SELECT plan, status FROM memberships").get(),
-      { plan: "FREE", status: "ACTIVE" },
-    );
+    const membership = sqlite.prepare("SELECT plan, status FROM memberships").get();
+    assert.equal(membership.plan, "FREE");
+    assert.equal(membership.status, "ACTIVE");
     assert.equal(sqlite.prepare(
       "SELECT status FROM native_login_attempts WHERE id = ?",
     ).get(startBody.attemptId).status, "VERIFIED");
