@@ -256,3 +256,180 @@ test("Worker refuses to create an account when Discord role verification fails",
     globalThis.fetch = originalFetch;
   }
 });
+
+
+async function beginBrowserOAuth(env, ip = "203.0.113.30") {
+  const start = await worker.fetch(new Request(`https://${HOST}/v1/auth/discord/start`, {
+    method: "GET",
+    headers: { "cf-connecting-ip": ip },
+  }), env);
+  assert.equal(start.status, 302);
+  const cookie = start.headers.get("set-cookie").split(";")[0];
+  const authorize = new URL(start.headers.get("location"));
+  const callbackUrl = new URL(`https://${HOST}/v1/auth/discord/callback`);
+  callbackUrl.searchParams.set("code", "mock-code");
+  callbackUrl.searchParams.set("state", authorize.searchParams.get("state"));
+  callbackUrl.searchParams.set("iss", "https://discord.com");
+  return { cookie, callbackUrl };
+}
+
+function installDiscordSuccessMock() {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (input, init = {}) => {
+    const url = String(input);
+    calls.push({ url, method: init.method ?? "GET" });
+    if (url === "https://discord.com/api/v10/oauth2/token") {
+      return Response.json({
+        access_token: ACCESS_TOKEN,
+        token_type: "Bearer",
+        expires_in: 300,
+        scope: "identify guilds.members.read",
+      });
+    }
+    if (url === "https://discord.com/api/v10/users/@me") {
+      return Response.json({ id: DISCORD_SUBJECT });
+    }
+    if (url.includes("/users/@me/guilds/") && url.endsWith("/member")) {
+      return Response.json({ roles: [REQUIRED_ROLE] });
+    }
+    if (url === "https://discord.com/api/v10/oauth2/token/revoke") {
+      return new Response(null, { status: 200 });
+    }
+    throw new Error("Unexpected external request: " + url);
+  };
+  return { originalFetch, calls };
+}
+
+test("OAuth rejects wrong browser binding and issuer without consuming the valid transaction", async () => {
+  const { database } = createD1Sqlite();
+  const env = {
+    APP_ENV: "staging",
+    DB: database,
+    DISCORD_CLIENT_ID: "discord-client-id-test",
+    DISCORD_CLIENT_SECRET: "discord-client-secret-test",
+    DISCORD_GUILD_ID: "123456789012345678",
+    DISCORD_REQUIRED_ROLE_ID: REQUIRED_ROLE,
+  };
+  const { cookie, callbackUrl } = await beginBrowserOAuth(env);
+  const { originalFetch, calls } = installDiscordSuccessMock();
+
+  try {
+    const wrongCookie = await worker.fetch(new Request(callbackUrl, {
+      method: "GET",
+      headers: {
+        cookie: "__Host-ttr_oauth_bind=" + token(),
+        "cf-connecting-ip": "203.0.113.30",
+      },
+    }), env);
+    assert.equal(wrongCookie.status, 400);
+    assert.equal(calls.length, 0);
+
+    const wrongIssuerUrl = new URL(callbackUrl);
+    wrongIssuerUrl.searchParams.set("iss", "https://attacker.example");
+    const wrongIssuer = await worker.fetch(new Request(wrongIssuerUrl, {
+      method: "GET",
+      headers: { cookie, "cf-connecting-ip": "203.0.113.30" },
+    }), env);
+    assert.equal(wrongIssuer.status, 400);
+    assert.equal(calls.length, 0);
+
+    const valid = await worker.fetch(new Request(callbackUrl, {
+      method: "GET",
+      headers: { cookie, "cf-connecting-ip": "203.0.113.30" },
+    }), env);
+    assert.equal(valid.status, 200);
+    assert.equal(calls.filter(call => call.url.endsWith("/oauth2/token")).length, 1);
+
+    const replay = await worker.fetch(new Request(callbackUrl, {
+      method: "GET",
+      headers: { cookie, "cf-connecting-ip": "203.0.113.30" },
+    }), env);
+    assert.equal(replay.status, 400);
+    assert.equal(calls.filter(call => call.url.endsWith("/oauth2/token")).length, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("OAuth callback rejects expired transactions before contacting Discord", async () => {
+  const { sqlite, database } = createD1Sqlite();
+  const env = {
+    APP_ENV: "staging",
+    DB: database,
+    DISCORD_CLIENT_ID: "discord-client-id-test",
+    DISCORD_CLIENT_SECRET: "discord-client-secret-test",
+    DISCORD_GUILD_ID: "123456789012345678",
+    DISCORD_REQUIRED_ROLE_ID: REQUIRED_ROLE,
+  };
+  const { cookie, callbackUrl } = await beginBrowserOAuth(env, "203.0.113.31");
+  sqlite.prepare("UPDATE oauth_transactions SET expires_at = 0").run();
+  const originalFetch = globalThis.fetch;
+  let discordCalls = 0;
+  globalThis.fetch = async () => {
+    discordCalls += 1;
+    throw new Error("Discord must not be contacted for an expired transaction");
+  };
+
+  try {
+    const callback = await worker.fetch(new Request(callbackUrl, {
+      method: "GET",
+      headers: { cookie, "cf-connecting-ip": "203.0.113.31" },
+    }), env);
+    assert.equal(callback.status, 400);
+    assert.equal(discordCalls, 0);
+    assert.equal(sqlite.prepare("SELECT consumed_at FROM oauth_transactions").get().consumed_at, null);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("OAuth start enforces the per-IP request limit", async () => {
+  const { sqlite, database } = createD1Sqlite();
+  const env = {
+    APP_ENV: "staging",
+    DB: database,
+    DISCORD_CLIENT_ID: "discord-client-id-test",
+    DISCORD_CLIENT_SECRET: "discord-client-secret-test",
+    DISCORD_GUILD_ID: "123456789012345678",
+    DISCORD_REQUIRED_ROLE_ID: REQUIRED_ROLE,
+  };
+  const request = () => new Request(`https://${HOST}/v1/auth/discord/start`, {
+    method: "GET",
+    headers: { "cf-connecting-ip": "203.0.113.32" },
+  });
+
+  const responses = [];
+  for (let index = 0; index < 9; index += 1) {
+    responses.push(await worker.fetch(request(), env));
+  }
+  assert.deepEqual(responses.slice(0, 8).map(response => response.status), Array(8).fill(302));
+  assert.equal(responses[8].status, 429);
+  assert.equal(Number(sqlite.prepare("SELECT COUNT(*) AS n FROM oauth_transactions").get().n), 8);
+});
+
+test("OAuth converts D1 rate-limit failures into a generic 503 without leaking details", async () => {
+  const { database } = createD1Sqlite();
+  const env = {
+    APP_ENV: "staging",
+    DB: {
+      prepare(sql) {
+        if (sql.includes("oauth_rate_limits")) throw new Error("private database diagnostic");
+        return database.prepare(sql);
+      },
+      batch: statements => database.batch(statements),
+    },
+    DISCORD_CLIENT_ID: "discord-client-id-test",
+    DISCORD_CLIENT_SECRET: "discord-client-secret-test",
+    DISCORD_GUILD_ID: "123456789012345678",
+    DISCORD_REQUIRED_ROLE_ID: REQUIRED_ROLE,
+  };
+
+  const response = await worker.fetch(new Request(`https://${HOST}/v1/auth/discord/start`, {
+    method: "GET",
+    headers: { "cf-connecting-ip": "203.0.113.33" },
+  }), env);
+  const body = await response.text();
+  assert.equal(response.status, 503);
+  assert.equal(body.includes("private database diagnostic"), false);
+});
