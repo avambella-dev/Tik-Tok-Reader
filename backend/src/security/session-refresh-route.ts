@@ -129,7 +129,7 @@ function mapRotationResult(
   result: RefreshRotationResult,
   requestId: string,
 ): Response {
-  if (result.ok) {
+  if (result.ok === true) {
     return response({
       session: {
         sessionId: result.session.sessionId,
@@ -240,7 +240,7 @@ export async function handleSessionRefresh(
       env.DEVICE_RATE_LIMIT_PEPPER,
       "session-refresh",
     );
-    if (!authenticated.ok) {
+    if (authenticated.ok === false) {
       return mapDeviceAuthFailure(authenticated.reason, requestId, authenticated.retryAfterSeconds);
     }
 
