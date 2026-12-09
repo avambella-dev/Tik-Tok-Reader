@@ -172,14 +172,17 @@ test("a bad proof or an early recovery cannot consume the challenge or alter dev
 });
 
 test("an exact retry returns the same credentials and cannot complete recovery twice", async t => {
-  const { db, input } = await setup(t);
+  const { db, challenge, pair, jwk, input } = await setup(t);
   const first = await completeRecoveryDeviceRegistration(db, ENCRYPTION_KEY, input, NOW + 86401);
   const retry = await completeRecoveryDeviceRegistration(db, ENCRYPTION_KEY, input, NOW + 86402);
   assert.deepEqual(retry, first);
   assert.equal(Number(db.sqlite.prepare("SELECT COUNT(*) AS n FROM devices WHERE account_id=?").get(ACCOUNT).n), 2);
   assert.equal(Number(db.sqlite.prepare("SELECT COUNT(*) AS n FROM auth_sessions WHERE account_id=? AND revoked_at IS NULL").get(ACCOUNT).n), 1);
+  const secondRequest = await makeInput(
+    challenge, pair, jwk, Buffer.alloc(16, 10).toString("base64url"), NOW + 86403,
+  );
   await assert.rejects(
-    completeRecoveryDeviceRegistration(db, ENCRYPTION_KEY, { ...input, idempotencyKey: Buffer.alloc(16, 10).toString("base64url") }, NOW + 86403),
+    completeRecoveryDeviceRegistration(db, ENCRYPTION_KEY, secondRequest, NOW + 86403),
     error => error instanceof RecoveryDeviceError && error.code === "CHALLENGE_NOT_AVAILABLE",
   );
 });
