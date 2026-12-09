@@ -89,12 +89,18 @@ function validateNow(nowSeconds: number): void {
   }
 }
 
+function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const buffer = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(buffer).set(bytes);
+  return buffer;
+}
+
 async function verifier(code: string, key: Uint8Array): Promise<string> {
   const cryptoKey = await crypto.subtle.importKey(
-    "raw", key, { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
+    "raw", toArrayBuffer(key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
   );
   const payload = new TextEncoder().encode(`TikTokReader recovery code v1\0${code}`);
-  const digest = new Uint8Array(await crypto.subtle.sign("HMAC", cryptoKey, payload));
+  const digest = new Uint8Array(await crypto.subtle.sign("HMAC", cryptoKey, toArrayBuffer(payload)));
   return base64Url(digest);
 }
 
