@@ -6,7 +6,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "npm run test:compile && node --test tests/*.test.cjs",
-    "test:compile": "tsc --target ES2022 --module commonjs --moduleResolution node --outDir .test-build --rootDir src src/index.ts src/domain/access-policy.ts src/domain/lease.ts src/security/device-request-signature.ts src/security/nonce-store.ts src/security/session-tokens.ts src/security/session-service.ts src/security/idempotency-encryption.ts src/security/refresh-rotation-service.ts"
+    "test:compile": "tsc --target ES2022 --module commonjs --moduleResolution node --outDir .test-build --rootDir src src/index.ts src/domain/access-policy.ts src/domain/lease.ts src/security/device-request-signature.ts src/security/device-request-auth.ts src/security/nonce-store.ts src/security/session-tokens.ts src/security/session-service.ts src/security/idempotency-encryption.ts src/security/refresh-rotation-service.ts"
   },
   "devDependencies": {
     "typescript": "^5.9.3",
