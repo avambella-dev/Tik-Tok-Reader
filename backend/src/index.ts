@@ -2,6 +2,7 @@ import { handleSessionRefresh } from "./security/session-refresh-route";
 import { handleNativeAuthRoute } from "./security/native-auth-routes";
 import { resolveOrCreateDiscordAccount } from "./identity/discord-account-service";
 import { verifyNativeLoginAttemptFromOAuth } from "./security/native-login-service";
+import { handleDeviceRegistrationRoute } from "./security/device-registration-routes";
 
 /**
  * Tik Tok Reader Membership API.
@@ -522,6 +523,14 @@ export default {
         return await discordOAuthCallback(request, env);
       } catch {
         return textResponse("No fue posible completar la verificación temporalmente.", 503, true);
+      }
+    }
+
+    if (url.pathname.startsWith("/v1/devices/register/")) {
+      try {
+        return await handleDeviceRegistrationRoute(request, env, requestId);
+      } catch {
+        return jsonResponse(errorBody("SERVICE_UNAVAILABLE", "El registro del dispositivo no está disponible temporalmente."), 503, requestId);
       }
     }
 
