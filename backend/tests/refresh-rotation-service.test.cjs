@@ -158,6 +158,9 @@ test("refresh reuse with a different idempotency key revokes only the family and
   assert.ok([...db.state.sessions.values()].every(s => s.revoked_at === now + 1));
   assert.equal(db.state.incidents.length, 1);
   assert.equal(db.state.audits.length, 1);
+  const originalKey = Buffer.alloc(16, 4).toString("base64url");
+  const retryAfterRevocation = await rotateRefreshToken(db, initial.token, originalKey, encryptionKey, now + 2);
+  assert.deepEqual(retryAfterRevocation, { ok: false, reason: "REVOKED" });
 });
 
 test("rejects idempotency-key reuse with a different refresh generation", async () => {
