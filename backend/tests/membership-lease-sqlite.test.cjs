@@ -9,6 +9,8 @@ globalThis.crypto = webcrypto;
 const { createSession } = require("../.test-build/security/session-service.js");
 const { issueMembershipLease, MembershipLeaseError } = require("../.test-build/security/membership-lease-service.js");
 const { ACCESS_POLICY_CANONICAL_JSON, ACCESS_POLICY_DIGEST } = require("../.test-build/domain/access-policy.js");
+const { createDeviceRequestCanonicalPayload } = require("../.test-build/security/device-request-signature.js");
+const worker = require("../.test-build/index.js").default;
 
 const NOW = 1_800_000_000;
 const MIGRATIONS = path.join(__dirname, "..", "migrations");
@@ -308,4 +310,83 @@ test("lease trigger rejects a device key thumbprint that is not the active regis
     accessExpiresAt: device.session.accessExpiresAt,
     keyThumbprint: Buffer.alloc(32, 1).toString("base64url"),
   }, NOW), error => error instanceof MembershipLeaseError && error.code === "LEASE_ISSUANCE_FAILED");
+});
+
+
+test("Worker issues a lease only for a signed active device and matching Bearer session", async t => {
+  const db = createDb(); t.after(() => db.close());
+  const now = Math.floor(Date.now() / 1000);
+  const accountId = await seedAccount(db, "http", now);
+  await seedMembership(db, accountId, "FULL", null, now);
+  const device = await seedDeviceAndSession(db, accountId, "http", now);
+  const signing = await seedSigningKeys(db, now);
+  const env = {
+    APP_ENV: "staging",
+    DEVICE_RATE_LIMIT_PEPPER: "membership-lease-route-device-rate-pepper-32bytes",
+    LEASE_SIGNING_KEY_ID: signing.env.LEASE_SIGNING_KEY_ID,
+    LEASE_SIGNING_PRIVATE_KEY_PEM: signing.env.LEASE_SIGNING_PRIVATE_KEY_PEM,
+    LEASE_ROOT_PUBLIC_KEY_JWK: signing.env.LEASE_ROOT_PUBLIC_KEY_JWK,
+    DB: db,
+  };
+  const body = new TextEncoder().encode("{}");
+  const timestamp = Math.floor(Date.now() / 1000);
+  const nonce = Buffer.alloc(16, 37).toString("base64url");
+  const signedRequestId = crypto.randomUUID();
+  const canonical = await createDeviceRequestCanonicalPayload({
+    method: "POST",
+    pathAndQuery: "/v1/membership/lease",
+    body,
+    timestamp,
+    nonce,
+    requestId: signedRequestId,
+    deviceId: device.deviceId,
+  });
+  const signature = Buffer.from(await crypto.subtle.sign(
+    { name: "ECDSA", hash: "SHA-256" },
+    device.pair.privateKey,
+    new TextEncoder().encode(canonical),
+  )).toString("base64url");
+  const request = new Request("https://tik-tok-reader-membership-staging.rxxsk8.workers.dev/v1/membership/lease", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: "Bearer " + device.session.accessToken,
+      "x-ttr-device-id": device.deviceId,
+      "x-ttr-timestamp": String(timestamp),
+      "x-ttr-nonce": nonce,
+      "x-ttr-request-id": signedRequestId,
+      "x-ttr-signature": signature,
+    },
+    body: "{}",
+  });
+  const response = await worker.fetch(request, env);
+  assert.equal(response.status, 200, JSON.stringify(await response.clone().json()));
+  const bodyResult = await response.json();
+  assert.equal(typeof bodyResult.lease, "string");
+  assert.equal(bodyResult.claims.subject, accountId);
+  assert.equal(bodyResult.claims.deviceId, device.deviceId);
+  assert.equal(bodyResult.claims.plan, "FULL");
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.equal(db.sqlite.prepare("SELECT COUNT(*) AS n FROM lease_issuance_records").get().n, 1);
+});
+
+test("Worker membership lease endpoint stays closed on non-Staging hosts and malformed bodies", async t => {
+  const db = createDb(); t.after(() => db.close());
+  const env = {
+    APP_ENV: "staging",
+    DEVICE_RATE_LIMIT_PEPPER: "membership-lease-route-device-rate-pepper-32bytes",
+    LEASE_SIGNING_KEY_ID: "staging-lease-key-01",
+    LEASE_SIGNING_PRIVATE_KEY_PEM: "not-a-real-private-key",
+    LEASE_ROOT_PUBLIC_KEY_JWK: "{}",
+    DB: db,
+  };
+  const wrongHost = await worker.fetch(new Request("https://example.com/v1/membership/lease", {
+    method: "POST", headers: { "content-type": "application/json" }, body: "{}",
+  }), env);
+  assert.equal(wrongHost.status, 404);
+  const malformed = await worker.fetch(new Request(
+    "https://tik-tok-reader-membership-staging.rxxsk8.workers.dev/v1/membership/lease",
+    { method: "POST", headers: { "content-type": "application/json" }, body: "{ }" },
+  ), env);
+  assert.equal(malformed.status, 400);
 });
