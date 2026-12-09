@@ -139,7 +139,7 @@ export async function createRecoveryDeviceChallenge(
 
   await db.prepare(
     "UPDATE device_challenges SET consumed_at=? WHERE recovery_id=? AND purpose='RECOVERY' " +
-    "AND consumed_at IS NULL AND expires_at<=?"
+    "AND consumed_at IS NULL AND expires_at<=? RETURNING id"
   ).bind(now, recoveryId, now).first();
   const existing = await db.prepare(
     "SELECT id FROM device_challenges WHERE recovery_id=? AND purpose='RECOVERY' " +
