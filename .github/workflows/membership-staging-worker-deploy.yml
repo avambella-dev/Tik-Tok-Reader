@@ -51,7 +51,7 @@ jobs:
           node-version: "22"
 
       - name: Install backend tools
-        run: npm install --ignore-scripts --no-audit --no-fund
+        run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: TypeScript strict check
         run: npm run typecheck
