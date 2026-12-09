@@ -1,0 +1,19 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "tik-tok-reader-membership-staging",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-08",
+  "workers_dev": true,
+  "vars": {
+    "APP_ENV": "staging",
+    "LOG_LEVEL": "info"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "tik-tok-reader-membership-staging",
+      "database_id": "55ee6e21-088d-4e6b-9c7d-0850bd3348a4",
+      "migrations_dir": "migrations"
+    }
+  ]
+}
