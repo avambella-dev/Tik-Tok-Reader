@@ -156,6 +156,34 @@ export async function verifyNativeLoginAttempt(
   return Boolean(row);
 }
 
+/**
+ * Server-only transition used after the Discord OAuth callback has consumed
+ * the linked, state- and browser-bound OAuth transaction and verified role.
+ * Never expose this helper through an unauthenticated client route.
+ */
+export async function verifyNativeLoginAttemptFromOAuth(
+  database: NativeLoginDatabase,
+  attemptId: string,
+  accountId: string,
+  nowSeconds = Math.floor(Date.now() / 1000),
+): Promise<boolean> {
+  validateTimestamp(nowSeconds);
+  if (typeof attemptId !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(attemptId) ||
+      typeof accountId !== "string" || accountId.length < 1 || accountId.length > 128) {
+    throw new NativeLoginError("INVALID_INPUT");
+  }
+  const row = await database.prepare(
+    `UPDATE native_login_attempts
+        SET status = 'VERIFIED', account_id = ?, verified_at = ?
+      WHERE id = ? AND status = 'PENDING' AND expires_at > ?
+        AND EXISTS (SELECT 1 FROM accounts WHERE id = ? AND status = 'ACTIVE')
+      RETURNING id`,
+  ).bind(accountId, nowSeconds, attemptId, nowSeconds, accountId)
+    .first<{ id: string }>();
+  return Boolean(row);
+}
+
 export async function cancelNativeLoginAttempt(
   database: NativeLoginDatabase,
   attemptId: string,
