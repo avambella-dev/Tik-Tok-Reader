@@ -348,7 +348,11 @@ export async function cancelAccountRecovery(
       results.some(result => result?.success === false)) {
     throw new RecoveryLifecycleError("RECOVERY_START_FAILED");
   }
-  return results[0]?.meta?.changes === 1;
+  if (results[0]?.meta?.changes !== 1) return false;
+  if ([1, 2, 3].some(index => results[index]?.meta?.changes !== 1)) {
+    throw new RecoveryLifecycleError("RECOVERY_START_FAILED");
+  }
+  return true;
 }
 
 
