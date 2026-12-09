@@ -1094,7 +1094,8 @@ Esta sección refleja el estado conocido al consolidar el diseño. Debe actualiz
 - Lectura JSON limitada a 16 KiB y validación de token response.
 - Reutilización de cookie de vinculación válida entre pestañas, manteniendo transacciones separadas.
 - Fallos D1 controlados y pruebas de callback repetido/concurrente.
-- Migraciones `0001_initial.sql` y `0002_discord_oauth_transactions.sql`.
+- Migraciones `0001_initial.sql`, `0002_discord_oauth_transactions.sql` y `0003_identity_sessions_security.sql` en el repositorio.
+- La migración `0003_identity_sessions_security.sql` añade el esquema base de familias de sesión/rotación, estados y límites de dispositivos, historial de claves, challenges, nonces, idempotencia, recuperaciones, leases, registro de claves, límites GUEST, eliminación y modos de seguridad.
 - Workflow de backend con TypeScript estricto, pruebas y validación de migraciones.
 
 ### 26.2 Validación CI conocida
@@ -1102,23 +1103,25 @@ Esta sección refleja el estado conocido al consolidar el diseño. Debe actualiz
 El último estado conocido de CI reportó:
 - TypeScript estricto: correcto.
 - 18 pruebas: 18 aprobadas, 0 fallidas.
-- Dos migraciones validadas.
-- 17 tablas requeridas verificadas por el validador de migraciones.
+- Tres migraciones validadas.
+- 32 tablas requeridas verificadas por el validador de migraciones.
+- El validador en SQLite en memoria comprobó límites de dos dispositivos activos, dos invitados activos, dos invitaciones pendientes, unicidad de generación por familia de sesión y restricciones de identidad/OWNER.
 - Commit conocido: `cb7eac012d3715e2e65ac5af7233727853fa5a8d`, asociado a la prueba de replay concurrente OAuth.
 
 Estos resultados corresponden al run conocido y no sustituyen una nueva ejecución después de cambios posteriores.
 
 ### 26.3 Pendiente de implementación
 
+La migración 0003 crea estructura y restricciones de base de datos, pero no implementa por sí sola los flujos de negocio ni significa que se haya aplicado a D1 Staging.
+
 - Creación/vinculación completa de cuentas TTR.
-- Sesiones TTR y tokens propios.
-- Familias de refresh y rotación.
-- Registro y revocación de dispositivos.
-- Firmas ECDSA y anti-replay de solicitudes.
-- Membresías y permisos efectivos.
-- Membership Lease ES256 y gestión de claves.
-- Invitaciones GUEST con límites finales.
-- Recuperación completa y códigos.
+- Servicios de sesión TTR, access tokens y refresh rotation.
+- Escritura/consumo transaccional de familias de sesión e idempotencia.
+- Registro de dispositivos, challenges, firmas ECDSA y anti-replay de solicitudes.
+- Servicios de membresías y permisos efectivos.
+- Emisión/verificación de Membership Lease ES256 y gestión de claves.
+- Servicios de invitaciones GUEST, renovaciones y sustituciones.
+- Recuperación completa, espera, códigos y notificaciones.
 - RBAC/MFA/Admin Safe Mode/Emergency Security Mode.
 - Privacidad, exportación y eliminación.
 - Backups y recuperación de desastre.
@@ -1129,6 +1132,7 @@ Estos resultados corresponden al run conocido y no sustituyen una nueva ejecuci�
 ### 26.4 Migraciones y despliegue
 
 - La migración OAuth `0002_discord_oauth_transactions.sql` se reportó aplicada en D1 Staging en un contexto previo.
+- La migración `0003_identity_sessions_security.sql` está versionada y pasó el validador CI contra SQLite en memoria; **no se ha ejecutado en D1 remoto**.
 - La aplicación de `0001_initial.sql` no debe darse por confirmada sin inspección del esquema de D1 Staging.
 - El estado desplegado del Worker ha tenido observaciones contradictorias; verificar `/health`, bindings y versión activa antes de cualquier nuevo despliegue.
 - No ejecutar migraciones ni despliegues por el solo hecho de actualizar este documento.
