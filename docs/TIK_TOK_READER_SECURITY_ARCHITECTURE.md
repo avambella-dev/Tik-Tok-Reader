@@ -1712,3 +1712,35 @@ Se implementó `backend/src/security/device-management-route.ts`, integrado al W
 **CI backend verificada:** run `48255196790`, commit `1c65116d2fc6d13806ed747b33eb7e9f7807a65d`: TypeScript strict SUCCESS; **140/140 pruebas SUCCESS**; 8 migraciones y 35 tablas requeridas validadas. Las pruebas usan SQLite real y claves ECDSA P-256 generadas durante el test.
 
 **Estado operativo:** el indicador `DEVICE_MANAGEMENT_ENDPOINT_ENABLED` permanece ausente/desactivado en Staging. No se desplegó el Worker ni se aplicaron migraciones remotas. No se modificaron archivos Android ni `main`.
+
+### 26.22 Rotación de clave criptográfica del dispositivo (K1 → K2)
+
+Se implementó el flujo backend de rotación de clave para una instalación ya registrada. La rotación conserva el mismo device_id y no crea otro dispositivo ni consume un cupo adicional.
+
+**Endpoints de Staging**
+- POST /v1/devices/key-rotation/challenge: requiere access token válido y una solicitud firmada con la clave actualmente activa. Emite un reto aleatorio de 256 bits, almacenando solo su SHA-256. El reto está ligado a cuenta y dispositivo, expira en 120 segundos y solo puede consumirse una vez.
+- POST /v1/devices/key-rotation/complete: requiere sesión del mismo dispositivo y firma de la solicitud con la clave activa. El cuerpo contiene el reto, la nueva JWK pública P-256, timestamp, idempotency key y prueba de posesión firmada por la nueva clave.
+
+**Doble prueba de posesión y vinculación**
+- K1 autentica la solicitud HTTP y debe seguir siendo la clave activa al confirmar la transacción.
+- K2 firma el payload canónico ["TikTokReader device key rotation v1", device_id, challenge_id, challenge, new_key_thumbprint, timestamp, idempotency_key].
+- La clave pública nueva debe ser una JWK EC P-256 exacta, sin material privado, con coordenadas Base64URL canónicas de 32 bytes. El thumbprint SHA-256 se calcula en servidor.
+- Se rechaza K2 si coincide con K1, si la firma es inválida, si el reto expiró o ya se consumió, si cambió la cuenta/dispositivo o si la clave activa ya no coincide con K1.
+
+**Atomicidad, historial e idempotencia**
+- La migración 0009_device_key_rotation_atomicity.sql incorpora device_key_rotation_requests, restricciones de transición, inmutabilidad de identidad del request y un índice que permite solo un reto KEY_ROTATION pendiente por dispositivo.
+- Un único D1 batch registra la solicitud, consume el reto, marca K1 como REPLACED, inserta K2 como ACTIVE, actualiza el thumbprint/JWK vigente del dispositivo, revoca los Membership Leases ligados a la clave anterior y registra DEVICE_KEY_ROTATED en auditoría.
+- El índice único de una sola clave activa por dispositivo impide estados con dos claves vigentes. Si cualquier operación falla, el batch se revierte.
+- La idempotencia se vincula a cuenta, dispositivo, hash de idempotency key y digest de los datos de rotación. Tras perder la respuesta, el cliente puede repetir el mismo cuerpo con K2 ya activa y un nonce/request ID HTTP nuevos; el backend devuelve el resultado original sin crear otra clave ni otro evento de rotación.
+- El cliente debe persistir K2 en Android Keystore antes de enviar la confirmación, conservar K1 hasta recibir respuesta o poder reintentar con K2, y eliminar K1 después de confirmar. Esta integración Android todavía no se ha implementado.
+
+**Controles y pruebas**
+- Rutas cerradas por defecto. Requieren hostname exacto de Staging, APP_ENV=staging y DEVICE_KEY_ROTATION_ENDPOINT_ENABLED=true; el flag no está habilitado.
+- Ambas rutas exigen ECDSA P-256, access token del mismo dispositivo, timestamp ±120 segundos, nonce/request ID de un solo uso y rate limit por dispositivo.
+- CI backend: run 48256467405, commit 684c892af169351eeed21cd35eb6b3eb2b307f53: TypeScript strict SUCCESS; 144/144 pruebas SUCCESS; validador SQLite confirmó 9 migraciones y 35 tablas requeridas, con comprobaciones de constraints aprobadas.
+- Las pruebas de rotación usan SQLite efímero y claves P-256 generadas en tests. No son pruebas contra Cloudflare D1 remoto ni contra un Worker desplegado.
+
+**Estado operativo y pendientes**
+- No se aplicó la migración 0009 a D1 remoto, no se desplegó Worker y no se activó el feature flag.
+- No se modificó Android ni main. El flujo está implementado y validado en CI, pero todavía no está disponible para dispositivos reales.
+- Antes de habilitarlo: integrar generación/persistencia K2 en Android Keystore, confirmar almacenamiento durable de K2 antes del envío, ejecutar pruebas de caída/reintento en cliente real y revisar el comportamiento con el Worker Staging desplegado bajo autorización expresa.
