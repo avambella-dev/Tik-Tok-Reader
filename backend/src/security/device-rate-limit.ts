@@ -29,7 +29,7 @@ async function bucketFor(deviceId: string, pepper: string, operation: string): P
   ));
   let binary = "";
   for (const byte of digest) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/g, "");
 }
 
 export async function consumeDeviceRateLimit(
