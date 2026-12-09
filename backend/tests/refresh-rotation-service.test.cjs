@@ -40,6 +40,7 @@ function makeDb(initialRefresh) {
           if (!s) return null;
           return {
             id: s.id, family_id: s.family_id, account_id: s.account_id, device_id: s.device_id,
+            device_key_thumbprint: "registered-key-thumbprint-0001",
             generation: s.generation, consumed_at: s.consumed_at, rotation_id: s.rotation_id,
             revoked_at: s.revoked_at, session_expires_at: s.expires_at,
             family_revoked_at: state.family.revoked_at, idle_expires_at: state.family.idle_expires_at,
