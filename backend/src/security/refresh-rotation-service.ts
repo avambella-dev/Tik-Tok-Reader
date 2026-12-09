@@ -357,11 +357,11 @@ export async function rotateRefreshToken(
       await recordReplayAndRevoke(database, row, nowSeconds);
       return { ok: false, reason: "REPLAY_DETECTED" };
     }
-    await database.prepare(
-    await database.batch([database.prepare(
-      "UPDATE refresh_rotation_requests SET status = 'FAILED' WHERE id = ? AND status = 'PROCESSING'",
-    ).bind(rotationId)]);
-    ).bind(rotationId).first();
+    await database.batch([
+      database.prepare(
+        "UPDATE refresh_rotation_requests SET status = 'FAILED' WHERE id = ? AND status = 'PROCESSING'",
+      ).bind(rotationId),
+    ]);
     return { ok: false, reason: "EXPIRED" };
   }
 
