@@ -156,3 +156,13 @@ El código incluye `GET /v1/devices` y `POST /v1/devices/{deviceId}/revoke`. Amb
 Mantener `DEVICE_MANAGEMENT_ENDPOINT_ENABLED` desactivado. Antes de habilitarlo en Staging, completar integración Android, revisar pruebas de extremo a extremo contra el Worker desplegado y verificar que el hostname, `APP_ENV`, D1 y secretos correspondan exclusivamente a Staging. No habilitar el endpoint solo porque CI SQLite haya pasado.
 
 La revocación remota no puede alcanzar inmediatamente un dispositivo desconectado; un lease offline ya emitido puede seguir siendo válido hasta su expiración, con máximo de 24 horas y límites adicionales de sesión/membresía/clave.
+
+### 12. Rotación de claves de dispositivos
+
+Se añadieron las rutas POST /v1/devices/key-rotation/challenge y POST /v1/devices/key-rotation/complete. La primera emite un reto de 256 bits ligado a la cuenta y al dispositivo, con TTL de 120 segundos. La segunda exige la solicitud autenticada por K1 y una prueba de posesión ECDSA P-256 firmada por K2.
+
+La migración 0009_device_key_rotation_atomicity.sql registra la operación y permite completar en un único D1 batch: consumir reto, reemplazar K1, activar K2, actualizar la clave vigente del dispositivo, invalidar Membership Leases vinculados a K1 y registrar auditoría. La respuesta puede recuperarse de forma idempotente mediante el mismo cuerpo, K2 activa y un nonce HTTP nuevo.
+
+**Mantener DEVICE_KEY_ROTATION_ENDPOINT_ENABLED desactivado.** No aplicar la migración 0009 a D1 remoto ni desplegar el Worker sin autorización expresa. Antes de habilitar el flujo, integrar Android Keystore para generar y persistir K2 antes de enviar la solicitud, y verificar reintentos y pérdida de conectividad en un cliente real.
+
+CI backend verificada: run 48256467405, commit 684c892af169351eeed21cd35eb6b3eb2b307f53; TypeScript strict SUCCESS, 144/144 pruebas SUCCESS, 9 migraciones y 35 tablas requeridas validadas. Esta validación utiliza SQLite efímero; no representa un despliegue ni una prueba contra D1 remoto.
