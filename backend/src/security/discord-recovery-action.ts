@@ -3,6 +3,7 @@
  * Provider subject is obtained only from the verified Discord callback.
  */
 import { cancelAccountRecovery } from "./account-recovery-service";
+import { createRecoveryDeviceChallenge } from "./recovery-device-registration-service";
 
 interface Statement {
   bind(...values: unknown[]): Statement;
@@ -12,7 +13,7 @@ export interface DiscordRecoveryDatabase {
   prepare(query: string): Statement;
   batch(statements: Statement[]): Promise<{ success?: boolean; meta?: { changes?: number } }[]>;
 }
-export type DiscordRecoveryAction = "STATUS" | "CANCEL";
+export type DiscordRecoveryAction = "STATUS" | "CANCEL" | "CHALLENGE";
 export interface DiscordRecoveryResult {
   recoveryId: string;
   status: string;
@@ -22,6 +23,9 @@ export interface DiscordRecoveryResult {
   completedAt: number | null;
   oldDeviceRestricted: boolean;
   cancelled?: boolean;
+  challengeId?: string;
+  challenge?: string;
+  expiresAt?: number;
 }
 export class DiscordRecoveryActionError extends Error {
   constructor(readonly code:
@@ -53,6 +57,20 @@ export async function performDiscordRecoveryAction(
     "WHERE e.provider='DISCORD' AND e.provider_subject=? AND e.unlinked_at IS NULL AND a.status='ACTIVE' LIMIT 1",
   ).bind(verifiedDiscordSubject).first<{ account_id: string }>();
   if (!owner) throw new DiscordRecoveryActionError("DISCORD_IDENTITY_NOT_LINKED");
+
+  if (action === "CHALLENGE") {
+    try {
+      const challenge = await createRecoveryDeviceChallenge(db, recoveryId, owner.account_id, now);
+      return {
+        recoveryId, status: "APPROVED", requestedAt: 0, waitUntil: null,
+        cancelledAt: null, completedAt: null, oldDeviceRestricted: true,
+        challengeId: challenge.challengeId, challenge: challenge.challenge,
+        expiresAt: challenge.expiresAt,
+      };
+    } catch {
+      throw new DiscordRecoveryActionError("RECOVERY_NOT_AVAILABLE");
+    }
+  }
 
   if (action === "CANCEL") {
     const cancelled = await cancelAccountRecovery(db, recoveryId, owner.account_id, now);
