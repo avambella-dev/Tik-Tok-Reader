@@ -173,3 +173,19 @@ CI backend verificada: run 48256467405, commit 684c892af169351eeed21cd35eb6b3eb2
 La migración `0010_recovery_lifecycle_integrity.sql` añade historial append-only de estados de recuperación, transiciones permitidas, protección de la espera mínima de 24 horas y versión del verificador HMAC de códigos. Es una modificación de esquema local al repositorio: **no aplicar 0010 a D1 remoto sin autorización expresa**.
 
 La migración no implementa endpoints ni notificaciones. Mantener cualquier futura ruta de recuperación cerrada hasta que el servicio compruebe identidad Discord ya vinculada/código TTR, aplique la espera con reloj del servidor, suspenda el dispositivo perdido y revoque sesiones/leases de forma atómica, y pase pruebas de cancelación/finalización concurrentes. Los 10 códigos de recuperación se mostrarán una sola vez y nunca se registrarán en claro.
+
+
+### 14. Servicios iniciales de recuperación (internos, no públicos)
+
+En `login-acceso` existen dos servicios internos, cubiertos por CI:
+
+- `src/security/recovery-code-service.ts`: genera lotes de diez códigos con 128 bits aleatorios, almacena únicamente HMAC-SHA-256 con versión de clave, permite consumo único y la regeneración invalida los códigos anteriores no usados. El servicio recibe un key ring en memoria; **todavía no existe configuración de secretos ni endpoint para emitir códigos reales**.
+- `src/security/account-recovery-service.ts`: inicia una recuperación solo con una cuenta activa, dispositivo activo e identidad previamente verificada por el llamador. La operación D1 es atómica: fija la espera mínima de 24 horas, mueve el dispositivo perdido a `PENDING_RECOVERY`, revoca su clave activa, sesiones y leases, y registra auditoría y eventos de notificación pendientes. Riesgo HIGH pasa a revisión manual; CRITICAL queda congelado. Ningún nivel omite la espera mínima.
+
+La notificación está únicamente en cola (`SECURITY_INBOX`/outbox); **no se envía todavía**. Estos módulos no están conectados a rutas públicas ni al callback OAuth. No aceptar identificadores de cuenta ni pruebas de identidad directamente desde Android.
+
+CI backend verificada: run 48267740244, commit 1081ff7c39f433053edbf815054dc0a0a83f74ce; TypeScript strict SUCCESS, 157/157 pruebas SUCCESS y validación local de migraciones. Las pruebas usan SQLite efímero.
+
+**Pendiente antes de habilitar recuperación:** límites de intentos por cuenta/IP/dispositivo; integración del key ring con secretos versionados; rutas autenticadas para iniciar, consultar y cancelar; entrega real de notificaciones; registro del nuevo dispositivo en estado `PENDING_RECOVERY`; cancelación segura y finalización atómica después de las 24 horas; pruebas de concurrencia entre cancelación y finalización.
+
+No aplicar migración 0010 a D1 remoto, no desplegar el Worker ni habilitar endpoints sin autorización expresa.
