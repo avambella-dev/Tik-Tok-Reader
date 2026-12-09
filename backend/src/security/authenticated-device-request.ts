@@ -13,7 +13,7 @@ import {
   consumeDeviceRateLimit,
   type DeviceRateLimitDatabase,
 } from "./device-rate-limit";
-import type { SignedDeviceRequest } from "./device-request-signature";
+import type { SignedDeviceRequest, VerifiedDeviceRequest } from "./device-request-signature";
 
 export interface AuthenticatedDeviceDatabase extends DeviceRateLimitDatabase {
   prepare(query: string): {
@@ -25,7 +25,7 @@ export interface AuthenticatedDeviceDatabase extends DeviceRateLimitDatabase {
 }
 
 export type AuthenticatedDeviceRequestResult =
-  | { ok: true; value: DeviceRequestAuthResult extends { ok: true; value: infer T } ? T : never;
+  | { ok: true; value: VerifiedDeviceRequest;
       keyThumbprint: string; nonceExpiresAt: number; remaining: number; resetAt: number }
   | { ok: false; reason: string; retryAfterSeconds?: number };
 
