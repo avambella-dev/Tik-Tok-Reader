@@ -48,8 +48,18 @@ function json(body: unknown, status: number, requestId: string): Response {
   });
 }
 
-function fail(code: string, message: string, status: number, requestId: string): Response {
-  return json({ error: { code, message }, requestId }, status, requestId);
+function fail(
+  code: string,
+  message: string,
+  status: number,
+  requestId: string,
+  retryAfterSeconds?: number,
+): Response {
+  const result = json({ error: { code, message }, requestId }, status, requestId);
+  if (retryAfterSeconds !== undefined) {
+    result.headers.set("retry-after", String(Math.max(1, Math.floor(retryAfterSeconds))));
+  }
+  return result;
 }
 
 async function readBody(request: Request): Promise<Uint8Array | null> {
@@ -167,7 +177,7 @@ export async function handleNativeAuthRoute(
     return fail("NOT_FOUND", "Ruta no encontrada.", 404, requestId);
   }
   if (!await allowNativeRequest(request, env, route, definition.limit)) {
-    return fail("RATE_LIMITED", "Demasiadas solicitudes. Inténtalo más tarde.", 429, requestId);
+    return fail("RATE_LIMITED", "Demasiadas solicitudes. Inténtalo más tarde.", 429, requestId, 60);
   }
 
   const body = await parseBody(request, definition.keys);
