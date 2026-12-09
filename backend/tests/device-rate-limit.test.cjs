@@ -41,7 +41,7 @@ test("allows ten refreshes per device and blocks the eleventh with Retry-After",
     assert.equal(result.allowed, true);
   }
   const blocked = await consumeDeviceRateLimit(db, "device_1", pepper, "session-refresh", 1_800_000_002);
-  assert.deepEqual(blocked, { allowed: false, retryAfterSeconds: 59, resetAt: 1_800_000_060 });
+  assert.deepEqual(blocked, { allowed: false, retryAfterSeconds: 58, resetAt: 1_800_000_060 });
 });
 
 test("isolates devices and resets the fixed window", async () => {
