@@ -9,6 +9,7 @@ globalThis.crypto = webcrypto;
 const {
   startAccountRecovery,
   cancelAccountRecovery,
+  approveAccountRecovery,
   RecoveryLifecycleError,
 } = require("../.test-build/security/account-recovery-service.js");
 
@@ -283,4 +284,80 @@ test("only the reauthenticated owner can cancel recovery and the lost device sta
   assert.equal(await cancelAccountRecovery(
     database, started.recoveryId, ACCOUNT_ID, cancelledAt + 1,
   ), false);
+});
+
+
+test("recovery approval requires active OWNER/SECURITY_ADMIN and the full 24-hour wait", async () => {
+  const { sqlite, database } = createDatabase();
+  seedAccountAndDevice(sqlite);
+  sqlite.prepare(
+    `INSERT INTO admin_role_assignments
+      (id, account_id, role, assigned_by_account_id, assigned_at, revoked_at, reason_code)
+     VALUES ('admin-role-1', ?, 'SECURITY_ADMIN', NULL, 100, NULL, 'TEST_SETUP')`,
+  ).run("security-reviewer");
+  sqlite.prepare(
+    `INSERT INTO accounts
+      (id, ttr_id, public_alias, searchable, status, created_at, updated_at)
+     VALUES ('security-reviewer', 'TTRADMIN001', 'Security Reviewer', 0, 'ACTIVE', 100, 100)`,
+  ).run();
+
+  const requestedAt = 1_800_000_600;
+  const started = await startAccountRecovery(database, input({ riskLevel: "HIGH" }), requestedAt);
+  const approval = {
+    recoveryId: started.recoveryId,
+    reviewerAccountId: "security-reviewer",
+    reasonCode: "IDENTITY_REVIEW_PASSED",
+  };
+
+  assert.equal(await approveAccountRecovery(database, approval, requestedAt + 86_399), false);
+  assert.equal(sqlite.prepare(
+    "SELECT status FROM account_recoveries WHERE recovery_id = ?",
+  ).get(started.recoveryId).status, "MANUAL_REVIEW");
+
+  assert.equal(await approveAccountRecovery(database, {
+    ...approval, reviewerAccountId: ACCOUNT_ID,
+  }, requestedAt + 86_400), false);
+
+  assert.equal(await approveAccountRecovery(database, approval, requestedAt + 86_400), true);
+  const recovery = sqlite.prepare(
+    "SELECT status, reviewed_by_account_id, wait_until FROM account_recoveries WHERE recovery_id = ?",
+  ).get(started.recoveryId);
+  assert.equal(recovery.status, "APPROVED");
+  assert.equal(recovery.reviewed_by_account_id, "security-reviewer");
+  assert.equal(recovery.wait_until, requestedAt + 86_400);
+  assert.equal(Number(sqlite.prepare(
+    "SELECT COUNT(*) AS n FROM audit_events WHERE correlation_id = ? AND action = 'ACCOUNT_RECOVERY_APPROVED'",
+  ).get(started.recoveryId).n), 1);
+  assert.equal(Number(sqlite.prepare(
+    "SELECT COUNT(*) AS n FROM security_event_outbox WHERE aggregate_id = ? AND event_type = 'ACCOUNT_RECOVERY_APPROVED'",
+  ).get(started.recoveryId).n), 1);
+  assert.equal(Number(sqlite.prepare(
+    "SELECT COUNT(*) AS n FROM recovery_notifications WHERE recovery_id = ? AND notification_type = 'ACCOUNT_RECOVERY_APPROVED'",
+  ).get(started.recoveryId).n), 1);
+  assert.equal(await approveAccountRecovery(database, approval, requestedAt + 86_401), false);
+});
+
+test("critical frozen recovery cannot be approved through the ordinary review path", async () => {
+  const { sqlite, database } = createDatabase();
+  seedAccountAndDevice(sqlite);
+  sqlite.prepare(
+    `INSERT INTO accounts
+      (id, ttr_id, public_alias, searchable, status, created_at, updated_at)
+     VALUES ('security-owner', 'TTRADMIN002', 'Security Owner', 0, 'ACTIVE', 100, 100)`,
+  ).run();
+  sqlite.prepare(
+    `INSERT INTO admin_role_assignments
+      (id, account_id, role, assigned_by_account_id, assigned_at, revoked_at, reason_code)
+     VALUES ('owner-role-1', 'security-owner', 'OWNER', NULL, 100, NULL, 'TEST_SETUP')`,
+  ).run();
+  const requestedAt = 1_800_000_700;
+  const frozen = await startAccountRecovery(database, input({ riskLevel: "CRITICAL" }), requestedAt);
+  assert.equal(await approveAccountRecovery(database, {
+    recoveryId: frozen.recoveryId,
+    reviewerAccountId: "security-owner",
+    reasonCode: "REVIEW_PASSED",
+  }, requestedAt + 86_400), false);
+  assert.equal(sqlite.prepare(
+    "SELECT status FROM account_recoveries WHERE recovery_id = ?",
+  ).get(frozen.recoveryId).status, "FROZEN");
 });
