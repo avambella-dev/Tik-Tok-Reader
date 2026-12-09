@@ -4,7 +4,9 @@
   "version": "0.1.0",
   "description": "Isolated identity and membership API for Tik Tok Reader",
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "npm run test:compile && node --test tests/*.test.cjs",
+    "test:compile": "tsc --target ES2022 --module commonjs --moduleResolution node --outDir .test-build --rootDir src src/domain/access-policy.ts src/domain/lease.ts"
   },
   "devDependencies": {
     "typescript": "^5.9.3"
