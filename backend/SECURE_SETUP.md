@@ -49,7 +49,7 @@ El Database ID es un identificador de recurso, no un secreto. Los tokens y clave
 
 ### 3. Migraciones D1
 
-El repositorio contiene actualmente las migraciones `0001_initial.sql` a `0008_membership_lease_integrity.sql`. La CI las valida en una base SQLite efímera, incluidas restricciones, índices y triggers de sesiones, registro de dispositivos, policy versions, signing key registry y emisión de leases. La última CI backend verificada (run `48254345428`, commit `f23d2a75b6e108207bc5c17bef81aa7ca07f45d1`) terminó SUCCESS: TypeScript strict, 136/136 pruebas y ocho migraciones/35 tablas requeridas validadas. Incluye pruebas de generación de raíz P-256 y clave operativa ES256, verificación de la firma de raíz y validación del SQL público. Esto no significa que estén aplicadas en D1 remoto.
+El repositorio contiene actualmente las migraciones `0001_initial.sql` a `0008_membership_lease_integrity.sql`. La CI las valida en una base SQLite efímera, incluidas restricciones, índices y triggers de sesiones, registro de dispositivos, policy versions, signing key registry y emisión de leases. La última CI backend verificada (run `48255196790`, commit `1c65116d2fc6d13806ed747b33eb7e9f7807a65d`) terminó SUCCESS: TypeScript strict, 140/140 pruebas y ocho migraciones/35 tablas requeridas validadas. Incluye generación y verificación de claves de firma, así como inventario y revocación de dispositivos con ECDSA P-256 y SQLite. Esto no significa que estén aplicadas en D1 remoto.
 
 La migración inicial está en `migrations/0001_initial.sql`. Antes de aplicarla remotamente:
 1. Revisar el SQL y los cambios esperados.
@@ -149,3 +149,10 @@ La suite SQLite también ejecuta el handler HTTP de refresh con firma ECDSA P-25
 Los scripts `scripts/generate-lease-root.mjs` y `scripts/generate-lease-signing-key.mjs` están cubiertos por la CI. El primero genera la raíz P-256; el segundo crea una clave operativa por entorno, firma su registro público con la raíz y produce el SQL público y el PEM operativo separado. La raíz privada permanece offline. Los artefactos se crean con escritura exclusiva y permisos restringidos, y `secure-output/` está excluido de Git.
 
 La CI corrigió y validó el manejo de `KeyObject` público en el generador operativo: 136/136 pruebas aprobadas en el run 48254345428. **No se han generado claves reales ni cargado secretos.** La generación real debe hacerse localmente en un equipo seguro, después de revisar la ruta de salida y el resguardo de la clave raíz.
+### 11. Inventario y revocación de dispositivos
+
+El código incluye `GET /v1/devices` y `POST /v1/devices/{deviceId}/revoke`. Ambos requieren access token válido, firma del dispositivo activo, timestamp y nonce de un solo uso. La revocación afecta dispositivo, claves, sesiones y Membership Leases en una sola operación D1 y crea un registro de auditoría.
+
+Mantener `DEVICE_MANAGEMENT_ENDPOINT_ENABLED` desactivado. Antes de habilitarlo en Staging, completar integración Android, revisar pruebas de extremo a extremo contra el Worker desplegado y verificar que el hostname, `APP_ENV`, D1 y secretos correspondan exclusivamente a Staging. No habilitar el endpoint solo porque CI SQLite haya pasado.
+
+La revocación remota no puede alcanzar inmediatamente un dispositivo desconectado; un lease offline ya emitido puede seguir siendo válido hasta su expiración, con máximo de 24 horas y límites adicionales de sesión/membresía/clave.
