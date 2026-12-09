@@ -1,0 +1,49 @@
+name: Membership Backend
+
+on:
+  push:
+    branches: [ login-acceso ]
+    paths:
+      - "backend/**"
+      - ".github/workflows/membership-backend.yml"
+  pull_request:
+    branches: [ login-acceso ]
+    paths:
+      - "backend/**"
+      - ".github/workflows/membership-backend.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: membership-backend-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: TypeScript and D1 migration checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: backend/package.json
+
+      - name: Install dependencies
+        run: npm install --ignore-scripts --no-audit --no-fund
+
+      - name: TypeScript strict check
+        run: npm run typecheck
+
+      - name: Validate D1 migrations
+        run: python3 scripts/check_migrations.py
