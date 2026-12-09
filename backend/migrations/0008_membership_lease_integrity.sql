@@ -82,6 +82,32 @@ BEGIN
   SELECT RAISE(ABORT, 'signing_key_immutable');
 END;
 
+CREATE TRIGGER IF NOT EXISTS trg_membership_permission_insert_active_version
+BEFORE INSERT ON membership_permissions
+WHEN NOT EXISTS (
+  SELECT 1 FROM membership_policy_versions p
+   WHERE p.policy_version = NEW.policy_version AND p.status = 'ACTIVE'
+)
+BEGIN
+  SELECT RAISE(ABORT, 'membership_permission_policy_version_inactive');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_membership_permission_update_new_version
+BEFORE UPDATE ON membership_permissions
+WHEN NEW.policy_version <= OLD.policy_version OR NOT EXISTS (
+  SELECT 1 FROM membership_policy_versions p
+   WHERE p.policy_version = NEW.policy_version AND p.status = 'ACTIVE'
+)
+BEGIN
+  SELECT RAISE(ABORT, 'membership_permission_requires_new_policy_version');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_membership_permission_no_delete
+BEFORE DELETE ON membership_permissions
+BEGIN
+  SELECT RAISE(ABORT, 'membership_permission_history_immutable');
+END;
+
 CREATE TRIGGER IF NOT EXISTS trg_lease_issuance_integrity
 BEFORE INSERT ON lease_issuance_records
 WHEN
