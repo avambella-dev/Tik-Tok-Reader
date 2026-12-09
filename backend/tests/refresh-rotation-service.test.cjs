@@ -236,3 +236,16 @@ test("a refresh token cannot be rotated using a different device identity", asyn
   assert.deepEqual(result, { ok: false, reason: "INVALID" });
   assert.equal(db.state.sessions.size, 1);
 });
+
+
+test("does not return cached rotation credentials after the session family expires", async () => {
+  const initial = await issueOpaqueSessionToken();
+  const db = makeDb(initial);
+  const key = Buffer.alloc(16, 27).toString("base64url");
+  const first = await rotateRefreshToken(db, initial.token, key, "device-1", encryptionKey, now);
+  assert.equal(first.ok, true);
+  db.state.family.idle_expires_at = now + 1;
+  const retry = await rotateRefreshToken(db, initial.token, key, "device-1", encryptionKey, now + 2);
+  assert.deepEqual(retry, { ok: false, reason: "EXPIRED" });
+  assert.equal(db.state.sessions.size, 2);
+});
