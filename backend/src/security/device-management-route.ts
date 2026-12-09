@@ -50,10 +50,11 @@ function fail(code: string, message: string, status: number, requestId: string, 
 }
 async function readBody(request: Request, list: boolean): Promise<Uint8Array | null> {
   if (list) return request.body === null ? new Uint8Array() : null;
+  const declaredLength = request.headers.get("content-length");
   if ((request.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase() !== "application/json" ||
-      request.headers.get("content-length") !== "2" || request.body === null) return null;
+      (declaredLength !== null && declaredLength !== "2") || request.body === null) return null;
   const bytes = new Uint8Array(await request.arrayBuffer());
-  return new TextDecoder().decode(bytes) === "{}" ? bytes : null;
+  return bytes.byteLength === 2 && new TextDecoder().decode(bytes) === "{}" ? bytes : null;
 }
 function mapAuthFailure(reason: string, requestId: string, retry?: number): Response {
   if (reason === "RATE_LIMITED") return fail("RATE_LIMITED", "Demasiadas solicitudes.", 429, requestId, retry ?? 60);
