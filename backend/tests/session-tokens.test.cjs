@@ -47,7 +47,7 @@ test("never extends idle expiry beyond the absolute session deadline", () => {
 
 test("rejects malformed presented token formats", async () => {
   await assert.rejects(hashPresentedSessionToken("not-a-session-token"));
-  await assert.rejects(hashPresentedSessionToken("A".repeat(43)));
+  await assert.rejects(hashPresentedSessionToken("A".repeat(42)));
 });
 
 test("session is valid only before both idle and absolute deadlines", () => {
