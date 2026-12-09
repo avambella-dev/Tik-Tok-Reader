@@ -18,6 +18,7 @@ concurrency:
 jobs:
   migrate:
     runs-on: ubuntu-24.04
+    environment: staging
     defaults:
       run:
         working-directory: backend
