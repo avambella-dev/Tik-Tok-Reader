@@ -151,11 +151,13 @@ export async function rotateRefreshToken(
   database: RefreshDatabase,
   presentedRefreshToken: string,
   idempotencyKey: string,
+  expectedDeviceId: string,
   encryptionSecret: string,
   nowSeconds = Math.floor(Date.now() / 1000),
 ): Promise<RefreshRotationResult> {
   assertNow(nowSeconds);
-  if (typeof idempotencyKey !== "string" || !KEY_PATTERN.test(idempotencyKey)) {
+  if (typeof idempotencyKey !== "string" || !KEY_PATTERN.test(idempotencyKey) ||
+      typeof expectedDeviceId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(expectedDeviceId)) {
     return { ok: false, reason: "INVALID" };
   }
 
@@ -181,7 +183,7 @@ export async function rotateRefreshToken(
       LIMIT 1`,
   ).bind(refreshHash).first<RefreshRow>();
 
-  if (!row) return { ok: false, reason: "INVALID" };
+  if (!row || row.device_id !== expectedDeviceId) return { ok: false, reason: "INVALID" };
 
   if (row.revoked_at !== null || row.family_revoked_at !== null ||
       row.account_status !== "ACTIVE" || row.device_status !== "ACTIVE" ||
