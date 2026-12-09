@@ -1,7 +1,7 @@
 import { handleSessionRefresh } from "./security/session-refresh-route";
 import { handleNativeAuthRoute } from "./security/native-auth-routes";
 import { resolveOrCreateDiscordAccount } from "./identity/discord-account-service";
-import { verifyNativeLoginAttempt } from "./security/native-login-service";
+import { verifyNativeLoginAttemptFromOAuth } from "./security/native-login-service";
 
 /**
  * Tik Tok Reader Membership API.
@@ -447,12 +447,9 @@ async function discordOAuthCallback(request: Request, env: Env): Promise<Respons
       // Only this server-verified Discord subject can resolve an account.
       // No provider subject or account ID is accepted from the Android client.
       const account = await resolveOrCreateDiscordAccount(env.DB!, user.id);
-      const verified = await verifyNativeLoginAttempt(
+      const verified = await verifyNativeLoginAttemptFromOAuth(
         env.DB!,
         transaction.login_attempt_id,
-        // The callback never receives the polling secret. The attempt is linked
-        // through the one-time OAuth transaction and is finalized by the app.
-        "",
         account.accountId,
       );
       if (!verified) {
@@ -488,6 +485,18 @@ export default {
         200,
         requestId,
       );
+    }
+
+    if (url.pathname.startsWith("/v1/auth/native/")) {
+      try {
+        return await handleNativeAuthRoute(request, env, requestId);
+      } catch {
+        return jsonResponse(
+          errorBody("SERVICE_UNAVAILABLE", "La autenticación nativa no está disponible temporalmente."),
+          503,
+          requestId,
+        );
+      }
     }
 
     if (url.pathname === "/v1/sessions/refresh") {
