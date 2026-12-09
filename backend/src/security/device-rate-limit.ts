@@ -18,7 +18,8 @@ export type DeviceRateLimitResult =
   | { allowed: false; retryAfterSeconds: number; resetAt: number };
 
 const WINDOW_SECONDS = 60;
-const REFRESH_LIMIT_PER_MINUTE = 10;
+const DEFAULT_LIMIT_PER_MINUTE = 10;
+const OPERATION_LIMITS: Readonly<Record<string, number>> = { 'membership-lease': 6 };
 
 async function bucketFor(deviceId: string, pepper: string, operation: string): Promise<string> {
   const key = await crypto.subtle.importKey(
@@ -46,6 +47,7 @@ export async function consumeDeviceRateLimit(
     throw new Error("Invalid device rate-limit input");
   }
 
+  const limit = OPERATION_LIMITS[operation] ?? DEFAULT_LIMIT_PER_MINUTE;
   const windowStart = Math.floor(nowSeconds / WINDOW_SECONDS) * WINDOW_SECONDS;
   const resetAt = windowStart + WINDOW_SECONDS;
   const bucketKey = await bucketFor(deviceId, pepper, operation);
@@ -67,8 +69,8 @@ export async function consumeDeviceRateLimit(
   if (!row || !Number.isSafeInteger(row.request_count) || row.request_count < 1) {
     throw new Error("Device rate-limit storage failed");
   }
-  if (row.request_count > REFRESH_LIMIT_PER_MINUTE) {
+  if (row.request_count > limit) {
     return { allowed: false, retryAfterSeconds: Math.max(1, resetAt - nowSeconds), resetAt };
   }
-  return { allowed: true, remaining: REFRESH_LIMIT_PER_MINUTE - row.request_count, resetAt };
+  return { allowed: true, remaining: limit - row.request_count, resetAt };
 }
