@@ -33,3 +33,8 @@ Este directorio contiene la futura API aislada de identidad, membresías y segur
 ## Validación continua
 
 El workflow `.github/workflows/membership-backend.yml` ejecuta TypeScript estricto, pruebas automatizadas y validación de invariantes de las migraciones. Esta validación no despliega el Worker ni crea recursos de Cloudflare.
+
+
+### Migración 0010 — integridad de recuperación
+
+`migrations/0010_recovery_lifecycle_integrity.sql` endurece las transiciones de `account_recoveries`, agrega historial append-only de eventos y versiona el verificador HMAC de los códigos. Es únicamente esquema; no habilita el flujo de recuperación. Aplicación remota a D1 y despliegue siguen bloqueados hasta autorización explícita.
