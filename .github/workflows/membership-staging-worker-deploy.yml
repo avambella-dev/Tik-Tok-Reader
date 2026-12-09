@@ -70,7 +70,7 @@ jobs:
           set -euo pipefail
           test -n "$CLOUDFLARE_API_TOKEN"
           test -n "$CLOUDFLARE_ACCOUNT_ID"
-          test "$(node -p "require('./wrangler.jsonc').name")" = "tik-tok-reader-membership-staging"
+          grep -Eq '"name"[[:space:]]*:[[:space:]]*"tik-tok-reader-membership-staging"' wrangler.jsonc
 
       - name: Deploy Staging Worker only
         env:
