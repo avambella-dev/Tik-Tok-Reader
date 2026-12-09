@@ -180,6 +180,45 @@ export function isValidDiscordIssuer(issuer: string | null): boolean {
   return issuer === "https://discord.com";
 }
 
+function getOrCreateBrowserBinding(request: Request): string {
+  const existing = getCookie(request, OAUTH_COOKIE);
+  return existing && /^[A-Za-z0-9_-]{43}$/.test(existing)
+    ? existing
+    : base64Url(randomBytes(32));
+}
+
+async function readLimitedJson<T>(response: Response, maxBytes = 16_384): Promise<T> {
+  const declaredLength = Number(response.headers.get("content-length") ?? "0");
+  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+    throw new Error("Discord response too large");
+  }
+  if (!response.body) throw new Error("Discord response body missing");
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new Error("Discord response too large");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)) as T;
+}
+
 async function allowOAuthRequest(env: Env, request: Request, route: string, limit: number): Promise<boolean> {
   if (!oauthConfigured(env)) return false;
   const now = Math.floor(Date.now() / 1000);
@@ -213,7 +252,7 @@ async function startDiscordOAuth(request: Request, env: Env): Promise<Response> 
   ).bind(now, now - 86400).run();
 
   const state = base64Url(randomBytes(32));
-  const browserBinding = base64Url(randomBytes(32));
+  const browserBinding = getOrCreateBrowserBinding(request);
   const verifier = base64Url(randomBytes(32));
   const challenge = base64Url(await sha256(verifier));
   const stateHash = await hashText(state);
@@ -269,7 +308,16 @@ async function exchangeDiscordCode(
     body,
   });
   if (!response.ok) throw new Error("Discord token exchange failed");
-  return await response.json() as DiscordTokenResponse;
+  const token = await readLimitedJson<DiscordTokenResponse>(response, 16_384);
+  if (typeof token.access_token !== "string" || token.access_token.length < 1 ||
+      token.access_token.length > 8_192 ||
+      typeof token.token_type !== "string" ||
+      !Number.isSafeInteger(token.expires_in) || token.expires_in! <= 0 ||
+      token.expires_in! > 86_400 ||
+      typeof token.scope !== "string" || token.scope.length > 2_048) {
+    throw new Error("Invalid Discord token response");
+  }
+  return token;
 }
 
 async function fetchDiscordJson<T>(path: string, accessToken: string): Promise<T> {
@@ -277,7 +325,7 @@ async function fetchDiscordJson<T>(path: string, accessToken: string): Promise<T
     headers: { authorization: `Bearer ${accessToken}`, accept: "application/json" },
   });
   if (!response.ok) throw new Error("Discord identity verification failed");
-  return await response.json() as T;
+  return await readLimitedJson<T>(response, 16_384);
 }
 
 async function revokeDiscordToken(accessToken: string, env: Env): Promise<void> {
@@ -344,7 +392,7 @@ async function discordOAuthCallback(request: Request, env: Env): Promise<Respons
       env.DISCORD_CLIENT_SECRET!,
     );
     token = await exchangeDiscordCode(code, verifier, env);
-    if (!token.access_token || token.token_type?.toLowerCase() !== "bearer") {
+    if (token.token_type!.toLowerCase() !== "bearer") {
       throw new Error("Invalid Discord token response");
     }
 
@@ -393,12 +441,20 @@ export default {
 
     if (url.hostname === "tik-tok-reader-membership-staging.rxxsk8.workers.dev" &&
         request.method === "GET" && url.pathname === "/v1/auth/discord/start") {
-      return startDiscordOAuth(request, env);
+      try {
+        return await startDiscordOAuth(request, env);
+      } catch {
+        return textResponse("El servicio de autenticación no está disponible temporalmente.", 503);
+      }
     }
 
     if (url.hostname === "tik-tok-reader-membership-staging.rxxsk8.workers.dev" &&
         request.method === "GET" && url.pathname === "/v1/auth/discord/callback") {
-      return discordOAuthCallback(request, env);
+      try {
+        return await discordOAuthCallback(request, env);
+      } catch {
+        return textResponse("No fue posible completar la verificación temporalmente.", 503, true);
+      }
     }
 
     if (url.pathname.startsWith("/v1/")) {
