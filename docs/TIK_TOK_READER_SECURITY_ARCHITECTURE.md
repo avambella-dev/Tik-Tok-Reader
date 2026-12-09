@@ -1478,3 +1478,45 @@ Se añadió `backend/src/identity/discord-account-service.ts` para convertir una
 - No se habilitó ningún endpoint, no se desplegó Worker, no se modificó D1 remoto ni Android, y no se tocó `main`.
 - **CI backend verificada:** run `48246089285`, commit `b6895e04748bbde95c105065d560a026e8b698d0`: TypeScript strict SUCCESS; 92/92 pruebas SUCCESS (incluidas las nueve pruebas de resolución de identidad Discord); validador SQLite SUCCESS con cinco migraciones y 32 tablas requeridas. La suite confirmó concurrencia de callbacks, idempotencia y rollback ante fallo de membresía.
 - Esta CI utiliza SQLite en memoria con las migraciones reales del repositorio; no equivale a una prueba contra Cloudflare D1 remoto ni contra un Worker desplegado. No se ejecutó ninguna migración remota ni despliegue.
+
+
+### 26.15 Estado interno del puente OAuth nativo y credencial bootstrap (implementación aislada)
+
+Se añadió la migración aditiva `0006_native_login_handoff.sql` y el servicio `backend/src/security/native-login-service.ts`. Esta etapa implementa el estado interno del handoff diseñado en 26.13; todavía no conecta los endpoints públicos ni el callback OAuth.
+
+**Persistencia**
+- `native_login_attempts`: intento con polling secret almacenado solo como SHA-256, PKCE challenge, cuenta verificada, expiración de 10 minutos y estados monotónicos PENDING → VERIFIED → CONSUMED, CANCELLED o EXPIRED.
+- `native_bootstrap_credentials`: hash único de credencial opaca de 256 bits, una por intento, expiración máxima de 60 segundos y marca de consumo de un solo uso.
+- `oauth_transactions.login_attempt_id`: asociación opcional entre la transacción OAuth de Discord y el intento nativo.
+- Índices de expiración y restricciones únicas para impedir múltiples credenciales bootstrap por intento.
+- Triggers SQLite/D1 para impedir reactivar intentos terminales o modificar los secretos/challenges y datos inmutables de las credenciales.
+- Eliminación de cuenta elimina en cascada intentos, credenciales bootstrap y transacciones OAuth vinculadas.
+
+**Servicio interno**
+- Crear intento valida polling secret de 256 bits y PKCE S256; persiste únicamente el hash del polling secret.
+- Verificación solo puede avanzar un intento PENDING con polling secret correcto, no expirado y cuenta ACTIVE.
+- Polling devuelve exclusivamente el estado, nunca account ID ni datos Discord.
+- Cancelación requiere el polling secret y solo opera sobre intentos pendientes/verificados.
+- Finalización exige polling secret y PKCE verifier correcto; cambia el intento a CONSUMED y crea la credencial bootstrap dentro de un único D1 batch.
+- La credencial bootstrap se entrega en claro una sola vez; D1 conserva solo su hash. Su consumo es atómico, de un solo uso y exige que la cuenta siga ACTIVE.
+- Las carreras de finalización no pueden crear más de una credencial por intento. Una pérdida de la respuesta bootstrap requiere iniciar un nuevo login; no se recupera ni se almacena el valor en claro.
+
+**Pruebas**
+- Creación y expiración de 10 minutos; almacenamiento solo del hash polling.
+- Rechazo de secretos/challenges malformados y polling secret incorrecto.
+- Verificación y polling de estados.
+- PKCE correcto e incorrecto.
+- Credencial bootstrap opaca, TTL de 60 segundos y consumo único.
+- Cuenta suspendida, intentos expirados y cancelación.
+- Finalización concurrente con una sola credencial.
+- Eliminación en cascada de intentos, credenciales y OAuth transactions.
+
+**CI verificada**
+- Run `48246542265`, commit `67e41188c0c88b9dc4a4b0aa8370afb118758918`: TypeScript strict SUCCESS; 104/104 pruebas SUCCESS; validador de esquema SUCCESS con seis migraciones y 34 tablas requeridas.
+
+**Límites actuales**
+- El callback Discord aún no crea/resuelve la cuenta dentro del intento nativo ni marca el intento como VERIFIED.
+- Las rutas públicas de inicio nativo, polling, finalización y cancelación todavía no están conectadas.
+- El registro del dispositivo con Android Keystore y proof-of-possession sigue siendo la siguiente fase.
+- La migración 0006 está versionada y validada localmente por CI; **no se ha aplicado a D1 remoto**.
+- No se desplegó Worker, no se modificó Android ni se tocó `main` o Producción.
