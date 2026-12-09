@@ -4,6 +4,8 @@ Este documento registra la preparación de infraestructura. La existencia de rec
 
 ## Estado actual
 
+**Actualización de implementación (rama `login-acceso`):** el adaptador HTTP `POST /v1/sessions/refresh` ya está implementado en el código y cubierto por CI. Permanece cerrado por defecto: exige `APP_ENV=staging`, el hostname exacto de Staging y `SESSION_REFRESH_ENDPOINT_ENABLED=true`. El flag no se ha activado y no se ha desplegado esta versión del Worker. La disponibilidad del Worker remoto debe comprobarse por separado; no inferirla del estado del código en GitHub.
+
 - Worker Staging creado en Cloudflare: `tik-tok-reader-membership-staging`, disponible en `https://tik-tok-reader-membership-staging.rxxsk8.workers.dev/`. En este momento sigue ejecutando el ejemplo inicial Hello World del panel.
 - D1 Staging creada: `tik-tok-reader-membership-staging`.
 - La configuración local del repositorio `wrangler.jsonc` registra el binding D1 `DB` con el ID confirmado de Staging.
@@ -71,6 +73,7 @@ Agregar Durable Objects cuando sus clases, migraciones de namespace y pruebas es
 
 **Valores de configuración (no son contraseñas):**
 - `APP_ENV`: `staging` o `production`.
+- `SESSION_REFRESH_ENDPOINT_ENABLED`: solo `true` para habilitar explícitamente la ruta de refresh después de aprobar integración y pruebas en Staging; mantener ausente o `false` mientras esté en desarrollo.
 - `DISCORD_CLIENT_ID`: Client ID de la aplicación.
 - `DISCORD_GUILD_ID`: ID del servidor Discord autorizado.
 - `DISCORD_FULL_ROLE_ID`: ID del rol que acredita Full.
