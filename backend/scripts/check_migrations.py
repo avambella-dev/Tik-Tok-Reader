@@ -42,6 +42,9 @@ required = {
     "recovery_codes",
     "provider_events",
     "audit_events",
+    "admin_role_assignments",
+    "admin_action_approvals",
+    "security_incidents",
 }
 missing = required - tables
 if missing:
@@ -74,6 +77,20 @@ insert_account("acct-owner", "TTR-OWNER01")
 insert_account("acct-guest-a", "TTR-GUEST001")
 insert_account("acct-guest-b", "TTR-GUEST002")
 insert_account("acct-principal-b", "TTR-PRINCIPAL2")
+
+# These checks run only against the in-memory SQLite database.
+expect_constraint_failure(
+    "account status rejects unknown values",
+    """INSERT INTO accounts
+       (id, ttr_id, public_alias, status, created_at, updated_at)
+       VALUES ('acct-invalid', 'TTR-INVALID01', 'invalid', 'ROOT', 1, 1)""",
+)
+expect_constraint_failure(
+    "account TTR ID length is bounded",
+    """INSERT INTO accounts
+       (id, ttr_id, public_alias, created_at, updated_at)
+       VALUES ('acct-short', 'short', 'invalid', 1, 1)""",
+)
 
 connection.execute(
     """INSERT INTO external_identities
@@ -127,6 +144,24 @@ expect_constraint_failure(
     """INSERT INTO admin_role_assignments
        (id, account_id, role, assigned_at, reason_code)
        VALUES ('owner-role-2', 'acct-guest-a', 'OWNER', 1, 'invalid-second-owner')""",
+)
+
+# A revoked OWNER no longer occupies the singleton active-owner slot.
+connection.execute(
+    "UPDATE admin_role_assignments SET revoked_at = 2 WHERE id = 'owner-role-1'"
+)
+connection.execute(
+    """INSERT INTO admin_role_assignments
+       (id, account_id, role, assigned_at, reason_code)
+       VALUES ('owner-role-2', 'acct-guest-a', 'OWNER', 3, 'successor-owner')"""
+)
+
+# An account cannot hold two active identities for the same provider.
+expect_constraint_failure(
+    "account cannot have two active identities for one provider",
+    """INSERT INTO external_identities
+       (id, account_id, provider, provider_subject, linked_at, verified_at)
+       VALUES ('identity-3', 'acct-owner', 'DISCORD', 'discord-user-3', 2, 2)""",
 )
 
 print("All migration constraint behavior checks passed.")
