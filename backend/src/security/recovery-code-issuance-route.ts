@@ -149,6 +149,13 @@ export async function handleRecoveryCodeIssuanceRoute(
       return fail("SESSION_NOT_AUTHORIZED", "La sesión no pertenece al dispositivo activo.", 401, requestId);
     }
     const now = Math.floor(Date.now() / 1000);
+    const recentAuthentication = await env.DB.prepare(
+      "SELECT created_at FROM auth_sessions WHERE id = ? AND revoked_at IS NULL",
+    ).bind(session.sessionId).first<{ created_at: number }>();
+    if (!recentAuthentication || !Number.isSafeInteger(recentAuthentication.created_at) ||
+        recentAuthentication.created_at < now - 300 || recentAuthentication.created_at > now) {
+      return fail("REAUTHENTICATION_REQUIRED", "Vuelve a iniciar sesión para confirmar la emisión de códigos.", 403, requestId);
+    }
     const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
     if (!await consumeBucket(env.DB, env.DEVICE_RATE_LIMIT_PEPPER, "account", session.accountId, 2, 86_400, now) ||
         !await consumeBucket(env.DB, env.DEVICE_RATE_LIMIT_PEPPER, "ip", ip, 5, 60, now)) {
