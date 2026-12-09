@@ -239,6 +239,7 @@ test("Worker staging routes complete a signed registration end-to-end and reject
   const state = await seedAccount(db, "http", routeNow - 2);
   const env = {
     APP_ENV: "staging",
+    DEVICE_REGISTRATION_ENDPOINT_ENABLED: "true",
     DEVICE_RATE_LIMIT_PEPPER: "device-registration-http-rate-limit-pepper",
     SESSION_IDEMPOTENCY_ENCRYPTION_KEY: ENCRYPTION_KEY,
     DB: db,
