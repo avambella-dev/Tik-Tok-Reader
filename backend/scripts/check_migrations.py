@@ -201,6 +201,66 @@ expect_constraint_failure(
                1, 100, 1, 'family-1', 0, 100)""",
 )
 
+# Access tokens are unique, short-lived credentials associated with a generation.
+connection.execute(
+    """UPDATE auth_sessions
+       SET access_token_hash = 'access-hash-1', access_expires_at = 50
+       WHERE id = 'session-1'"""
+)
+expect_constraint_failure(
+    "access token hashes cannot be reused",
+    """INSERT INTO auth_sessions
+       (id, account_id, device_id, refresh_token_hash, created_at,
+        expires_at, last_rotated_at, family_id, generation, absolute_expires_at,
+        access_token_hash, access_expires_at)
+       VALUES ('session-access-duplicate', 'acct-owner', 'device-2',
+               'refresh-hash-access-duplicate', 1, 100, 1, 'family-2', 0, 100,
+               'access-hash-1', 50)""",
+)
+
+# Only one unconsumed refresh generation may be current in a family.
+expect_constraint_failure(
+    "session family cannot have two current refresh generations",
+    """INSERT INTO auth_sessions
+       (id, account_id, device_id, refresh_token_hash, created_at,
+        expires_at, last_rotated_at, family_id, generation, absolute_expires_at)
+       VALUES ('session-current-duplicate', 'acct-owner', 'device-1',
+               'refresh-hash-current-duplicate', 2, 100, 2, 'family-1', 1, 100)""",
+)
+connection.execute(
+    "UPDATE auth_sessions SET consumed_at = 2 WHERE id = 'session-1'"
+)
+connection.execute(
+    """INSERT INTO auth_sessions
+       (id, account_id, device_id, refresh_token_hash, created_at,
+        expires_at, last_rotated_at, family_id, generation, absolute_expires_at)
+       VALUES ('session-2', 'acct-owner', 'device-1', 'refresh-hash-2',
+               2, 100, 2, 'family-1', 1, 100)"""
+)
+expect_constraint_failure(
+    "session generations must be contiguous",
+    """INSERT INTO auth_sessions
+       (id, account_id, device_id, refresh_token_hash, created_at,
+        expires_at, last_rotated_at, family_id, generation, absolute_expires_at)
+       VALUES ('session-generation-gap', 'acct-owner', 'device-1',
+               'refresh-hash-gap', 3, 100, 3, 'family-1', 3, 100)""",
+)
+
+connection.execute(
+    """INSERT INTO session_families
+       (id, account_id, device_id, created_at, last_activity_at,
+        idle_expires_at, absolute_expires_at)
+       VALUES ('family-bound', 'acct-owner', 'device-1', 1, 1, 100, 100)"""
+)
+expect_constraint_failure(
+    "session generation must match family account and device",
+    """INSERT INTO auth_sessions
+       (id, account_id, device_id, refresh_token_hash, created_at,
+        expires_at, last_rotated_at, family_id, generation, absolute_expires_at)
+       VALUES ('session-wrong-device', 'acct-owner', 'device-2',
+               'refresh-hash-wrong-device', 2, 100, 2, 'family-bound', 0, 100)""",
+)
+
 connection.execute(
     """INSERT INTO admin_role_assignments
        (id, account_id, role, assigned_at, reason_code)
