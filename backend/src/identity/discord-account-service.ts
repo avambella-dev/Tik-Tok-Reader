@@ -49,7 +49,7 @@ interface ExistingIdentityRow {
 function base64Url(bytes: Uint8Array): string {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 }
 
 function randomBase64Url(byteLength: number): string {
@@ -100,7 +100,7 @@ export async function resolveOrCreateDiscordAccount(
   nowSeconds = Math.floor(Date.now() / 1000),
 ): Promise<ResolvedDiscordAccount> {
   if (typeof verifiedDiscordSubject !== "string" ||
-      !/^\\d{17,20}$/.test(verifiedDiscordSubject)) {
+      !/^\d{17,20}$/.test(verifiedDiscordSubject)) {
     throw new IdentityResolutionError("INVALID_PROVIDER_SUBJECT");
   }
   validateNow(nowSeconds);
