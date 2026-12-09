@@ -49,6 +49,7 @@ export type AccessAuthentication =
       deviceId: string;
       accessExpiresAt: number;
       absoluteSessionExpiresAt: number;
+      idleSessionExpiresAt: number;
     }
   | { authenticated: false; reason: "INVALID" | "EXPIRED" | "REVOKED" | "DEVICE_INACTIVE" };
 
@@ -203,6 +204,7 @@ export async function authenticateAccessToken(
     deviceId: row.device_id,
     accessExpiresAt: row.access_expires_at,
     absoluteSessionExpiresAt: row.absolute_expires_at,
+    idleSessionExpiresAt: row.idle_expires_at,
   };
 }
 
