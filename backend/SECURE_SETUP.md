@@ -49,7 +49,7 @@ El Database ID es un identificador de recurso, no un secreto. Los tokens y clave
 
 ### 3. Migraciones D1
 
-El repositorio contiene actualmente las migraciones `0001_initial.sql` a `0008_membership_lease_integrity.sql`. La CI las valida en una base SQLite efímera, incluidas restricciones, índices y triggers de sesiones, registro de dispositivos, policy versions, signing key registry y emisión de leases. La última CI backend verificada (run `48252906736`, commit `7ecab2f3b1bb6e260c777fca9f674f1b799a33de`) terminó SUCCESS: TypeScript strict, 134/134 pruebas y ocho migraciones/35 tablas requeridas validadas. Esto no significa que estén aplicadas en D1 remoto.
+El repositorio contiene actualmente las migraciones `0001_initial.sql` a `0008_membership_lease_integrity.sql`. La CI las valida en una base SQLite efímera, incluidas restricciones, índices y triggers de sesiones, registro de dispositivos, policy versions, signing key registry y emisión de leases. La última CI backend verificada (run `48254345428`, commit `f23d2a75b6e108207bc5c17bef81aa7ca07f45d1`) terminó SUCCESS: TypeScript strict, 136/136 pruebas y ocho migraciones/35 tablas requeridas validadas. Incluye pruebas de generación de raíz P-256 y clave operativa ES256, verificación de la firma de raíz y validación del SQL público. Esto no significa que estén aplicadas en D1 remoto.
 
 La migración inicial está en `migrations/0001_initial.sql`. Antes de aplicarla remotamente:
 1. Revisar el SQL y los cambios esperados.
@@ -143,3 +143,9 @@ La suite `npm test` aplica las ocho migraciones en SQLite en memoria y cubre rot
 
 
 La suite SQLite también ejecuta el handler HTTP de refresh con firma ECDSA P-256 real y valida nonce, rate limit, rotación, retry idempotente y replay. No sustituye la prueba contra Cloudflare D1 remoto ni contra un Worker desplegado.
+
+### 10. Generadores offline de claves ES256
+
+Los scripts `scripts/generate-lease-root.mjs` y `scripts/generate-lease-signing-key.mjs` están cubiertos por la CI. El primero genera la raíz P-256; el segundo crea una clave operativa por entorno, firma su registro público con la raíz y produce el SQL público y el PEM operativo separado. La raíz privada permanece offline. Los artefactos se crean con escritura exclusiva y permisos restringidos, y `secure-output/` está excluido de Git.
+
+La CI corrigió y validó el manejo de `KeyObject` público en el generador operativo: 136/136 pruebas aprobadas en el run 48254345428. **No se han generado claves reales ni cargado secretos.** La generación real debe hacerse localmente en un equipo seguro, después de revisar la ruta de salida y el resguardo de la clave raíz.
