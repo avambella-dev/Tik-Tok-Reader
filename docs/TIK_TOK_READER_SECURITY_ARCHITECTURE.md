@@ -1676,7 +1676,7 @@ Se implementó el contrato de emisión de leases y la ruta HTTP de Staging. **La
 
 **Pruebas y CI**
 - Pruebas SQLite cubren digest canónico, JWS ES256 verificable, binding cuenta/dispositivo/clave/sesión, permisos FREE/FULL/GUEST/CUSTOM, expiración de membresía y anfitrión, límites idle/absoluto, root signature inválida, private/public mismatch, thumbprint incorrecto, endpoint Worker autenticado y restricciones de inmutabilidad/rotación.
-- **CI backend verificada (validación global más reciente):** run `48254345428`, commit `f23d2a75b6e108207bc5c17bef81aa7ca07f45d1`: TypeScript strict SUCCESS; **136/136 pruebas SUCCESS**; validador SQLite SUCCESS con **8 migraciones y 35 tablas requeridas**. Esta ejecución incluye las pruebas de los generadores de claves de firma y de su registro público firmado por la raíz.
+- **CI backend verificada (validación global más reciente):** run `48255196790`, commit `1c65116d2fc6d13806ed747b33eb7e9f7807a65d`: TypeScript strict SUCCESS; **140/140 pruebas SUCCESS**; validador SQLite SUCCESS con **8 migraciones y 35 tablas requeridas**. Incluye cuatro pruebas de integración SQLite para inventario de dispositivos, revocación de otro dispositivo propio, aislamiento entre cuentas y endpoints cerrados por defecto.
 - Las pruebas usan SQLite efímero y claves P-256 generadas solo para tests. No son pruebas con claves operativas, Cloudflare D1 remoto ni Worker desplegado.
 
 **Pendientes antes de pruebas con usuarios**
@@ -1699,3 +1699,16 @@ Se añadieron dos scripts de generación local:
 **CI backend verificada:** run `48254345428`, commit `f23d2a75b6e108207bc5c17bef81aa7ca07f45d1`: TypeScript strict SUCCESS; **136/136 pruebas SUCCESS**; 8 migraciones y 35 tablas requeridas validadas. La prueba de generación de claves que había fallado en el run `48253764512` ahora pasa.
 
 **Estado operativo:** no se han generado claves reales, no se ha insertado SQL en Cloudflare D1, no se han cargado Secrets, no se ha aplicado la migración 0008 en remoto ni se ha desplegado Worker. Los endpoints permanecen protegidos por sus feature flags y guardas de Staging.
+
+### 26.21 Inventario y revocación autenticada de dispositivos
+
+Se implementó `backend/src/security/device-management-route.ts`, integrado al Worker mediante:
+- `GET /v1/devices`: devuelve únicamente los dispositivos de la cuenta asociada al access token y al dispositivo firmante. La respuesta incluye ID, plataforma, etiqueta, versión, fechas de vinculación/última actividad, estado y fecha de revocación; nunca expone JWK ni secretos.
+- `POST /v1/devices/{deviceId}/revoke`: requiere access token válido y firma ECDSA P-256 del dispositivo activo, con timestamp, nonce de un solo uso y request ID. El dispositivo objetivo debe pertenecer a la misma cuenta; el cliente no proporciona account ID.
+- La revocación actualiza en un único D1 batch el dispositivo, todas sus claves históricas, familias de sesión, generaciones de sesión y Membership Leases emitidos. Registra evento de auditoría `DEVICE_REVOKED` con motivo `USER_REQUEST`. También permite revocar dispositivos en estado suspendido o pendiente; repetir la revocación de uno ya revocado es idempotente.
+- El endpoint está restringido al hostname exacto y `APP_ENV=staging`; requiere `DEVICE_MANAGEMENT_ENDPOINT_ENABLED=true`, apagado por defecto. Usa rate limit por dispositivo después de validar firma y reservar nonce.
+- La revocación invalida credenciales y leases al volver a contactar con el servidor; un dispositivo desconectado no puede recibir una revocación remota instantánea. La ventana offline máxima de un lease sigue siendo de 24 horas, limitada además por sesión, membresía y clave.
+
+**CI backend verificada:** run `48255196790`, commit `1c65116d2fc6d13806ed747b33eb7e9f7807a65d`: TypeScript strict SUCCESS; **140/140 pruebas SUCCESS**; 8 migraciones y 35 tablas requeridas validadas. Las pruebas usan SQLite real y claves ECDSA P-256 generadas durante el test.
+
+**Estado operativo:** el indicador `DEVICE_MANAGEMENT_ENDPOINT_ENABLED` permanece ausente/desactivado en Staging. No se desplegó el Worker ni se aplicaron migraciones remotas. No se modificaron archivos Android ni `main`.
