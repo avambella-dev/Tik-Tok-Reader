@@ -1594,6 +1594,6 @@ Se añadió la migración aditiva `0007_device_registration_atomicity.sql` como 
 - No se registró dispositivo, no se creó sesión nueva mediante bootstrap y no se modificó Android.
 
 **CI backend más reciente verificada**
-- Run `48249496080`, commit `7cbf1f19a31aab8bccaf3e301421ca286fa0754b`: TypeScript strict SUCCESS; **114/114 pruebas SUCCESS**; siete migraciones y 35 tablas requeridas validadas.
+- Run `48249610565`, commit `2d46dd1e21db61dc49b5b3a7f5745bdbe43afc97`: TypeScript strict SUCCESS; **114/114 pruebas SUCCESS**; siete migraciones y 35 tablas requeridas validadas.
 - Se corrigió una prueba criptográfica que modificaba el último carácter Base64URL de forma no determinista y se reforzó el decodificador para rechazar representaciones Base64URL no canónicas.
 - También se añadió `Retry-After: 60` a las respuestas 429 de las rutas de autenticación nativa y su prueba correspondiente.
