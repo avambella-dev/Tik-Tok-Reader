@@ -165,6 +165,29 @@ export async function issueRecoveryCodes(
  * Atomically consumes a matching code. Returns its account ID once, or null
  * for malformed, unknown, expired-by-regeneration, invalidated, or used codes.
  */
+
+/** Looks up a valid code without consuming it; consumption is bound to the recovery-start D1 batch. */
+export async function findRecoveryCodeOwner(
+  database: RecoveryDatabase,
+  presentedCode: string,
+  keyRing: RecoveryCodeKeyRing,
+): Promise<{ accountId: string; keyVersion: number; codeHash: string } | null> {
+  validateKeyRing(keyRing);
+  const code = normalizeCode(presentedCode);
+  if (!code) return null;
+  const versions = Object.keys(keyRing.keys).map(Number).sort((a, b) => b - a);
+  for (const version of versions) {
+    const codeHash = await verifier(code, keyRing.keys[version]);
+    const row = await database.prepare(
+      "SELECT account_id FROM recovery_codes WHERE code_hash=? AND verifier_key_version=? " +
+      "AND used_at IS NULL AND invalidated_at IS NULL " +
+      "AND EXISTS (SELECT 1 FROM accounts WHERE id=recovery_codes.account_id AND status='ACTIVE')"
+    ).bind(codeHash, version).first<{ account_id: string }>();
+    if (row) return { accountId: row.account_id, keyVersion: version, codeHash };
+  }
+  return null;
+}
+
 export async function consumeRecoveryCode(
   database: RecoveryDatabase,
   presentedCode: string,
