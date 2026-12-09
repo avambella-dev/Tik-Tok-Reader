@@ -105,7 +105,8 @@ async function readBoundedBody(request: Request): Promise<Uint8Array | null> {
 function parseRefreshBody(bytes: Uint8Array): RefreshBody | null {
   try {
     const source = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-    if ((source.match(/"refreshToken"\s*:/g) ?? []).length !== 1 ||
+    if (source.includes("\\") ||
+        (source.match(/"refreshToken"\s*:/g) ?? []).length !== 1 ||
         (source.match(/"idempotencyKey"\s*:/g) ?? []).length !== 1) return null;
     const parsed: unknown = JSON.parse(source);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
