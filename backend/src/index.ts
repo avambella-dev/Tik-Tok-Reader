@@ -552,7 +552,7 @@ export default {
       }
     }
 
-    if (url.pathname.startsWith("/v1/devices/register/"))
+    if (url.pathname.startsWith("/v1/devices/register/")) {
       try {
         return await handleDeviceRegistrationRoute(request, env, requestId);
       } catch {
