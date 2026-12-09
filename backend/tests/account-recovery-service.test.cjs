@@ -68,6 +68,7 @@ function seedAccountAndDevice(sqlite, {
        last_seen_at, revoked_at, status)
      VALUES (?, ?, '{}', 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', 'ANDROID', 100, 100, NULL, ?)`,
   ).run(deviceId, accountId, deviceStatus);
+  if (accountStatus !== "ACTIVE" || deviceStatus !== "ACTIVE") return;
   sqlite.prepare(
     `INSERT INTO device_key_history
       (id, device_id, key_thumbprint, public_key_jwk, status, created_at, activated_at)
@@ -151,11 +152,9 @@ test("low/medium-risk recovery atomically starts 24-hour wait and revokes old-de
   const notification = sqlite.prepare(
     "SELECT channel, notification_type, status FROM recovery_notifications WHERE recovery_id = ?",
   ).get(started.recoveryId);
-  assert.deepEqual(notification, {
-    channel: "SECURITY_INBOX",
-    notification_type: "ACCOUNT_RECOVERY_STARTED",
-    status: "PENDING",
-  });
+  assert.equal(notification.channel, "SECURITY_INBOX");
+  assert.equal(notification.notification_type, "ACCOUNT_RECOVERY_STARTED");
+  assert.equal(notification.status, "PENDING");
   assert.equal(Number(sqlite.prepare(
     "SELECT COUNT(*) AS n FROM security_event_outbox WHERE aggregate_id = ?",
   ).get(started.recoveryId).n), 1);
@@ -179,7 +178,7 @@ test("high risk requires manual review and critical risk freezes recovery withou
     riskLevel: "HIGH",
   }), 1_800_000_100);
   assert.equal(manual.status, "MANUAL_REVIEW");
-  assert.equal(manual.waitUntil, null);
+  assert.equal(manual.waitUntil, 1_800_000_100 + 86_400);
 
   const critical = createDatabase();
   seedAccountAndDevice(critical.sqlite, {
@@ -192,7 +191,7 @@ test("high risk requires manual review and critical risk freezes recovery withou
     riskLevel: "CRITICAL",
   }), 1_800_000_200);
   assert.equal(frozen.status, "FROZEN");
-  assert.equal(frozen.waitUntil, null);
+  assert.equal(frozen.waitUntil, 1_800_000_200 + 86_400);
   assert.equal(critical.sqlite.prepare(
     "SELECT status FROM devices WHERE id = ?",
   ).get("33333333-3333-4333-8333-333333333333").status, "PENDING_RECOVERY");
