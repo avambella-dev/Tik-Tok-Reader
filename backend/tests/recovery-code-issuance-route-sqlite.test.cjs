@@ -122,7 +122,10 @@ test("signed active device and live session receive ten one-time codes; only HMA
   assert.ok(stored.every(row => !result.codes.includes(row.code_hash)));
   const secondRequest = await signedRequest(device, session.accessToken, 2);
   const secondResponse = await worker.fetch(secondRequest, env(db));
-  assert.equal(secondResponse.status, 429, await secondResponse.clone().text());
+  assert.equal(secondResponse.status, 200, await secondResponse.clone().text());
+  const regenerated = await secondResponse.json();
+  assert.equal(regenerated.codes.length, 10);
+  assert.equal(db.raw.prepare("SELECT COUNT(*) AS n FROM recovery_codes WHERE account_id=? AND invalidated_at IS NOT NULL").get(accountId).n, 10);
   assert.equal(db.raw.prepare("SELECT COUNT(*) AS n FROM recovery_codes WHERE account_id=? AND invalidated_at IS NULL").get(accountId).n, 10);
 });
 
