@@ -12,7 +12,8 @@ interface Statement {
 }
 export interface DiscordRecoveryDatabase extends RecoveryDeviceDatabase {}
 export type DiscordRecoveryAction = "STATUS" | "CANCEL" | "CHALLENGE";
-export interface DiscordRecoveryResult {
+export interface DiscordRecoveryStatusResult {
+  action: "STATUS" | "CANCEL";
   recoveryId: string;
   status: string;
   requestedAt: number;
@@ -21,10 +22,16 @@ export interface DiscordRecoveryResult {
   completedAt: number | null;
   oldDeviceRestricted: boolean;
   cancelled?: boolean;
-  challengeId?: string;
-  challenge?: string;
-  expiresAt?: number;
 }
+export interface DiscordRecoveryChallengeResult {
+  action: "CHALLENGE";
+  recoveryId: string;
+  status: "APPROVED";
+  challengeId: string;
+  challenge: string;
+  expiresAt: number;
+}
+export type DiscordRecoveryResult = DiscordRecoveryStatusResult | DiscordRecoveryChallengeResult;
 export class DiscordRecoveryActionError extends Error {
   constructor(readonly code:
     | "INVALID_INPUT"
