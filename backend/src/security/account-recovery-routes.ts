@@ -7,7 +7,6 @@ import { findRecoveryCodeOwner, type RecoveryCodeKeyRing } from "./recovery-code
 import {
   startAccountRecovery,
   RecoveryLifecycleError,
-  type RecoveryLifecycleDatabase,
 } from "./account-recovery-service";
 
 interface Statement {
@@ -15,7 +14,10 @@ interface Statement {
   first<T = Record<string, unknown>>(): Promise<T | null>;
   run(): Promise<{ success?: boolean; meta?: { changes?: number } }>;
 }
-type Database = RecoveryLifecycleDatabase & { prepare(query: string): Statement };
+type Database = {
+  prepare(query: string): Statement;
+  batch(statements: Statement[]): Promise<{ success?: boolean; meta?: { changes?: number } }[]>;
+};
 export interface AccountRecoveryEnvironment {
   APP_ENV?: string;
   ACCOUNT_RECOVERY_ENDPOINT_ENABLED?: string;
@@ -31,7 +33,7 @@ const HOST = "tik-tok-reader-membership-staging.rxxsk8.workers.dev";
 const PATH = "/v1/account-recovery/start";
 const MAX_BODY = 1024;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const CODE = /^TTR(?:-[0-9A-HJKMNP-TV-Z]{5}){5}[0-9A-HJKMNP-TV-Z]$/;
+const CODE = /^TTR(?:-[0-9A-HJKMNP-TV-Z]{5}){5}-[0-9A-HJKMNP-TV-Z]$/;
 
 function json(body: unknown, status: number, requestId: string, retry?: number): Response {
   const headers = new Headers({
