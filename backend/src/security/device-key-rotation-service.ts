@@ -131,7 +131,6 @@ export async function rotateDeviceKey(
 
   const jwk = validateJwk(input.publicKey);
   const nextThumbprint = await thumbprint(jwk);
-  if (nextThumbprint === authenticatedThumbprint) throw new KeyRotationError("KEY_ALREADY_REGISTERED");
   const proofPayload = JSON.stringify([
     "TikTokReader device key rotation v1", deviceId, input.challengeId, input.challenge,
     nextThumbprint, input.timestamp, input.idempotencyKey,
@@ -155,6 +154,7 @@ export async function rotateDeviceKey(
     }
     throw new KeyRotationError("CHALLENGE_NOT_AVAILABLE");
   }
+  if (nextThumbprint === authenticatedThumbprint) throw new KeyRotationError("KEY_ALREADY_REGISTERED");
 
   const binding = await db.prepare(
     "SELECT c.account_id,c.device_id,c.consumed_at,c.expires_at,k.key_thumbprint " +
