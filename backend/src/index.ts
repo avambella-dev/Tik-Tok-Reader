@@ -25,6 +25,7 @@ interface D1RunResult {
 interface D1Statement {
   bind(...values: unknown[]): D1Statement;
   first<T = Record<string, unknown>>(): Promise<T | null>;
+  all<T = Record<string, unknown>>(): Promise<{ results?: T[] }>;
   run(): Promise<D1RunResult>;
 }
 
@@ -41,6 +42,9 @@ interface Env {
   SESSION_REFRESH_ENDPOINT_ENABLED?: string;
   SESSION_IDEMPOTENCY_ENCRYPTION_KEY?: string;
   DEVICE_RATE_LIMIT_PEPPER?: string;
+  LEASE_SIGNING_PRIVATE_KEY_PEM?: string;
+  LEASE_SIGNING_KEY_ID?: string;
+  LEASE_ROOT_PUBLIC_KEY_JWK?: string;
   DISCORD_CLIENT_ID?: string;
   DISCORD_CLIENT_SECRET?: string;
   DISCORD_GUILD_ID?: string;
