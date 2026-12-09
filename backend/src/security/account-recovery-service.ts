@@ -247,7 +247,6 @@ export async function startAccountRecovery(
     throw new RecoveryLifecycleError("RECOVERY_START_FAILED");
   }
 
-  const offset = input.recoveryCodeProof ? 1 : 0;
   const requiredChanges = input.recoveryCodeProof
     ? [0, 1, 2, 3, 8, 9, 10]
     : [0, 1, 2, 7, 8, 9];
