@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { createHash, generateKeyPairSync, createPublicKey } from "node:crypto";
-import { chmod, mkdir, writeFile } from "node:fs/promises";
+import { mkdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 function argument(name, fallback) {
@@ -23,7 +23,10 @@ async function writeExclusive(file, content, mode) {
 async function main() {
   const outputDir = path.resolve(argument("--out-dir", "./secure-output/lease-root"));
   await mkdir(outputDir, { recursive: true, mode: 0o700 });
-  if (process.platform !== "win32") await chmod(outputDir, 0o700);
+  const outputInfo = await stat(outputDir);
+  if (process.platform !== "win32" && (outputInfo.mode & 0o077) !== 0) {
+    throw new Error("Output directory permissions must be 0700 or stricter");
+  }
   const { privateKey, publicKey } = generateKeyPairSync("ec", {
     namedCurve: "prime256v1",
     privateKeyEncoding: { type: "pkcs8", format: "pem" },
