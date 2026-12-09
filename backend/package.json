@@ -1,0 +1,13 @@
+{
+  "name": "tik-tok-reader-membership-api",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Isolated identity and membership API for Tik Tok Reader",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20261208.0",
+    "typescript": "^5.9.3"
+  }
+}
