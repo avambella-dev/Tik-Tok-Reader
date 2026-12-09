@@ -23,6 +23,7 @@ function makeDb(publicJwk, active = true) {
       let values = [];
       return {
         bind(...args) { values = args; return this; },
+        async run() { return { success: true }; },
         async first() {
           if (query.includes("SELECT d.id AS device_id")) {
             return state.keyActive ? {
