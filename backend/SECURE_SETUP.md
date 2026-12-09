@@ -177,6 +177,201 @@ La migración no implementa endpoints ni notificaciones. Mantener cualquier futu
 
 ### 14. Servicios iniciales de recuperación (internos, no públicos)
 
+En \`login-acceso\` la recuperación cuenta ahora con los siguientes componentes, cubiertos por CI:
+
+- \`src/security/recovery-code-service.ts\`: genera diez códigos con 128 bits aleatorios, almacena únicamente HMAC-SHA-256 con versión de clave, permite consumo único y la regeneración invalida los códigos anteriores no usados. Añade búsqueda no consumidora para enlazar la verificación con el inicio de recuperación.
+- \`src/security/account-recovery-service.ts\`: inicia la recuperación para una cuenta y dispositivo activos. Cuando se presenta un código, su consumo se incluye en el mismo lote D1 que crea la recuperación; el código no se consume si el dispositivo no pertenece a la cuenta o ya existe una recuperación activa. Fija la espera mínima de 24 horas, restringe el dispositivo perdido y revoca sus claves, sesiones y leases. El riesgo HIGH requiere revisión manual; CRITICAL queda congelado.
+- \`src/security/account-recovery-routes.ts\`: añade \`POST /v1/account-recovery/start\`, limitado por IP y cerrado por defecto. La identidad de la cuenta se deriva del código válido, nunca del cuerpo HTTP. El cliente no puede seleccionar riesgo ni motivo: el flujo de código se fija en HIGH / \`RECOVERY_CODE_VERIFIED\`, con revisión manual y espera de 24 horas. El cuerpo y la respuesta no registran ni devuelven el código.
+
+**Configuración pendiente (no cargada):** \`RECOVERY_CODE_HMAC_CURRENT_VERSION\` y Worker Secrets \`RECOVERY_CODE_HMAC_KEY_V1\`…\`V4\` (32 bytes aleatorios codificados Base64URL), además de \`ACCOUNT_RECOVERY_ENDPOINT_ENABLED=true\` solo durante una ventana de habilitación Staging autorizada. Las claves antiguas deben conservarse mientras existan códigos emitidos con su versión. La ruta exige además el \`DEVICE_RATE_LIMIT_PEPPER\` existente. No poner valores reales en Git, archivos de ejemplo ni CI.
+
+La ruta está integrada en el Worker pero **permanece cerrada** hasta que el flag y la configuración estén presentes. Aún no existe endpoint seguro para emitir/regenerar códigos, consultar o cancelar recuperaciones; la cancelación interna sigue requiriendo identidad reautenticada. No existe entrega real de notificaciones: \`SECURITY_INBOX\` y outbox son solo colas pendientes.
+
+El registro criptográfico del dispositivo sustituto y la finalización atómica ya están implementados en \`recovery-device-registration-service.ts\` y migración \`0011_recovery_device_finalization.sql\`. Esa operación exige recuperación aprobada y espera vencida, verifica prueba P-256, revoca autoridad anterior y crea el nuevo dispositivo/sesión con auditoría/outbox/notificación dentro del lote D1. Todavía no se expone por HTTP.
+
+CI backend verificada: run 48272686266, commit 6b6004024bbf90ab93ff511de45e27f0a28f2cc1; TypeScript strict, suite automatizada y validación local de migraciones SUCCESS. Las pruebas usan SQLite efímero.
+
+**Pendiente antes de habilitar recuperación:** endpoint de emisión/rotación de códigos protegido por autenticación de dispositivo; integración de reautenticación Discord para cancelación; rutas autenticadas de consulta/cancelación y de desafío/finalización del nuevo dispositivo; entrega real de notificaciones con reintentos idempotentes; pruebas específicas de concurrencia cancelación/finalización y de los límites por cuenta/IP/dispositivo.
+
+No aplicar migraciones 0010/0011 a D1 remoto, no desplegar el Worker ni habilitar endpoints sin autorización expresa.# Preparación segura de Cloudflare y Discord
+
+Este documento registra la preparación de infraestructura. La existencia de recursos en Cloudflare no significa que el backend real esté conectado ni que Discord esté configurado.
+
+## Estado actual
+
+**Actualización de implementación (rama `login-acceso`):** el callback Discord, las rutas nativas, el registro de dispositivo y `POST /v1/membership/lease` están conectados en el código y cubiertos por CI. El lease requiere access token, solicitud ECDSA P-256 firmada por el dispositivo, nonce de un solo uso, membresía vigente en D1 y una clave ES256 registrada y firmada por la raíz offline. Las rutas son Staging-only y no se han desplegado. La emisión de lease seguirá cerrada hasta generar/configurar claves y registrar la clave pública firmada en D1. El refresh continúa cerrado por defecto y exige `SESSION_REFRESH_ENDPOINT_ENABLED=true`.
+
+- Worker Staging creado en Cloudflare: `tik-tok-reader-membership-staging`, disponible en `https://tik-tok-reader-membership-staging.rxxsk8.workers.dev/`. En este momento sigue ejecutando el ejemplo inicial Hello World del panel.
+- D1 Staging creada: `tik-tok-reader-membership-staging`.
+- La configuración local del repositorio `wrangler.jsonc` registra el binding D1 `DB` con el ID confirmado de Staging.
+- Las migraciones todavía no se han aplicado a la base remota; no crear tablas manualmente desde el panel.
+- Durable Objects: arquitectura prevista; clases y bindings aún no implementados.
+- Discord OAuth Staging: Client ID, Client Secret, Guild ID y Required Role ID están configurados como variables/secretos del entorno según el inventario de infraestructura; callback configurado en `https://tik-tok-reader-membership-staging.rxxsk8.workers.dev/v1/auth/discord/callback`. No incluir aquí valores secretos.
+- Login nativo, registro inicial de dispositivo y emisión de Membership Lease: servicios/rutas implementados en la rama, pero no desplegados ni habilitados remotamente. CI valida JWS ES256 y la resolución FREE/FULL/GUEST/CUSTOM. No se han generado claves operativas, no existe todavía un registro de clave firmado insertado en D1 remoto y Android aún no verifica/almacena leases.
+- Secretos: ninguno debe añadirse al repositorio, APK o historial de Git.
+
+## Recursos Staging confirmados
+
+| Recurso | Valor |
+| --- | --- |
+| Worker | `tik-tok-reader-membership-staging` |
+| Worker URL | `https://tik-tok-reader-membership-staging.rxxsk8.workers.dev/` |
+| D1 database | `tik-tok-reader-membership-staging` |
+| D1 Database ID | `55ee6e21-088d-4e6b-9c7d-0850bd3348a4` |
+| D1 binding | `DB` |
+
+El Database ID es un identificador de recurso, no un secreto. Los tokens y claves privadas nunca se registran aquí.
+
+## Orden de preparación
+
+### 1. Mantener Staging separado
+
+- Usar el Worker y D1 anteriores exclusivamente para pruebas.
+- No configurar recursos de producción en este archivo.
+- No conectar el pipeline LIVE ni almacenar cookies, comentarios, regalos, likes o contenido TTS en este backend.
+
+### 2. Configurar Wrangler
+
+- `wrangler.jsonc` es la configuración concreta de Staging para el backend.
+- `wrangler.example.jsonc` permanece como plantilla sin IDs reales.
+- Antes de desplegar el código del repositorio, verificar desde el equipo de desarrollo que Wrangler apunta al Worker y D1 de Staging:
+  ```sh
+  npx wrangler whoami
+  npx wrangler d1 list
+  npx wrangler deployments list
+  ```
+- No ejecutar todavía `wrangler deploy` ni aplicar migraciones hasta revisar el destino, el código Worker y las pruebas.
+
+### 3. Migraciones D1
+
+El repositorio contiene actualmente las migraciones `0001_initial.sql` a `0008_membership_lease_integrity.sql`. La CI las valida en una base SQLite efímera, incluidas restricciones, índices y triggers de sesiones, registro de dispositivos, policy versions, signing key registry y emisión de leases. La última CI backend verificada (run `48255196790`, commit `1c65116d2fc6d13806ed747b33eb7e9f7807a65d`) terminó SUCCESS: TypeScript strict, 140/140 pruebas y ocho migraciones/35 tablas requeridas validadas. Incluye generación y verificación de claves de firma, así como inventario y revocación de dispositivos con ECDSA P-256 y SQLite. Esto no significa que estén aplicadas en D1 remoto.
+
+La migración inicial está en `migrations/0001_initial.sql`. Antes de aplicarla remotamente:
+1. Revisar el SQL y los cambios esperados.
+2. Confirmar que el destino es `tik-tok-reader-membership-staging`.
+3. Ejecutar primero una simulación/revisión cuando Wrangler lo permita.
+4. Aplicar la migración únicamente a Staging y verificar las tablas resultantes.
+
+No crear tablas manualmente desde el dashboard, porque se perdería la trazabilidad de migraciones.
+
+### 4. Durable Objects
+
+Agregar Durable Objects cuando sus clases, migraciones de namespace y pruebas estén implementadas. No crear bindings vacíos ni inventar IDs.
+
+### 5. Discord Developer Portal y OAuth Staging
+
+1. La configuración de Staging ya utiliza el Client ID, Client Secret, Guild ID y Required Role ID del inventario de infraestructura.
+2. Redirect URI configurada: `https://tik-tok-reader-membership-staging.rxxsk8.workers.dev/v1/auth/discord/callback`.
+3. Mantener Authorization Code + PKCE. El Client Secret nunca se incluye en Android.
+4. El callback verifica scopes `identify` y `guilds.members.read`, issuer, state, cookie de navegador, identidad y rol requerido.
+5. No cambiar la URI ni los scopes sin actualizar la configuración de Discord y las pruebas de integración.
+6. No se requiere un Discord Bot Token para el flujo OAuth implementado actualmente.
+
+### 6. Inventario de configuración
+
+**Valores de configuración (no son contraseñas):**
+- `APP_ENV`: `staging` o `production`.
+- `SESSION_REFRESH_ENDPOINT_ENABLED`: solo `true` para habilitar explícitamente la ruta de refresh después de aprobar integración y pruebas en Staging; mantener ausente o `false` mientras esté en desarrollo.
+- `DISCORD_CLIENT_ID`: Client ID de la aplicación.
+- `DISCORD_GUILD_ID`: ID del servidor Discord autorizado.
+- `DISCORD_REQUIRED_ROLE_ID`: ID del rol requerido para completar OAuth (no equivale por sí solo a conceder membresía FULL).
+- `API_PUBLIC_ORIGIN`: origen HTTPS real del Worker.
+- `ANDROID_APP_LINK_HOST`: host HTTPS verificado para App Links.
+- `LEASE_SIGNING_KEY_ID`: identificador `kid` de la clave operativa ES256 activa en Staging.
+- `LEASE_ROOT_PUBLIC_KEY_JWK`: JWK pública P-256 de la raíz offline; es pública, no es secreto y debe coincidir con la raíz incorporada en Android.
+
+**Secretos que solo existirán en Cloudflare Worker Secrets:**
+- `DISCORD_CLIENT_SECRET`: secreto OAuth de la aplicación.
+- `LEASE_SIGNING_PRIVATE_KEY_PEM`: clave privada operativa P-256 en formato PKCS#8 PEM para firmar leases. Nunca es la clave privada raíz.
+- `SESSION_IDEMPOTENCY_ENCRYPTION_KEY`: clave independiente de 32 bytes (Base64URL) para cifrar respuestas idempotentes de refresh y del registro inicial de dispositivo; no reutilizar secretos OAuth ni claves Lease.
+- `DEVICE_RATE_LIMIT_PEPPER`: secreto aleatorio independiente (mínimo 32 bytes) para seudonimizar buckets de rate limit de operaciones de dispositivo y registro por IP; no reutilizar la clave de cifrado de idempotencia.
+- `DISCORD_BOT_TOKEN`: solo si finalmente se elige verificación de roles mediante bot. Si no se usa ese método, no se crea.
+
+El código de emisión ya consume `LEASE_SIGNING_PRIVATE_KEY_PEM`, `LEASE_SIGNING_KEY_ID` y `LEASE_ROOT_PUBLIC_KEY_JWK`, pero el endpoint permanece sin disponibilidad operativa hasta que se creen las claves y se registre en D1 la clave pública con root signature válida. `LEASE_ROOT_PUBLIC_KEY_JWK` y `LEASE_SIGNING_KEY_ID` son variables públicas/configuración; solo la clave operativa privada va a Worker Secrets. La clave privada raíz se mantiene offline y nunca se carga en Cloudflare, GitHub Actions o Android.
+
+### 7. Cargar secretos cuando el Worker y el código estén listos
+
+Desde `backend/`, Wrangler permite cargar un secreto con:
+
+```sh
+npx wrangler secret put DISCORD_CLIENT_SECRET
+npx wrangler secret put LEASE_SIGNING_PRIVATE_KEY_PEM
+npx wrangler secret put SESSION_IDEMPOTENCY_ENCRYPTION_KEY
+npx wrangler secret put DEVICE_RATE_LIMIT_PEPPER
+```
+
+Solo ejecutar el comando del bot si se eligió y configuró la estrategia basada en bot:
+
+```sh
+npx wrangler secret put DISCORD_BOT_TOKEN
+```
+
+**Advertencia:** `wrangler secret put` crea una nueva versión del Worker y puede desplegarla inmediatamente. Por eso no se ejecuta durante esta fase de preparación. Para desarrollo local, copiar el ejemplo a `.dev.vars`, reemplazar los valores en el equipo local y nunca compartir ni confirmar ese archivo.
+
+### 8. Cadena de confianza de Membership Lease
+
+1. Generar offline una raíz P-256 y conservar su clave privada en almacenamiento frío, fuera de GitHub/Cloudflare.
+2. Generar una clave operativa P-256 independiente para Staging; exportar su privada PKCS#8 PEM solo para cargarla como Worker Secret.
+3. Firmar con la raíz el registro canónico de la clave pública operativa (environment, kid, ES256, JWK pública, valid_from, valid_until) y cargar la fila en `signing_key_registry` después de aplicar la migración 0008.
+4. Configurar `LEASE_ROOT_PUBLIC_KEY_JWK` y `LEASE_SIGNING_KEY_ID` como variables Staging; cargar `LEASE_SIGNING_PRIVATE_KEY_PEM` como Worker Secret solo durante una ventana de despliegue autorizada.
+5. La raíz pública debe ser la misma que Android incorpora como trust anchor. No copiar la privada raíz al Worker ni al APK.
+6. Rotación: retirar K1 y activar K2 mediante una operación transaccional auditada; no reactivar claves retiradas/revocadas.
+
+No se han generado ni cargado estas claves todavía. No ejecutar comandos `wrangler secret put` en esta fase porque pueden crear una versión/despliegue del Worker.
+
+### 9. Controles antes de cualquier despliegue
+
+- Verificar que el entorno seleccionado sea Staging.
+- Revisar los IDs de cuenta, Worker, D1, Durable Objects, Guild y roles.
+- Confirmar el dominio HTTPS, Redirect URI y App Links.
+- Confirmar que todos los secretos requeridos existen sin imprimir sus valores.
+- Ejecutar typecheck, pruebas de política, pruebas de rutas y validación de migraciones.
+- Comprobar que `/health` no exponga datos internos y que las rutas protegidas sigan cerradas hasta completar sus controles.
+- No tocar el pipeline LIVE ni introducir cookies/eventos TikTok en este backend.
+
+## Lo que nunca debes enviar por chat o guardar en Git
+
+Client Secret, Bot Token, Cloudflare API Token, claves privadas, recovery codes, refresh tokens o archivos reales `.dev.vars`/`.env`. Si alguno se expone accidentalmente, revocarlo/rotarlo desde el proveedor.
+
+
+La suite `npm test` aplica las ocho migraciones en SQLite en memoria y cubre rotación, idempotencia, rollback, concurrencia, anti-replay, registro atómico de dispositivos y emisión de Membership Lease. No sustituye la prueba contra Cloudflare D1 remoto.
+
+
+La suite SQLite también ejecuta el handler HTTP de refresh con firma ECDSA P-256 real y valida nonce, rate limit, rotación, retry idempotente y replay. No sustituye la prueba contra Cloudflare D1 remoto ni contra un Worker desplegado.
+
+### 10. Generadores offline de claves ES256
+
+Los scripts `scripts/generate-lease-root.mjs` y `scripts/generate-lease-signing-key.mjs` están cubiertos por la CI. El primero genera la raíz P-256; el segundo crea una clave operativa por entorno, firma su registro público con la raíz y produce el SQL público y el PEM operativo separado. La raíz privada permanece offline. Los artefactos se crean con escritura exclusiva y permisos restringidos, y `secure-output/` está excluido de Git.
+
+La CI corrigió y validó el manejo de `KeyObject` público en el generador operativo: 136/136 pruebas aprobadas en el run 48254345428. **No se han generado claves reales ni cargado secretos.** La generación real debe hacerse localmente en un equipo seguro, después de revisar la ruta de salida y el resguardo de la clave raíz.
+### 11. Inventario y revocación de dispositivos
+
+El código incluye `GET /v1/devices` y `POST /v1/devices/{deviceId}/revoke`. Ambos requieren access token válido, firma del dispositivo activo, timestamp y nonce de un solo uso. La revocación afecta dispositivo, claves, sesiones y Membership Leases en una sola operación D1 y crea un registro de auditoría.
+
+Mantener `DEVICE_MANAGEMENT_ENDPOINT_ENABLED` desactivado. Antes de habilitarlo en Staging, completar integración Android, revisar pruebas de extremo a extremo contra el Worker desplegado y verificar que el hostname, `APP_ENV`, D1 y secretos correspondan exclusivamente a Staging. No habilitar el endpoint solo porque CI SQLite haya pasado.
+
+La revocación remota no puede alcanzar inmediatamente un dispositivo desconectado; un lease offline ya emitido puede seguir siendo válido hasta su expiración, con máximo de 24 horas y límites adicionales de sesión/membresía/clave.
+
+### 12. Rotación de claves de dispositivos
+
+Se añadieron las rutas POST /v1/devices/key-rotation/challenge y POST /v1/devices/key-rotation/complete. La primera emite un reto de 256 bits ligado a la cuenta y al dispositivo, con TTL de 120 segundos. La segunda exige la solicitud autenticada por K1 y una prueba de posesión ECDSA P-256 firmada por K2.
+
+La migración 0009_device_key_rotation_atomicity.sql registra la operación y permite completar en un único D1 batch: consumir reto, reemplazar K1, activar K2, actualizar la clave vigente del dispositivo, invalidar Membership Leases vinculados a K1 y registrar auditoría. La respuesta puede recuperarse de forma idempotente mediante el mismo cuerpo, K2 activa y un nonce HTTP nuevo.
+
+**Mantener DEVICE_KEY_ROTATION_ENDPOINT_ENABLED desactivado.** No aplicar la migración 0009 a D1 remoto ni desplegar el Worker sin autorización expresa. Antes de habilitar el flujo, integrar Android Keystore para generar y persistir K2 antes de enviar la solicitud, y verificar reintentos y pérdida de conectividad en un cliente real.
+
+CI backend verificada: run 48256467405, commit 684c892af169351eeed21cd35eb6b3eb2b307f53; TypeScript strict SUCCESS, 144/144 pruebas SUCCESS, 9 migraciones y 35 tablas requeridas validadas. Esta validación utiliza SQLite efímero; no representa un despliegue ni una prueba contra D1 remoto.
+
+
+### 13. Integridad de recuperación de cuentas (solo esquema)
+
+La migración `0010_recovery_lifecycle_integrity.sql` añade historial append-only de estados de recuperación, transiciones permitidas, protección de la espera mínima de 24 horas y versión del verificador HMAC de códigos. Es una modificación de esquema local al repositorio: **no aplicar 0010 a D1 remoto sin autorización expresa**.
+
+La migración no implementa endpoints ni notificaciones. Mantener cualquier futura ruta de recuperación cerrada hasta que el servicio compruebe identidad Discord ya vinculada/código TTR, aplique la espera con reloj del servidor, suspenda el dispositivo perdido y revoque sesiones/leases de forma atómica, y pase pruebas de cancelación/finalización concurrentes. Los 10 códigos de recuperación se mostrarán una sola vez y nunca se registrarán en claro.
+
+
+### 14. Servicios iniciales de recuperación (internos, no públicos)
+
 En `login-acceso` existen dos servicios internos, cubiertos por CI:
 
 - `src/security/recovery-code-service.ts`: genera lotes de diez códigos con 128 bits aleatorios, almacena únicamente HMAC-SHA-256 con versión de clave, permite consumo único y la regeneración invalida los códigos anteriores no usados. El servicio recibe un key ring en memoria; **todavía no existe configuración de secretos ni endpoint para emitir códigos reales**.
