@@ -1377,3 +1377,72 @@ En la revisión del commit de trabajo actual:
 - No existe aún un servicio ni endpoint público de registro/activación de dispositivos.
 
 Esta sección fija el orden de implementación y evita abrir una ruta incompleta. No implica que el registro esté implementado, que la migración 0003 esté aplicada a D1 remoto ni que el Worker haya sido desplegado.
+
+
+### 26.13 Puente seguro entre OAuth del navegador y la aplicación Android
+
+La revisión de `app/build.gradle.kts` confirma que el identificador de aplicación Android es `com.tiktokreader`. El `AndroidManifest.xml` actual no declara un App Link verificado ni un deep link de autenticación. No se debe improvisar un esquema URI personalizado para transportar credenciales: otra aplicación podría intentar registrar el mismo esquema.
+
+Se fija como diseño de integración inicial un **flujo de finalización por polling autenticado y PKCE**, evitando que tokens o códigos de sesión viajen en una URL/deep link.
+
+#### Preparación en la aplicación (diseño; Android aún no modificado)
+
+1. La aplicación genera localmente un secreto aleatorio de polling de 256 bits y un verifier PKCE aleatorio de 256 bits.
+2. Calcula el challenge PKCE S256 y envía al Worker únicamente el challenge, nunca el verifier.
+3. El Worker crea un intento de login aleatorio con expiración máxima de diez minutos y almacena:
+   - hash del secreto de polling;
+   - PKCE challenge;
+   - estado del intento;
+   - timestamps de creación/expiración/consumo;
+   - identificador de correlación.
+4. El Worker devuelve un identificador público no secreto y la URL de autorización Discord. La aplicación abre esa URL en el navegador del sistema.
+5. La aplicación conserva el secreto de polling y el verifier solo en memoria durante el flujo. Si el proceso se pierde, el intento expira y el usuario comienza otro.
+
+#### Callback del navegador
+
+1. Discord redirige exclusivamente al callback HTTPS fijo del Worker.
+2. El Worker valida state, cookie de vinculación, issuer, PKCE OAuth, scopes, Discord subject y rol requerido, como en el flujo existente.
+3. Tras la verificación, el Worker resuelve o crea la identidad/cuenta TTR mediante una transacción idempotente y vincula el resultado al intento de login que originó ese OAuth.
+4. El callback marca el intento como VERIFIED; no entrega tokens TTR, tokens Discord, account ID ni bootstrap code en la URL.
+5. Los errores del proveedor o de elegibilidad terminan el intento con un estado genérico seguro; no revelan si una cuenta TTR existe.
+
+#### Finalización desde la aplicación
+
+1. La aplicación consulta un endpoint de polling con el identificador de intento y el secreto de polling original.
+2. El Worker verifica el hash del secreto, la expiración, el estado y los límites de polling. El identificador de intento por sí solo nunca autoriza acceso.
+3. Cuando el estado sea VERIFIED, la aplicación envía el verifier PKCE. El Worker verifica S256 contra el challenge registrado.
+4. El Worker consume el intento atómicamente y emite un bootstrap credential TTR opaco, aleatorio y de un solo uso, ligado a la cuenta autenticada, con TTL máximo de 60 segundos.
+5. La respuesta de bootstrap se entrega una sola vez y lleva `Cache-Control: no-store`. La aplicación no lo registra ni lo persiste en almacenamiento general.
+6. El bootstrap credential se presenta en el flujo de registro de dispositivo junto con la clave pública Android Keystore y la prueba de posesión. El backend lo consume atómicamente al crear/activar el dispositivo y emitir la primera sesión.
+7. No se emite Membership Lease hasta que la primera sesión esté establecida y la política de membresía haya sido evaluada.
+
+#### Reglas de seguridad del intento
+
+- Los intentos son de un solo uso, con expiración absoluta de diez minutos y limpieza de registros vencidos.
+- El secreto de polling se almacena como hash SHA-256; nunca se almacena en claro.
+- El PKCE verifier nunca se envía al navegador ni a Discord; solo se presenta desde la aplicación al endpoint de finalización.
+- El bootstrap credential se almacena como hash y solo puede consumirse una vez; no sustituye una sesión ni puede renovar otra.
+- Polling limitado por intento e IP; respuestas uniformes para identificadores inexistentes, secretos incorrectos y estados no revelables.
+- Repetir polling antes de VERIFIED puede devolver únicamente estado PENDING; después de consumo no vuelve a entregar el bootstrap.
+- Una respuesta perdida después de consumir bootstrap no permite reemitir el mismo secreto. El usuario deberá reiniciar el flujo, salvo que se implemente posteriormente una recuperación idempotente cifrada y vinculada al mismo cliente.
+- La asociación OAuth ↔ login attempt se realiza mediante state/transacción del servidor, nunca mediante un account ID enviado por el navegador.
+- El callback no debe aceptar return URLs proporcionadas por el cliente.
+- No se guarda access token ni refresh token Discord. El subject estable Discord se persiste solo como identidad externa TTR.
+- Los límites de cuenta/dispositivo y la comprobación de estado de seguridad se vuelven a validar en la transacción de consumo del bootstrap.
+
+#### Persistencia requerida (pendiente de migración)
+
+La implementación requerirá una tabla de intentos de login con identificador, hash de polling secret, PKCE challenge, referencia a la transacción OAuth, cuenta asociada nullable hasta verificación, estado acotado, expiración, consumo y timestamps. También requerirá una tabla o registro de bootstrap credentials con hash único, account ID, login attempt ID, expiración, consumo y vinculación al dispositivo al consumirse.
+
+La migración será aditiva y se validará con SQLite local/CI. No se aplicará a D1 remoto sin autorización explícita. No se crea aún porque la implementación debe definir en conjunto las transiciones, índices únicos, límites de polling, retención y atomicidad del callback y el consumo.
+
+#### Decisiones de producto que permanecen abiertas
+
+- Formato visible y política de generación del TTR ID, aunque el valor será aleatorio, único y permanente.
+- Política inicial del alias público; no se reutilizará automáticamente el nombre de Discord sin una decisión explícita.
+- Comportamiento de cuenta nueva frente a cuenta Discord ya vinculada: la identidad Discord existente siempre recupera la misma cuenta; nunca se crea una segunda cuenta silenciosamente.
+- UX de cancelación y reintento en Android.
+
+#### Estado
+
+Esto es un contrato de integración documentado, no una función implementada. No se añadió deep link, no se modificó Android, no se creó una migración ni se expuso un endpoint. El flujo actual de OAuth continúa siendo verificación de Discord sin crear cuentas ni sesiones TTR.
