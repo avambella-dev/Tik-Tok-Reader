@@ -140,7 +140,7 @@ export async function handleDeviceManagementRoute(
       method: request.method, pathAndQuery: url.pathname, body, timestamp: Number(timestamp),
       nonce, requestId: signedId, deviceId, signature,
     }, env.DEVICE_RATE_LIMIT_PEPPER, "device-management");
-    if (!auth.ok) return mapAuthFailure(auth.reason, requestId, auth.retryAfterSeconds);
+    if (auth.ok === false) return mapAuthFailure(auth.reason, requestId, auth.retryAfterSeconds);
 
     const bearer = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(request.headers.get("authorization") ?? "");
     if (!bearer) return fail("INVALID_SESSION", "La sesión no es válida.", 401, requestId);
