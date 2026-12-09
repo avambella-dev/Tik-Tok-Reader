@@ -418,11 +418,17 @@ Flujo Staging previsto (mantener cerrado):
 
 - Iniciar consulta: `GET /v1/auth/discord/recovery/start?recovery_id=<UUID>&action=status`
 - Iniciar cancelación: `GET /v1/auth/discord/recovery/start?recovery_id=<UUID>&action=cancel`
-- Variable de control adicional: `ACCOUNT_RECOVERY_DISCORD_ENDPOINT_ENABLED` (mantener ausente o `false`).
+- Obtener desafío para el nuevo dispositivo (solo tras aprobación y vencimiento de las 24 h): `GET /v1/auth/discord/recovery/start?recovery_id=<UUID>&action=challenge`
+- Completar el registro con prueba ECDSA P-256 del dispositivo nuevo: `POST /v1/account-recovery/device/complete`.
+- Variables de control adicionales: `ACCOUNT_RECOVERY_DISCORD_ENDPOINT_ENABLED` y `ACCOUNT_RECOVERY_DEVICE_ENDPOINT_ENABLED` (mantener ambas ausentes o `false`).
 - OAuth solicita únicamente el scope `identify` para esta operación. Se conserva Authorization Code + PKCE, state aleatorio, cookie de vinculación HttpOnly/Secure/SameSite=Lax, expiración de 10 minutos, consumo único y rate limit por IP.
 - El callback obtiene el ID Discord directamente de `/users/@me` y exige una identidad DISCORD previamente vinculada y no desvinculada a una cuenta activa. No acepta accountId ni subject desde el cliente, no crea cuentas y no depende del rol de servidor para demostrar titularidad de la cuenta.
 - La transacción OAuth queda ligada en D1 al recovery ID y a la acción inmutable (`STATUS` o `CANCEL`). El callback devuelve JSON `no-store` con estado, marcas de tiempo y confirmación de que el dispositivo anterior sigue restringido.
 - Cancelar crea auditoría, outbox y notificación de seguridad dentro de la misma operación D1. Si ya fue cancelada, la acción se informa de forma idempotente; una recuperación completada u otro estado no cancelable no se revierte.
 - La cancelación nunca restaura el dispositivo perdido, sus claves, sesiones ni leases.
 
-Las pruebas SQLite verifican identidad Discord vinculada, identidad incorrecta/desvinculada, consulta de estado, cancelación, restricción permanente del dispositivo perdido e idempotencia de auditoría/notificación. La migración y el código siguen siendo locales a `login-acceso`; no se ha aplicado la migración a D1 remoto, ni desplegado el Worker, ni habilitado la variable.
+Las pruebas SQLite verifican identidad Discord vinculada, identidad incorrecta/desvinculada, consulta de estado, cancelación, restricción permanente del dispositivo perdido e idempotencia de auditoría/notificación. El desafío se emite desde OAuth solo para una recuperación aprobada cuya espera ya venció. El endpoint de finalización valida cuerpo acotado, firma ECDSA de la clave nueva, ventana temporal, rate limits por IP/recuperación y clave de cifrado de idempotencia; activa el nuevo dispositivo, crea sesiones y revoca las autoridades anteriores en un único batch D1. La respuesta de credenciales es `no-store` y la copia idempotente se conserva cifrada por 120 segundos.
+
+La finalización usa `SESSION_IDEMPOTENCY_ENCRYPTION_KEY` (Worker Secret independiente de 32 bytes Base64URL) y `DEVICE_RATE_LIMIT_PEPPER`. Variable adicional: `ACCOUNT_RECOVERY_DEVICE_ENDPOINT_ENABLED` (mantener ausente o `false`). No generar ni cargar secretos durante esta fase.
+
+La migración y el código siguen siendo locales a `login-acceso`; no se ha aplicado la migración a D1 remoto, ni desplegado el Worker, ni habilitado las variables.
