@@ -4,7 +4,7 @@ Este documento registra la preparación de infraestructura. La existencia de rec
 
 ## Estado actual
 
-**Actualización de implementación (rama `login-acceso`):** el callback Discord y las rutas nativas `POST /v1/auth/native/start|status|finalize|cancel` están conectados en el código y cubiertos por CI. Solo responden cuando `APP_ENV=staging`, el hostname es exactamente el Worker Staging y existen DB y Discord client secret. El registro de dispositivo, consumo de bootstrap ligado a proof-of-possession y primera sesión todavía no están conectados a una ruta HTTP. El refresh continúa cerrado por defecto y exige `SESSION_REFRESH_ENDPOINT_ENABLED=true`. Ninguna de estas versiones de código se ha desplegado.
+**Actualización de implementación (rama `login-acceso`):** el callback Discord, las rutas nativas `POST /v1/auth/native/start|status|finalize|cancel` y las rutas `POST /v1/devices/register/challenge|complete` están conectados en el código y cubiertos por CI. El registro verifica proof-of-possession ECDSA P-256, consume bootstrap/challenge y crea device + primera sesión dentro de un único D1 batch. Estas rutas solo responden en el hostname exacto Staging con `APP_ENV=staging` y los secretos/bindings requeridos. El refresh continúa cerrado por defecto y exige `SESSION_REFRESH_ENDPOINT_ENABLED=true`. Ninguna de estas versiones de código se ha desplegado.
 
 - Worker Staging creado en Cloudflare: `tik-tok-reader-membership-staging`, disponible en `https://tik-tok-reader-membership-staging.rxxsk8.workers.dev/`. En este momento sigue ejecutando el ejemplo inicial Hello World del panel.
 - D1 Staging creada: `tik-tok-reader-membership-staging`.
@@ -12,7 +12,7 @@ Este documento registra la preparación de infraestructura. La existencia de rec
 - Las migraciones todavía no se han aplicado a la base remota; no crear tablas manualmente desde el panel.
 - Durable Objects: arquitectura prevista; clases y bindings aún no implementados.
 - Discord OAuth Staging: Client ID, Client Secret, Guild ID y Required Role ID están configurados como variables/secretos del entorno según el inventario de infraestructura; callback configurado en `https://tik-tok-reader-membership-staging.rxxsk8.workers.dev/v1/auth/discord/callback`. No incluir aquí valores secretos.
-- Login nativo: los endpoints de inicio/polling/finalización/cancelación están implementados en la rama, pero no desplegados.
+- Login nativo y registro inicial de dispositivo: endpoints de inicio/polling/finalización/cancelación y challenge/complete están implementados en la rama, pero no desplegados. No se ha integrado todavía el cliente Android Keystore ni se emite Membership Lease.
 - Secretos: ninguno debe añadirse al repositorio, APK o historial de Git.
 
 ## Recursos Staging confirmados
@@ -49,7 +49,7 @@ El Database ID es un identificador de recurso, no un secreto. Los tokens y clave
 
 ### 3. Migraciones D1
 
-El repositorio contiene actualmente las migraciones `0001_initial.sql` a `0007_device_registration_atomicity.sql`. La CI las valida en una base SQLite efímera, incluidas sus restricciones, índices, triggers y tablas de login nativo/registro de dispositivos. La CI backend más reciente (run `48249496080`, commit `7cbf1f19a31aab8bccaf3e301421ca286fa0754b`) terminó SUCCESS: 114/114 pruebas, TypeScript strict y siete migraciones/35 tablas requeridas validadas. Esto no significa que estén aplicadas en D1 remoto.
+El repositorio contiene actualmente las migraciones `0001_initial.sql` a `0007_device_registration_atomicity.sql`. La CI las valida en una base SQLite efímera, incluidas sus restricciones, índices, triggers y tablas de login nativo/registro de dispositivos. La CI backend que validó el servicio y las rutas de registro (run `48251405617`, commit `75e4e7c3289484eef2fc8a76148da3da4248c4bd`) terminó SUCCESS: TypeScript strict, 123/123 pruebas y siete migraciones/35 tablas requeridas validadas. Esto no significa que estén aplicadas en D1 remoto. Un commit posterior solo ajustó el comentario del módulo de cifrado; no cambió la lógica ejecutable.
 
 La migración inicial está en `migrations/0001_initial.sql`. Antes de aplicarla remotamente:
 1. Revisar el SQL y los cambios esperados.
@@ -86,8 +86,8 @@ Agregar Durable Objects cuando sus clases, migraciones de namespace y pruebas es
 **Secretos que solo existirán en Cloudflare Worker Secrets:**
 - `DISCORD_CLIENT_SECRET`: secreto OAuth de la aplicación.
 - `LEASE_SIGNING_PRIVATE_KEY_PEM`: clave privada del backend para firmar leases.
-- `SESSION_IDEMPOTENCY_ENCRYPTION_KEY`: clave independiente de 32 bytes (Base64URL) para cifrar las respuestas de rotación idempotente de refresh; no reutilizar secretos OAuth ni claves Lease.
-- `DEVICE_RATE_LIMIT_PEPPER`: secreto aleatorio independiente (mínimo 32 bytes) para generar identificadores HMAC de buckets de rate limit por dispositivo; no reutilizar la clave de cifrado de idempotencia.
+- `SESSION_IDEMPOTENCY_ENCRYPTION_KEY`: clave independiente de 32 bytes (Base64URL) para cifrar respuestas idempotentes de refresh y del registro inicial de dispositivo; no reutilizar secretos OAuth ni claves Lease.
+- `DEVICE_RATE_LIMIT_PEPPER`: secreto aleatorio independiente (mínimo 32 bytes) para seudonimizar buckets de rate limit de operaciones de dispositivo y registro por IP; no reutilizar la clave de cifrado de idempotencia.
 - `DISCORD_BOT_TOKEN`: solo si finalmente se elige verificación de roles mediante bot. Si no se usa ese método, no se crea.
 
 Los nombres son un inventario previsto, no una orden para cargar secretos ahora. No declarar secretos como requeridos hasta que el código que los consume esté implementado y probado.
