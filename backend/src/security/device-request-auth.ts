@@ -25,7 +25,7 @@ export interface DeviceRequestAuthDatabase {
 }
 
 export type DeviceRequestAuthResult =
-  | { ok: true; value: VerifiedDeviceRequest; nonceExpiresAt: number }
+  | { ok: true; value: VerifiedDeviceRequest; keyThumbprint: string; nonceExpiresAt: number }
   | {
       ok: false;
       reason:
@@ -113,6 +113,7 @@ export async function authenticateSignedDeviceRequest(
   return {
     ok: true,
     value: verified.value,
+    keyThumbprint: row.key_thumbprint,
     nonceExpiresAt: reserved.expiresAt,
   };
 }
