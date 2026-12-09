@@ -195,15 +195,20 @@ export async function getNativeLoginAttemptStatus(
   if (!row) return null;
   if (row.expires_at <= nowSeconds &&
       (row.status === "PENDING" || row.status === "VERIFIED")) {
-    const expiryResult = await database.prepare(
+    const expired = await database.prepare(
       `UPDATE native_login_attempts SET status = 'EXPIRED'
         WHERE id = ? AND polling_secret_hash = ?
-          AND status IN ('PENDING', 'VERIFIED') AND expires_at <= ?`,
-    ).bind(attemptId, pollingSecretHash, nowSeconds).run();
-    if (expiryResult.success === false) {
-      throw new NativeLoginError("ATTEMPT_NOT_AVAILABLE");
-    }
-    return "EXPIRED";
+          AND status IN ('PENDING', 'VERIFIED') AND expires_at <= ?
+        RETURNING id`,
+    ).bind(attemptId, pollingSecretHash, nowSeconds).first<{ id: string }>();
+    if (expired) return "EXPIRED";
+
+    // A concurrent cancel/finalize may have won the state transition.
+    const current = await database.prepare(
+      `SELECT status FROM native_login_attempts
+        WHERE id = ? AND polling_secret_hash = ? LIMIT 1`,
+    ).bind(attemptId, pollingSecretHash).first<{ status: NativeLoginStatus }>();
+    return current?.status ?? null;
   }
   return row.status;
 }
