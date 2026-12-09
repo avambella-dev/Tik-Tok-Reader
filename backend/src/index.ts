@@ -1,3 +1,5 @@
+import { handleSessionRefresh } from "./security/session-refresh-route";
+
 /**
  * Tik Tok Reader Membership API.
  *
@@ -21,12 +23,19 @@ interface D1Statement {
   run(): Promise<D1RunResult>;
 }
 
+interface D1DatabaseBatch {
+  batch<T = D1RunResult>(statements: D1Statement[]): Promise<T[]>;
+}
+
 interface D1Database {
   prepare(query: string): D1Statement;
 }
 
-interface Env {
+interface Env extends D1DatabaseBatch {
   APP_ENV?: string;
+  SESSION_REFRESH_ENDPOINT_ENABLED?: string;
+  SESSION_IDEMPOTENCY_ENCRYPTION_KEY?: string;
+  DEVICE_RATE_LIMIT_PEPPER?: string;
   DISCORD_CLIENT_ID?: string;
   DISCORD_CLIENT_SECRET?: string;
   DISCORD_GUILD_ID?: string;
@@ -441,8 +450,16 @@ export default {
       );
     }
 
+    if (url.pathname === "/v1/sessions/refresh") {
+      try {
+        return await handleSessionRefresh(request, env, requestId);
+      } catch {
+        return jsonResponse(errorBody("SERVICE_UNAVAILABLE", "La renovación no está disponible temporalmente."), 503, requestId);
+      }
+    }
+
     if (url.hostname === "tik-tok-reader-membership-staging.rxxsk8.workers.dev" &&
-        request.method === "GET" && url.pathname === "/v1/auth/discord/start") {
+        request.method === "GET" && url.pathname === "/v1/auth/discord/start")
       try {
         return await startDiscordOAuth(request, env);
       } catch {
