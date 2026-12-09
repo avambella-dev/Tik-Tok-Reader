@@ -102,7 +102,8 @@ export async function startAccountRecovery(
   validateInput(input, nowSeconds);
   const recoveryId = crypto.randomUUID();
   const status = targetStatus(input.riskLevel);
-  const waitUntil = status === "PENDING_WAIT" ? nowSeconds + DAY_SECONDS : null;
+  // Every path retains the 24-hour floor; review/freeze may extend it, never skip it.
+  const waitUntil = nowSeconds + DAY_SECONDS;
   const notificationId = crypto.randomUUID();
   const outboxId = crypto.randomUUID();
   const auditId = crypto.randomUUID();
@@ -219,6 +220,12 @@ export async function startAccountRecovery(
   if (!Array.isArray(results) || results.length !== statements.length ||
       results.some(result => result?.success === false) ||
       requiredChanges.some(index => results[index]?.meta?.changes !== 1)) {
+    const active = await database.prepare(
+      `SELECT recovery_id FROM account_recoveries
+        WHERE account_id = ? AND status IN (${ACTIVE_RECOVERY_STATES.map(() => "?").join(",")})
+        LIMIT 1`,
+    ).bind(input.accountId, ...ACTIVE_RECOVERY_STATES).first<{ recovery_id: string }>();
+    if (active) throw new RecoveryLifecycleError("RECOVERY_ALREADY_ACTIVE");
     throw new RecoveryLifecycleError("RECOVERY_NOT_AVAILABLE");
   }
 
