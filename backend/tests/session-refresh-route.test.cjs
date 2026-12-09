@@ -52,6 +52,14 @@ test("refresh route rejects duplicate JSON credential keys", async () => {
   assert.equal((await response.json()).error.code, "INVALID_BODY");
 });
 
+test("refresh route rejects escaped duplicate credential keys", async () => {
+  const token = "A".repeat(43);
+  const idem = "B".repeat(22);
+  const body = String.raw`{"refreshToken":"${token}","refresh\u0054oken":"${token}","idempotencyKey":"${idem}"}`;
+  const response = await handleSessionRefresh(req(body), env(), requestId);
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).error.code, "INVALID_BODY");
+});
 test("refresh route rejects unknown JSON fields and malformed credentials", async () => {
   const body = JSON.stringify({
     refreshToken: "not-a-token",
