@@ -4,6 +4,7 @@ import { resolveOrCreateDiscordAccount } from "./identity/discord-account-servic
 import { verifyNativeLoginAttemptFromOAuth } from "./security/native-login-service";
 import { handleDeviceRegistrationRoute } from "./security/device-registration-routes";
 import { handleMembershipLeaseRoute } from "./security/membership-lease-route";
+import { handleDeviceManagementRoute } from "./security/device-management-route";
 
 /**
  * Tik Tok Reader Membership API.
@@ -43,6 +44,7 @@ interface Env {
   SESSION_IDEMPOTENCY_ENCRYPTION_KEY?: string;
   DEVICE_RATE_LIMIT_PEPPER?: string;
   DEVICE_REGISTRATION_ENDPOINT_ENABLED?: string;
+  DEVICE_MANAGEMENT_ENDPOINT_ENABLED?: string;
   MEMBERSHIP_LEASE_ENDPOINT_ENABLED?: string;
   LEASE_SIGNING_PRIVATE_KEY_PEM?: string;
   LEASE_SIGNING_KEY_ID?: string;
@@ -540,6 +542,15 @@ export default {
         return jsonResponse(errorBody("SERVICE_UNAVAILABLE", "El registro del dispositivo no está disponible temporalmente."), 503, requestId);
       }
     }
+
+    if (url.pathname === "/v1/devices" || /^\/v1\/devices\/[0-9a-f-]{36}\/revoke$/i.test(url.pathname)) {
+      try {
+        return await handleDeviceManagementRoute(request, env, requestId);
+      } catch {
+        return jsonResponse(errorBody("SERVICE_UNAVAILABLE", "El servicio de dispositivos no está disponible temporalmente."), 503, requestId);
+      }
+    }
+
 
     if (url.pathname === "/v1/membership/lease") {
       try {
