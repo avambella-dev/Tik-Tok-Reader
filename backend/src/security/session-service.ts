@@ -92,8 +92,12 @@ export async function createSession(
        idle_expires_at, absolute_expires_at, revoked_at, revocation_reason)
      SELECT ?, ?, ?, ?, ?, ?, ?, NULL, NULL
      WHERE EXISTS (
-       SELECT 1 FROM devices
-       WHERE id = ? AND account_id = ? AND status = 'ACTIVE' AND revoked_at IS NULL
+       SELECT 1
+         FROM devices d
+         JOIN accounts a ON a.id = d.account_id
+        WHERE d.id = ? AND d.account_id = ?
+          AND d.status = 'ACTIVE' AND d.revoked_at IS NULL
+          AND a.status = 'ACTIVE'
      )`,
   ).bind(
     familyId, accountId, deviceId, nowSeconds, nowSeconds,
@@ -152,10 +156,12 @@ export async function authenticateAccessToken(
     `SELECT s.id AS session_id, s.family_id, s.account_id, s.device_id,
             s.access_expires_at, s.revoked_at AS session_revoked_at,
             f.revoked_at AS family_revoked_at, f.idle_expires_at,
-            f.absolute_expires_at, d.status AS device_status, d.revoked_at AS device_revoked_at
+            f.absolute_expires_at, d.status AS device_status, d.revoked_at AS device_revoked_at,
+            a.status AS account_status
        FROM auth_sessions s
        JOIN session_families f ON f.id = s.family_id
        JOIN devices d ON d.id = s.device_id AND d.account_id = s.account_id
+       JOIN accounts a ON a.id = s.account_id
       WHERE s.access_token_hash = ?
       LIMIT 1`,
   ).bind(tokenHash).first<{
@@ -170,10 +176,14 @@ export async function authenticateAccessToken(
     absolute_expires_at: number;
     device_status: string;
     device_revoked_at: number | null;
+    account_status: string;
   }>();
 
   if (!row) return { authenticated: false, reason: "INVALID" };
   if (row.session_revoked_at !== null || row.family_revoked_at !== null) {
+    return { authenticated: false, reason: "REVOKED" };
+  }
+  if (row.account_status !== "ACTIVE") {
     return { authenticated: false, reason: "REVOKED" };
   }
   if (row.device_status !== "ACTIVE" || row.device_revoked_at !== null) {
