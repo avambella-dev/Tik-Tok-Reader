@@ -5,33 +5,53 @@ const worker = workerModule.default;
 
 function createD1Mock(options = {}) {
   const db = {
-    transaction: null,
+    transactions: [],
     rateCount: options.rateCount ?? 0,
     statements: [],
+    failRun: options.failRun ?? false,
+    failFirst: options.failFirst ?? false,
     prepare(query) {
       const statement = {
         values: [],
         bind(...values) { this.values = values; return this; },
         async first() {
+          if (db.failFirst) throw new Error("simulated D1 read failure");
           if (query.includes("INSERT INTO oauth_rate_limits")) {
             db.rateCount += 1;
             return { request_count: db.rateCount };
           }
           if (query.includes("SELECT code_verifier_ciphertext")) {
-            return db.transaction ? { code_verifier_ciphertext: db.transaction.code_verifier_ciphertext } : null;
+            const [stateHash, bindingHash, now] = this.values;
+            const tx = db.transactions.find((item) =>
+              item.state_hash === stateHash &&
+              item.browser_binding_hash === bindingHash &&
+              item.expires_at > now && item.consumed_at === null
+            );
+            return tx ? { code_verifier_ciphertext: tx.code_verifier_ciphertext } : null;
           }
           return null;
         },
         async run() {
+          if (db.failRun) throw new Error("simulated D1 write failure");
           if (query.includes("INSERT INTO oauth_transactions")) {
-            db.transaction = {
+            db.transactions.push({
               state_hash: this.values[1],
               browser_binding_hash: this.values[2],
               code_verifier_ciphertext: this.values[3],
-            };
+              expires_at: this.values[5],
+              consumed_at: null,
+            });
           }
           if (query.includes("UPDATE oauth_transactions SET consumed_at")) {
-            return { success: true, meta: { changes: db.transaction ? 1 : 0 } };
+            const [now, stateHash, bindingHash, expiresAt] = this.values;
+            const tx = db.transactions.find((item) =>
+              item.state_hash === stateHash &&
+              item.browser_binding_hash === bindingHash &&
+              item.expires_at > expiresAt && item.consumed_at === null
+            );
+            if (!tx) return { success: true, meta: { changes: 0 } };
+            tx.consumed_at = now;
+            return { success: true, meta: { changes: 1 } };
           }
           return { success: true, meta: { changes: 1 } };
         },
@@ -110,7 +130,7 @@ test("Discord OAuth start creates a PKCE S256 request and a protected browser co
   assert.match(cookie, /HttpOnly/);
   assert.match(cookie, /SameSite=Lax/);
   assert.match(cookie, /Path=\//);
-  assert.ok(db.transaction?.code_verifier_ciphertext);
+  assert.ok(db.transactions[0]?.code_verifier_ciphertext);
 });
 
 test("Discord OAuth start throttles requests after the configured limit", async () => {
@@ -121,7 +141,7 @@ test("Discord OAuth start throttles requests after the configured limit", async 
   );
   assert.equal(response.status, 429);
   assert.equal(response.headers.get("cache-control"), "no-store");
-  assert.equal(db.transaction, null);
+  assert.equal(db.transactions.length, 0);
 });
 
 test("Discord OAuth callback consumes its transaction and never returns provider tokens", async () => {
@@ -166,6 +186,9 @@ test("Discord OAuth callback consumes its transaction and never returns provider
     assert.match(response.headers.get("set-cookie"), /Max-Age=0/);
     assert.ok(calls.includes("https://discord.com/api/v10/oauth2/token/revoke"));
     assert.ok(db.statements.some((sql) => sql.includes("UPDATE oauth_transactions SET consumed_at")));
+    const replay = await worker.fetch(new Request(callbackUrl, { headers: { cookie } }), env);
+    assert.equal(replay.status, 400);
+    assert.equal(calls.filter((url) => url === "https://discord.com/api/v10/oauth2/token").length, 1);
   } finally {
     global.fetch = originalFetch;
   }
@@ -179,4 +202,45 @@ test("Discord OAuth callback rejects a missing issuer before token exchange", as
   );
   assert.equal(response.status, 400);
   assert.equal(response.headers.get("set-cookie")?.includes("Max-Age=0"), true);
+});
+
+
+test("D1 failures fail closed with a controlled 503 response", async () => {
+  const rateFailure = await worker.fetch(
+    new Request("https://tik-tok-reader-membership-staging.rxxsk8.workers.dev/v1/auth/discord/start"),
+    createEnv(createD1Mock({ failRun: true })),
+  );
+  assert.equal(rateFailure.status, 503);
+  assert.equal(rateFailure.headers.get("cache-control"), "no-store");
+
+  const readFailure = await worker.fetch(
+    new Request("https://tik-tok-reader-membership-staging.rxxsk8.workers.dev/v1/auth/discord/callback?code=code&state=state&iss=https%3A%2F%2Fdiscord.com", {
+      headers: { cookie: "__Host-ttr_oauth_bind=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" },
+    }),
+    createEnv(createD1Mock({ failFirst: true })),
+  );
+  assert.equal(readFailure.status, 503);
+  assert.match(readFailure.headers.get("set-cookie"), /Max-Age=0/);
+});
+
+test("multiple OAuth tabs share a browser binding without replacing earlier transactions", async () => {
+  const db = createD1Mock();
+  const env = createEnv(db);
+  const first = await worker.fetch(
+    new Request("https://tik-tok-reader-membership-staging.rxxsk8.workers.dev/v1/auth/discord/start"),
+    env,
+  );
+  const firstCookie = first.headers.get("set-cookie").split(";")[0];
+  const second = await worker.fetch(
+    new Request("https://tik-tok-reader-membership-staging.rxxsk8.workers.dev/v1/auth/discord/start", {
+      headers: { cookie: firstCookie },
+    }),
+    env,
+  );
+  const secondCookie = second.headers.get("set-cookie").split(";")[0];
+  assert.equal(firstCookie, secondCookie);
+  assert.equal(db.transactions.length, 2);
+  const firstState = new URL(first.headers.get("location")).searchParams.get("state");
+  const secondState = new URL(second.headers.get("location")).searchParams.get("state");
+  assert.notEqual(firstState, secondState);
 });
