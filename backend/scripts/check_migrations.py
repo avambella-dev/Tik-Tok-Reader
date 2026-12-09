@@ -291,4 +291,19 @@ expect_constraint_failure(
        VALUES ('identity-3', 'acct-owner', 'DISCORD', 'discord-user-3', 2, 2)""",
 )
 
+# Session replay alerts are deduplicated by session family.
+connection.execute(
+    """INSERT INTO security_incidents
+       (id, dedupe_key, severity, status, source, summary, opened_at)
+       VALUES ('incident-replay-1', 'SESSION_REFRESH_REPLAY:family-1',
+               'HIGH', 'OPEN', 'SESSION_REFRESH', 'Replay detected', 1)"""
+)
+expect_constraint_failure(
+    "session replay incident dedupe key is unique",
+    """INSERT INTO security_incidents
+       (id, dedupe_key, severity, status, source, summary, opened_at)
+       VALUES ('incident-replay-2', 'SESSION_REFRESH_REPLAY:family-1',
+               'HIGH', 'OPEN', 'SESSION_REFRESH', 'Replay detected again', 2)""",
+)
+
 print("All migration constraint behavior checks passed.")
