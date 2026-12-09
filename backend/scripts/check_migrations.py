@@ -359,3 +359,30 @@ if missing_outbox_objects:
     sys.exit(1)
 
 print("Validated durable security outbox delivery columns, indexes and triggers.")
+
+
+notification_columns = {
+    row[1] for row in connection.execute(
+        "PRAGMA table_info(recovery_notifications)"
+    )
+}
+if "read_at" not in notification_columns:
+    print("Missing recovery notification read marker.", file=sys.stderr)
+    sys.exit(1)
+notification_objects = {
+    "idx_recovery_notifications_inbox",
+    "trg_recovery_notification_read_once",
+    "trg_recovery_notification_read_monotonic",
+}
+existing_notification_objects = {
+    row[0] for row in connection.execute(
+        "SELECT name FROM sqlite_master WHERE name IN ("
+        + ",".join("?" for _ in notification_objects)
+        + ")",
+        tuple(sorted(notification_objects)),
+    )
+}
+if notification_objects - existing_notification_objects:
+    print("Missing security inbox index/trigger.", file=sys.stderr)
+    sys.exit(1)
+print("Validated authenticated security inbox read marker and guards.")
