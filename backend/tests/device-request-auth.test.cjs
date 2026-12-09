@@ -16,7 +16,7 @@ function encodeBase64Url(bytes) {
 
 function makeDb(publicJwk, active = true) {
   const nonces = new Set();
-  const state = { nonces, keyActive: active };
+  const state = { nonces, requestIds: new Set(), keyActive: active };
   return {
     state,
     prepare(query) {
@@ -36,9 +36,9 @@ function makeDb(publicJwk, active = true) {
             const nonceKey = deviceId + ":" + values[1];
             const requestKey = deviceId + ":" + values[2];
             if (!state.keyActive || values[6] !== "registered-key-thumbprint-0001") return null;
-            if (nonces.has(nonceKey) || nonces.has(requestKey)) return null;
+            if (nonces.has(nonceKey) || state.requestIds.has(requestKey)) return null;
             nonces.add(nonceKey);
-            nonces.add(requestKey);
+            state.requestIds.add(requestKey);
             return { id: values[0] };
           }
           if (query.includes("SELECT d.id") && query.includes("device_key_history")) {
