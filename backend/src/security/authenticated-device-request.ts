@@ -7,7 +7,6 @@
  */
 import {
   authenticateSignedDeviceRequest,
-  type DeviceRequestAuthResult,
 } from "./device-request-auth";
 import {
   consumeDeviceRateLimit,
@@ -15,13 +14,13 @@ import {
 } from "./device-rate-limit";
 import type { SignedDeviceRequest, VerifiedDeviceRequest } from "./device-request-signature";
 
-export interface AuthenticatedDeviceDatabase extends DeviceRateLimitDatabase {
-  prepare(query: string): {
-    bind(...values: unknown[]): {
-      first<T = Record<string, unknown>>(): Promise<T | null>;
-      run(): Promise<{ success?: boolean; meta?: { changes?: number } }>;
-    };
-  };
+interface AuthenticatedDeviceStatement {
+  bind(...values: unknown[]): AuthenticatedDeviceStatement;
+  first<T = Record<string, unknown>>(): Promise<T | null>;
+  run(): Promise<{ success?: boolean; meta?: { changes?: number } }>;
+}
+export interface AuthenticatedDeviceDatabase {
+  prepare(query: string): AuthenticatedDeviceStatement;
 }
 
 export type AuthenticatedDeviceRequestResult =
