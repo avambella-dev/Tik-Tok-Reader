@@ -5,6 +5,7 @@ const path = require("node:path");
 const { DatabaseSync } = require("node:sqlite");
 const { webcrypto } = require("node:crypto");
 globalThis.crypto = webcrypto;
+const worker = require("../.test-build/index.js").default;
 
 const {
   createRegistrationChallenge,
@@ -77,8 +78,7 @@ async function seedAccount(db, suffix = "one") {
   ).run(bootstrapId, attemptId, accountId, await hash(bootstrap), NOW + 2, NOW + 62);
   return { accountId, bootstrap, bootstrapId };
 }
-async function makeSignedInput(bootstrap, challenge, keyPair, publicKeyJwk, idempotencyKey = Buffer.alloc(16, 5).toString("base64url")) {
-  const timestamp = NOW + 3;
+async function makeSignedInput(bootstrap, challenge, keyPair, publicKeyJwk, idempotencyKey = Buffer.alloc(16, 5).toString("base64url"), timestamp = NOW + 3) {
   const canonicalJwk = { kty: "EC", crv: "P-256", x: publicKeyJwk.x, y: publicKeyJwk.y };
   const thumbprint = await hash(JSON.stringify({ crv: "P-256", kty: "EC", x: canonicalJwk.x, y: canonicalJwk.y }));
   const signed = JSON.stringify([
@@ -230,4 +230,85 @@ test("completed registration fails closed if response ciphertext is modified", a
   db.sqlite.prepare("UPDATE device_registration_requests SET response_ciphertext='v1.AA.AA' WHERE account_id=?").run(state.accountId);
   await assert.rejects(completeRegistration(db, ENCRYPTION_KEY, state.input, NOW + 4),
     error => error instanceof RegistrationError && error.code === "REGISTRATION_FAILED");
+});
+
+
+test("Worker staging routes complete a signed registration end-to-end and reject other hosts", async t => {
+  const db = createDb(); t.after(() => db.close());
+  const state = await seedAccount(db, "http");
+  const env = {
+    APP_ENV: "staging",
+    DEVICE_RATE_LIMIT_PEPPER: "device-registration-http-rate-limit-pepper",
+    SESSION_IDEMPOTENCY_ENCRYPTION_KEY: ENCRYPTION_KEY,
+    DB: db,
+  };
+  const base = "https://tik-tok-reader-membership-staging.rxxsk8.workers.dev";
+  const challengeRequest = new Request(base + "/v1/devices/register/challenge", {
+    method: "POST",
+    headers: { "content-type": "application/json", "CF-Connecting-IP": "192.0.2.10" },
+    body: JSON.stringify({ bootstrapCredential: state.bootstrap }),
+  });
+  const challengeResponse = await worker.fetch(challengeRequest, env);
+  assert.equal(challengeResponse.status, 201);
+  const challenge = await challengeResponse.json();
+  assert.equal(typeof challenge.challenge, "string");
+  assert.equal(challenge.expiresAt > Math.floor(Date.now() / 1000), true);
+
+  const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+  const jwk = await crypto.subtle.exportKey("jwk", pair.publicKey);
+  const input = await makeSignedInput(
+    state.bootstrap,
+    challenge,
+    pair,
+    jwk,
+    Buffer.alloc(16, 22).toString("base64url"),
+    Math.floor(Date.now() / 1000),
+  );
+  const completeRequest = new Request(base + "/v1/devices/register/complete", {
+    method: "POST",
+    headers: { "content-type": "application/json", "CF-Connecting-IP": "192.0.2.10" },
+    body: JSON.stringify(input),
+  });
+  const completeResponse = await worker.fetch(completeRequest, env);
+  assert.equal(completeResponse.status, 201);
+  const completed = await completeResponse.json();
+  assert.match(completed.deviceId, /^[0-9a-f-]{36}$/i);
+  assert.match(completed.accessToken, /^[A-Za-z0-9_-]{43}$/);
+  assert.match(completed.refreshToken, /^[A-Za-z0-9_-]{43}$/);
+  assert.equal(completeResponse.headers.get("cache-control"), "no-store");
+  assert.equal(count(db, "devices", state.accountId), 1);
+  assert.equal(count(db, "auth_sessions"), 1);
+
+  const wrongHost = new Request("https://example.com/v1/devices/register/challenge", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ bootstrapCredential: state.bootstrap }),
+  });
+  assert.equal((await worker.fetch(wrongHost, env)).status, 404);
+});
+
+test("Worker registration route rejects duplicate top-level and nested JWK keys", async t => {
+  const db = createDb(); t.after(() => db.close());
+  const env = {
+    APP_ENV: "staging",
+    DEVICE_RATE_LIMIT_PEPPER: "device-registration-json-rate-limit-pepper",
+    SESSION_IDEMPOTENCY_ENCRYPTION_KEY: ENCRYPTION_KEY,
+    DB: db,
+  };
+  const url = "https://tik-tok-reader-membership-staging.rxxsk8.workers.dev/v1/devices/register/complete";
+  const duplicateTop = new Request(url, {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: '{"bootstrapCredential":"' + "A".repeat(43) + '","bootstrapCredential":"' + "B".repeat(43) + '"}',
+  });
+  assert.equal((await worker.fetch(duplicateTop, env)).status, 400);
+
+  const duplicateNested = new Request(url, {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: '{"bootstrapCredential":"' + "A".repeat(43) + '","challengeId":"00000000-0000-4000-8000-000000000001",' +
+      '"challenge":"' + "C".repeat(43) + '","publicKey":{"kty":"EC","crv":"P-256","x":"' + "D".repeat(43) +
+      '","y":"' + "E".repeat(43) + '","x":"' + "F".repeat(43) + '"},"platform":"ANDROID","label":"Phone",' +
+      '"appVersion":"1.0.0","timestamp":1800000000,"idempotencyKey":"' + Buffer.alloc(16, 1).toString("base64url") +
+      '","signature":"' + "G".repeat(86) + '"}',
+  });
+  assert.equal((await worker.fetch(duplicateNested, env)).status, 400);
 });
