@@ -1315,3 +1315,21 @@ La prueba recorre el contrato completo:
 **CI del commit `86fd971e97c0f20a5016c0ed4ecf4342d4d53a77`:** TypeScript strict SUCCESS, 77/77 pruebas SUCCESS y validación de las cinco migraciones/32 tablas SUCCESS. Se añadió también una prueba que rechaza claves JSON duplicadas aunque una de ellas use escapes Unicode, evitando ambigüedades en el parser del cuerpo firmado.
 
 La prueba demuestra el flujo de handler + servicios + SQLite, pero no ejecuta el Worker en Cloudflare ni sustituye una prueba de integración en D1 remoto. El feature flag sigue desactivado y no se ha desplegado el endpoint.
+
+
+### 26.11 Pruebas de revocación concurrente durante la rotación
+
+Se añadieron pruebas de integración SQLite para cubrir dos carreras de seguridad inmediatamente antes de la transacción atómica de renovación:
+
+- Revocación de la clave pública activa del dispositivo después de reservar la solicitud idempotente y antes de iniciar la rotación.
+- Suspensión de la cuenta en ese mismo intervalo.
+
+En ambos escenarios, las condiciones SQL de la transacción impiden consumir la generación anterior, insertar una generación sucesora o devolver credenciales nuevas. La solicitud idempotente queda marcada como fallida y la operación falla cerrada. Estas pruebas complementan la comprobación anterior de revocación de clave entre la verificación ECDSA y la reserva del nonce.
+
+Validación CI del commit `363caef5e7353bdb921cb11fb303216f7f62d774`:
+- TypeScript strict check: SUCCESS.
+- Suite backend: 83/83 pruebas, 0 fallidas, 0 omitidas.
+- Migraciones: 5 validadas; 32 tablas requeridas.
+- Restricciones SQL de seguridad verificadas: SUCCESS.
+
+La integración usa SQLite local con las migraciones reales del repositorio y el Worker de prueba; no equivale a una validación de Cloudflare D1 en producción. No se desplegó el Worker ni se aplicaron migraciones remotas. El endpoint de refresh continúa sujeto a su feature flag.
