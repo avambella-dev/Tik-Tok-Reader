@@ -8,7 +8,7 @@ ALTER TABLE recovery_codes
 
 CREATE TABLE IF NOT EXISTS account_recovery_events (
   event_id TEXT PRIMARY KEY NOT NULL,
-  recovery_id TEXT NOT NULL REFERENCES account_recoveries(recovery_id) ON DELETE RESTRICT,
+  recovery_id TEXT NOT NULL,
   event_type TEXT NOT NULL CHECK (event_type IN ('CREATED', 'STATUS_CHANGED')),
   from_status TEXT,
   to_status TEXT NOT NULL CHECK (to_status IN (
@@ -122,7 +122,7 @@ BEGIN
     END,
     NEW.reviewed_by_account_id,
     NEW.reason_code,
-    COALESCE(NEW.completed_at, NEW.cancelled_at, NEW.wait_until, NEW.requested_at)
+    unixepoch()
   );
 END;
 
@@ -149,10 +149,4 @@ WHEN NEW.id <> OLD.id
   OR (OLD.invalidated_at IS NOT NULL AND NEW.invalidated_at IS NOT OLD.invalidated_at)
 BEGIN
   SELECT RAISE(ABORT, 'recovery_code_verifier_immutable');
-END;
-
-CREATE TRIGGER IF NOT EXISTS trg_recovery_code_no_delete
-BEFORE DELETE ON recovery_codes
-BEGIN
-  SELECT RAISE(ABORT, 'recovery_code_history_immutable');
 END;
