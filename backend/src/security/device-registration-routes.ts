@@ -60,9 +60,9 @@ async function readBody(request: Request): Promise<string | null> {
 function keyCount(source: string, key: string): number {
   return (source.match(new RegExp('"' + key + '"\\s*:', "g")) ?? []).length;
 }
-async function parseObject(request: Request, expected: string[]): Promise<Record<string, unknown> | null> {
+async function parseObject(request: Request, expected: string[], nestedKeys: string[] = []): Promise<Record<string, unknown> | null> {
   const source = await readBody(request);
-  if (!source || source.includes("\\") || expected.some(key => keyCount(source, key) !== 1)) return null;
+  if (!source || source.includes("\\") || [...expected, ...nestedKeys].some(key => keyCount(source, key) !== 1)) return null;
   try {
     const parsed: unknown = JSON.parse(source);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
@@ -97,8 +97,10 @@ function errorResponse(error: unknown, requestId: string): Response {
     const status = error.code === "INVALID_INPUT" ? 400 :
       error.code === "INVALID_PROOF" ? 401 :
       error.code === "DEVICE_LIMIT_REACHED" || error.code === "IDEMPOTENCY_CONFLICT" ? 409 :
+      error.code === "REGISTRATION_RATE_LIMITED" ? 429 :
       error.code === "BOOTSTRAP_NOT_AVAILABLE" || error.code === "CHALLENGE_NOT_AVAILABLE" ? 409 : 503;
-    return fail(error.code, "No fue posible completar el registro del dispositivo.", status, requestId);
+    return fail(error.code, "No fue posible completar el registro del dispositivo.", status, requestId,
+      error.code === "REGISTRATION_RATE_LIMITED" ? 3600 : undefined);
   }
   return fail("SERVICE_UNAVAILABLE", "El registro no está disponible temporalmente.", 503, requestId);
 }
@@ -131,7 +133,7 @@ export async function handleDeviceRegistrationRoute(
     }
     const keys = ["bootstrapCredential", "challengeId", "challenge", "publicKey", "platform",
       "label", "appVersion", "timestamp", "idempotencyKey", "signature"];
-    const body = await parseObject(request, keys);
+    const body = await parseObject(request, keys, ["crv", "kty", "x", "y"]);
     if (!body || typeof body.bootstrapCredential !== "string" || !TOKEN.test(body.bootstrapCredential) ||
         typeof body.challengeId !== "string" || !UUID.test(body.challengeId) ||
         typeof body.challenge !== "string" || !TOKEN.test(body.challenge) ||
