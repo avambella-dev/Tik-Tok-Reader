@@ -79,7 +79,7 @@ async function revokeDevice(
   if (target.status === "REVOKED" || target.revoked_at !== null) return { revoked: false, deviceId: targetId };
 
   const statements = [
-    db.prepare("UPDATE devices SET status='REVOKED',revoked_at=? WHERE id=? AND account_id=? AND status='ACTIVE' AND revoked_at IS NULL")
+    db.prepare("UPDATE devices SET status='REVOKED',revoked_at=? WHERE id=? AND account_id=? AND status<>'REVOKED' AND revoked_at IS NULL")
       .bind(now, targetId, accountId),
     db.prepare("UPDATE device_key_history SET status='REVOKED',revoked_at=? WHERE device_id=? AND status<>'REVOKED' " +
       "AND EXISTS (SELECT 1 FROM devices WHERE id=? AND account_id=? AND status='REVOKED' AND revoked_at=?)")
