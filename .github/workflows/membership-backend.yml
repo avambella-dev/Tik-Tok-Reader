@@ -43,5 +43,8 @@ jobs:
       - name: TypeScript strict check
         run: npm run typecheck
 
-      - name: Validate D1 migrations
+      - name: Run access policy and lease tests
+        run: npm test
+
+      - name: Validate D1 migrations and constraints
         run: python3 scripts/check_migrations.py
