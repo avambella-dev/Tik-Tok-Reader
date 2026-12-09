@@ -19,7 +19,7 @@ export type DeviceRateLimitResult =
 
 const WINDOW_SECONDS = 60;
 const DEFAULT_LIMIT_PER_MINUTE = 10;
-const OPERATION_LIMITS: Readonly<Record<string, number>> = { 'membership-lease': 6 };
+const OPERATION_LIMITS: Readonly<Record<string, number>> = { 'membership-lease': 6, 'recovery-code-issue': 3 };
 
 async function bucketFor(deviceId: string, pepper: string, operation: string): Promise<string> {
   const key = await crypto.subtle.importKey(
