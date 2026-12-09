@@ -1,0 +1,226 @@
+/**
+ * Account-recovery lifecycle transitions.
+ *
+ * This service is internal-only. Callers must supply an account identity that
+ * has already been verified by Discord reauthentication or a consumed recovery
+ * code. No public route is enabled by this module.
+ */
+export interface RecoveryLifecycleStatement {
+  bind(...values: unknown[]): RecoveryLifecycleStatement;
+  first<T = Record<string, unknown>>(): Promise<T | null>;
+}
+
+export interface RecoveryLifecycleDatabase {
+  prepare(query: string): RecoveryLifecycleStatement;
+  batch(
+    statements: RecoveryLifecycleStatement[],
+  ): Promise<{ success?: boolean; meta?: { changes?: number } }[]>;
+}
+
+export type RecoveryRiskLevel = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+export type RecoveryVerificationMethod = "DISCORD_REAUTH" | "RECOVERY_CODE";
+
+export interface StartRecoveryInput {
+  accountId: string;
+  oldDeviceId: string;
+  verificationMethod: RecoveryVerificationMethod;
+  riskLevel: RecoveryRiskLevel;
+  reasonCode: string;
+}
+
+export interface StartedRecovery {
+  recoveryId: string;
+  status: "PENDING_WAIT" | "MANUAL_REVIEW" | "FROZEN";
+  requestedAt: number;
+  waitUntil: number | null;
+}
+
+export class RecoveryLifecycleError extends Error {
+  constructor(readonly code:
+    | "INVALID_INPUT"
+    | "RECOVERY_NOT_AVAILABLE"
+    | "RECOVERY_ALREADY_ACTIVE"
+    | "RECOVERY_START_FAILED") {
+    super(code);
+    this.name = "RecoveryLifecycleError";
+  }
+}
+
+const ACTIVE_RECOVERY_STATES = [
+  "REQUESTED", "IDENTITY_VERIFICATION", "PENDING_WAIT",
+  "MANUAL_REVIEW", "APPROVED", "FROZEN",
+] as const;
+const DAY_SECONDS = 86_400;
+
+function base64Url(bytes: Uint8Array): string {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const buffer = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(buffer).set(bytes);
+  return buffer;
+}
+
+async function digestPayload(value: string): Promise<string> {
+  const bytes = new TextEncoder().encode(value);
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", toArrayBuffer(bytes)));
+  return base64Url(digest);
+}
+
+function validateInput(input: StartRecoveryInput, nowSeconds: number): void {
+  if (!Number.isSafeInteger(nowSeconds) || nowSeconds <= 0 ||
+      typeof input.accountId !== "string" || input.accountId.length < 1 || input.accountId.length > 128 ||
+      typeof input.oldDeviceId !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.oldDeviceId) ||
+      !["DISCORD_REAUTH", "RECOVERY_CODE"].includes(input.verificationMethod) ||
+      !["LOW", "MEDIUM", "HIGH", "CRITICAL"].includes(input.riskLevel) ||
+      typeof input.reasonCode !== "string" || !/^[A-Z][A-Z0-9_]{2,63}$/.test(input.reasonCode)) {
+    throw new RecoveryLifecycleError("INVALID_INPUT");
+  }
+}
+
+function targetStatus(risk: RecoveryRiskLevel): StartedRecovery["status"] {
+  if (risk === "HIGH") return "MANUAL_REVIEW";
+  if (risk === "CRITICAL") return "FROZEN";
+  return "PENDING_WAIT";
+}
+
+/**
+ * Starts recovery only for an active account and one of its active devices.
+ * The old device, keys, sessions and leases are restricted/revoked atomically.
+ * Low/medium risk enters the mandatory 24-hour wait; high risk goes to manual
+ * review and critical risk is frozen. Notifications are queued, not delivered.
+ */
+export async function startAccountRecovery(
+  database: RecoveryLifecycleDatabase,
+  input: StartRecoveryInput,
+  nowSeconds = Math.floor(Date.now() / 1000),
+): Promise<StartedRecovery> {
+  validateInput(input, nowSeconds);
+  const recoveryId = crypto.randomUUID();
+  const status = targetStatus(input.riskLevel);
+  const waitUntil = status === "PENDING_WAIT" ? nowSeconds + DAY_SECONDS : null;
+  const notificationId = crypto.randomUUID();
+  const outboxId = crypto.randomUUID();
+  const auditId = crypto.randomUUID();
+  const payloadDigest = await digestPayload(JSON.stringify({
+    event: "ACCOUNT_RECOVERY_STARTED",
+    recoveryId,
+    accountId: input.accountId,
+    status,
+    requestedAt: nowSeconds,
+  }));
+
+  const statements = [
+    database.prepare(
+      `INSERT INTO account_recoveries
+        (recovery_id, account_id, requested_at, status, reason_code,
+         old_device_id, new_device_id, verification_method, wait_until,
+         risk_level, reviewed_by_account_id, completed_at, cancelled_at)
+       SELECT ?, a.id, ?, 'REQUESTED', ?, d.id, NULL, ?, NULL, ?, NULL, NULL, NULL
+         FROM accounts a
+         JOIN devices d ON d.account_id = a.id
+        WHERE a.id = ? AND a.status = 'ACTIVE'
+          AND d.id = ? AND d.status = 'ACTIVE'
+          AND NOT EXISTS (
+            SELECT 1 FROM account_recoveries r
+             WHERE r.account_id = a.id AND r.status IN (
+               'REQUESTED', 'IDENTITY_VERIFICATION', 'PENDING_WAIT',
+               'MANUAL_REVIEW', 'APPROVED', 'FROZEN'
+             )
+          )`,
+    ).bind(
+      recoveryId, nowSeconds, input.reasonCode, input.verificationMethod,
+      input.riskLevel, input.accountId, input.oldDeviceId,
+    ),
+    database.prepare(
+      `UPDATE account_recoveries
+          SET status = ?, wait_until = ?
+        WHERE recovery_id = ? AND account_id = ? AND status = 'REQUESTED'`,
+    ).bind(status, waitUntil, recoveryId, input.accountId),
+    database.prepare(
+      `UPDATE devices SET status = 'PENDING_RECOVERY'
+        WHERE id = ? AND account_id = ? AND status = 'ACTIVE'
+          AND EXISTS (
+            SELECT 1 FROM account_recoveries
+             WHERE recovery_id = ? AND account_id = ? AND status = ?
+          )`,
+    ).bind(input.oldDeviceId, input.accountId, recoveryId, input.accountId, status),
+    database.prepare(
+      `UPDATE device_key_history SET status = 'REVOKED', revoked_at = ?
+        WHERE device_id = ? AND status = 'ACTIVE'
+          AND EXISTS (SELECT 1 FROM account_recoveries WHERE recovery_id = ? AND status = ?)`,
+    ).bind(nowSeconds, input.oldDeviceId, recoveryId, status),
+    database.prepare(
+      `UPDATE auth_sessions SET revoked_at = ?, revocation_reason = 'ACCOUNT_RECOVERY'
+        WHERE account_id = ? AND device_id = ? AND revoked_at IS NULL
+          AND EXISTS (SELECT 1 FROM account_recoveries WHERE recovery_id = ? AND status = ?)`,
+    ).bind(nowSeconds, input.accountId, input.oldDeviceId, recoveryId, status),
+    database.prepare(
+      `UPDATE session_families SET revoked_at = ?, revocation_reason = 'ACCOUNT_RECOVERY'
+        WHERE account_id = ? AND device_id = ? AND revoked_at IS NULL
+          AND EXISTS (SELECT 1 FROM account_recoveries WHERE recovery_id = ? AND status = ?)`,
+    ).bind(nowSeconds, input.accountId, input.oldDeviceId, recoveryId, status),
+    database.prepare(
+      `UPDATE lease_issuance_records SET revoked_at = ?
+        WHERE account_id = ? AND device_id = ? AND revoked_at IS NULL
+          AND EXISTS (SELECT 1 FROM account_recoveries WHERE recovery_id = ? AND status = ?)`,
+    ).bind(nowSeconds, input.accountId, input.oldDeviceId, recoveryId, status),
+    database.prepare(
+      `INSERT INTO recovery_notifications
+        (id, recovery_id, channel, notification_type, status, created_at, sent_at, provider_reference)
+       SELECT ?, recovery_id, 'SECURITY_INBOX', 'ACCOUNT_RECOVERY_STARTED',
+              'PENDING', ?, NULL, NULL
+         FROM account_recoveries WHERE recovery_id = ? AND status = ?`,
+    ).bind(notificationId, nowSeconds, recoveryId, status),
+    database.prepare(
+      `INSERT INTO security_event_outbox
+        (id, event_type, aggregate_id, payload_digest, created_at, published_at, attempts)
+       SELECT ?, 'ACCOUNT_RECOVERY_STARTED', recovery_id, ?, ?, NULL, 0
+         FROM account_recoveries WHERE recovery_id = ? AND status = ?`,
+    ).bind(outboxId, payloadDigest, nowSeconds, recoveryId, status),
+    database.prepare(
+      `INSERT INTO audit_events
+        (id, actor_type, actor_id, target_account_id, action, result,
+         reason_code, correlation_id, created_at, metadata_json)
+       SELECT ?, 'SYSTEM', NULL, account_id, 'ACCOUNT_RECOVERY_STARTED', 'SUCCESS',
+              ?, recovery_id, ?, ?
+         FROM account_recoveries WHERE recovery_id = ? AND status = ?`,
+    ).bind(
+      auditId, input.reasonCode, nowSeconds,
+      JSON.stringify({
+        oldDeviceId: input.oldDeviceId,
+        verificationMethod: input.verificationMethod,
+        riskLevel: input.riskLevel,
+        status,
+        waitUntil,
+      }),
+      recoveryId, status,
+    ),
+  ];
+
+  let results: { success?: boolean; meta?: { changes?: number } }[];
+  try {
+    results = await database.batch(statements);
+  } catch {
+    const active = await database.prepare(
+      `SELECT recovery_id FROM account_recoveries
+        WHERE account_id = ? AND status IN (${ACTIVE_RECOVERY_STATES.map(() => "?").join(",")})
+        LIMIT 1`,
+    ).bind(input.accountId, ...ACTIVE_RECOVERY_STATES).first<{ recovery_id: string }>();
+    if (active) throw new RecoveryLifecycleError("RECOVERY_ALREADY_ACTIVE");
+    throw new RecoveryLifecycleError("RECOVERY_START_FAILED");
+  }
+
+  const requiredChanges = [0, 1, 2, 7, 8, 9];
+  if (!Array.isArray(results) || results.length !== statements.length ||
+      results.some(result => result?.success === false) ||
+      requiredChanges.some(index => results[index]?.meta?.changes !== 1)) {
+    throw new RecoveryLifecycleError("RECOVERY_NOT_AVAILABLE");
+  }
+
+  return { recoveryId, status, requestedAt: nowSeconds, waitUntil };
+}
