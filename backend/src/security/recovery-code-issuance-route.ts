@@ -157,7 +157,7 @@ export async function handleRecoveryCodeIssuanceRoute(
       return fail("REAUTHENTICATION_REQUIRED", "Vuelve a iniciar sesión para confirmar la emisión de códigos.", 403, requestId);
     }
     const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
-    if (!await consumeBucket(env.DB, env.DEVICE_RATE_LIMIT_PEPPER, "account", session.accountId, 2, 86_400, now) ||
+    if (!await consumeBucket(env.DB, env.DEVICE_RATE_LIMIT_PEPPER, "account", session.accountId, 2, 60, now) ||
         !await consumeBucket(env.DB, env.DEVICE_RATE_LIMIT_PEPPER, "ip", ip, 5, 60, now)) {
       return fail("RATE_LIMITED", "Se alcanzó el límite de emisión. Inténtalo más tarde.", 429, requestId, 60);
     }
