@@ -1263,3 +1263,16 @@ Se incorporó `backend/src/security/session-refresh-route.ts` y se conectó desd
 - La CI del commit `fcafd81a198692cea1d1cfc50b29e871caae8bd3` completó TypeScript strict check, 71 pruebas y validación de 4 migraciones/32 tablas: SUCCESS.
 - Las pruebas HTTP cubren compuerta deshabilitada, content type, JSON duplicado/extra, cuerpo sobredimensionado y ausencia de encabezados firmados.
 - Esta CI no equivale a una prueba de integración contra el Worker desplegado ni contra una instancia D1 remota. No se ha autorizado ni realizado despliegue ni migración remota.
+
+
+### 26.8 Higiene de anti-replay y deduplicación de incidentes
+
+Se reforzó la retención de anti-replay y el control de alertas repetidas:
+
+- Antes de reservar un nonce nuevo, el servicio elimina de `used_nonces` únicamente las filas expiradas del mismo dispositivo. La eliminación y la reserva fallan de forma cerrada si D1 no responde.
+- Se añadió `backend/migrations/0005_security_incident_deduplication.sql`, con `dedupe_key` y un índice único parcial para incidentes que usan esa clave.
+- El replay de refresh usa una clave estable por familia (`SESSION_REFRESH_REPLAY:<family_id>`). Una familia revocada produce como máximo un incidente HIGH, aunque existan intentos concurrentes de reutilización.
+- Los eventos de auditoría se mantienen por intento para conservar trazabilidad; la deduplicación aplica al incidente operativo, no elimina evidencia.
+- La migración es aditiva y está en el repositorio; no se ha aplicado a D1 remoto.
+
+**CI del commit `65514212d11f47118b0af48c101ff282c1e31e49`:** TypeScript strict SUCCESS, 71/71 pruebas SUCCESS y validador SQLite SUCCESS para las cinco migraciones y 32 tablas requeridas, incluida la unicidad de la clave de deduplicación.
