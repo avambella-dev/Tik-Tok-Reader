@@ -127,6 +127,10 @@ test("signed active device and live session receive ten one-time codes; only HMA
   assert.equal(regenerated.codes.length, 10);
   assert.equal(db.raw.prepare("SELECT COUNT(*) AS n FROM recovery_codes WHERE account_id=? AND invalidated_at IS NOT NULL").get(accountId).n, 10);
   assert.equal(db.raw.prepare("SELECT COUNT(*) AS n FROM recovery_codes WHERE account_id=? AND invalidated_at IS NULL").get(accountId).n, 10);
+  const thirdRequest = await signedRequest(device, session.accessToken, 3);
+  const thirdResponse = await worker.fetch(thirdRequest, env(db));
+  assert.equal(thirdResponse.status, 429, await thirdResponse.clone().text());
+  assert.equal(db.raw.prepare("SELECT COUNT(*) AS n FROM recovery_codes WHERE account_id=?").get(accountId).n, 20);
 });
 
 test("invalid or missing session cannot issue codes", async t => {
