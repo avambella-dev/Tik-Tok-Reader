@@ -1302,7 +1302,7 @@ Se añadió `backend/tests/refresh-rotation-sqlite.test.cjs`. Esta prueba aplica
 
 ### 26.10 Prueba end-to-end del endpoint firmado
 
-Se amplió `refresh-rotation-sqlite.test.cjs` para ejecutar `handleSessionRefresh` contra SQLite migrado, generando una identidad ECDSA P-256 real para el dispositivo de prueba.
+Se amplió `refresh-rotation-sqlite.test.cjs` para ejecutar el `fetch` del Worker exportado desde `backend/src/index.ts` contra SQLite migrado, generando una identidad ECDSA P-256 real para el dispositivo de prueba. Esto comprueba también el enrutamiento superior y no solo el handler aislado.
 
 La prueba recorre el contrato completo:
 - Firma del cuerpo raw, método, ruta, timestamp, nonce, request ID y device ID.
@@ -1312,6 +1312,6 @@ La prueba recorre el contrato completo:
 - Reintento con el mismo cuerpo y clave de idempotencia, pero nueva firma/nonce/request ID: respuesta idéntica marcada como replay idempotente.
 - Reutilización del refresh anterior con clave idempotente diferente: HTTP 401, revocación de familia e incidente único.
 
-**CI del commit `095b8c53a217330f33583ec66b9830eb61c24635`:** TypeScript strict SUCCESS, 77/77 pruebas SUCCESS y validación de las cinco migraciones/32 tablas SUCCESS. Se añadió también una prueba que rechaza claves JSON duplicadas aunque una de ellas use escapes Unicode, evitando ambigüedades en el parser del cuerpo firmado.
+**CI del commit `86fd971e97c0f20a5016c0ed4ecf4342d4d53a77`:** TypeScript strict SUCCESS, 77/77 pruebas SUCCESS y validación de las cinco migraciones/32 tablas SUCCESS. Se añadió también una prueba que rechaza claves JSON duplicadas aunque una de ellas use escapes Unicode, evitando ambigüedades en el parser del cuerpo firmado.
 
 La prueba demuestra el flujo de handler + servicios + SQLite, pero no ejecuta el Worker en Cloudflare ni sustituye una prueba de integración en D1 remoto. El feature flag sigue desactivado y no se ha desplegado el endpoint.
