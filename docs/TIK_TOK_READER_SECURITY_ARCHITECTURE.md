@@ -1744,3 +1744,25 @@ Se implementó el flujo backend de rotación de clave para una instalación ya r
 - No se aplicó la migración 0009 a D1 remoto, no se desplegó Worker y no se activó el feature flag.
 - No se modificó Android ni main. El flujo está implementado y validado en CI, pero todavía no está disponible para dispositivos reales.
 - Antes de habilitarlo: integrar generación/persistencia K2 en Android Keystore, confirmar almacenamiento durable de K2 antes del envío, ejecutar pruebas de caída/reintento en cliente real y revisar el comportamiento con el Worker Staging desplegado bajo autorización expresa.
+
+
+### 26.23 Integridad del ciclo de recuperación (migración de esquema)
+
+Se añadió `0010_recovery_lifecycle_integrity.sql` como endurecimiento de base de datos. Esta entrega es **solo de esquema**: no activa endpoints de recuperación ni permite todavía recuperar una cuenta desde la aplicación.
+
+**Controles añadidos**
+- `account_recovery_events` conserva un historial append-only de creación y cambios de estado. La tabla no depende de una FK hacia la fila mutable de recuperación para que la evidencia pueda sobrevivir a la eliminación de datos operativos de la cuenta; el identificador de recuperación es seudónimo y no contiene credenciales.
+- Una recuperación nueva debe comenzar en `REQUESTED`. Los cambios posteriores se restringen a transiciones explícitas; los estados terminales no pueden reabrirse.
+- `PENDING_WAIT` exige una fecha `wait_until` al menos 24 horas posterior a `requested_at`, y no puede iniciarse para una cuenta que no esté `ACTIVE`. El servicio futuro también deberá comprobar el reloj del servidor al aprobar o completar; la restricción de esquema por sí sola no sustituye esa validación.
+- Una vez fijada, la fecha de espera no puede ampliarse, acortarse ni borrarse. La identidad de la recuperación y el dispositivo perdido tampoco pueden sustituirse durante el proceso.
+- Los códigos de recuperación incorporan `verifier_key_version` para permitir rotación controlada del secreto HMAC sin almacenar el código en claro. Hash, cuenta, fecha de creación y versión del verificador son inmutables; el uso y la invalidación solo pueden avanzar.
+- La migración conserva la posibilidad de eliminación/cascada de los datos operativos de una cuenta; los eventos de recuperación permanecen como evidencia mínima seudónima.
+
+**Pendiente de implementación**
+- Servicio y endpoints autenticados para iniciar, consultar y cancelar recuperación.
+- Verificación Discord de la identidad ya vinculada o validación de un código TTR; ningún código evita la espera de 24 horas.
+- Suspensión del dispositivo perdido, revocación de sesiones y leases, registro del nuevo dispositivo como `PENDING_RECOVERY`, y finalización atómica después del plazo.
+- Generación y regeneración de 10 códigos aleatorios de 128 bits, presentación una sola vez, HMAC con versión de clave, uso único, rate limit y notificaciones de seguridad.
+- Pruebas SQLite de todas las transiciones, carrera entre cancelación y finalización, abuso, reloj, rollback y conservación de auditoría.
+
+**Estado operativo:** la migración 0010 está versionada en `login-acceso`; no se ha aplicado a D1 remoto, no se ha desplegado Worker, no se han habilitado endpoints y no se han modificado archivos Android ni `main`. No considerar la recuperación funcional hasta implementar el servicio, rutas y pruebas.
