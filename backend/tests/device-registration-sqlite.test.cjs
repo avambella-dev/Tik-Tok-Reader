@@ -270,7 +270,8 @@ test("Worker staging routes complete a signed registration end-to-end and reject
     body: JSON.stringify(input),
   });
   const completeResponse = await worker.fetch(completeRequest, env);
-  assert.equal(completeResponse.status, 201);
+  const completeBody = await completeResponse.clone().json();
+  assert.equal(completeResponse.status, 201, JSON.stringify(completeBody));
   const completed = await completeResponse.json();
   assert.match(completed.deviceId, /^[0-9a-f-]{36}$/i);
   assert.match(completed.accessToken, /^[A-Za-z0-9_-]{43}$/);
