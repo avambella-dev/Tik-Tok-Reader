@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate D1-compatible SQL migrations against an in-memory SQLite database."""
+"""Validate D1-compatible SQL migrations and critical constraints in SQLite."""
 
 from pathlib import Path
 import sqlite3
@@ -35,18 +35,33 @@ required = {
     "memberships",
     "membership_permissions",
     "devices",
+    "device_key_history",
+    "device_challenges",
     "auth_sessions",
+    "session_families",
+    "refresh_rotation_requests",
+    "used_nonces",
+    "idempotency_records",
     "invitations",
     "guest_relationships",
     "guest_replacement_periods",
     "recovery_codes",
+    "account_recoveries",
+    "recovery_notifications",
+    "membership_policy_versions",
+    "lease_issuance_records",
+    "signing_key_registry",
     "provider_events",
+    "oauth_transactions",
+    "oauth_rate_limits",
     "audit_events",
     "admin_role_assignments",
     "admin_action_approvals",
+    "admin_safe_mode",
     "security_incidents",
-    "oauth_transactions",
-    "oauth_rate_limits",
+    "security_event_outbox",
+    "account_deletion_requests",
+    "data_erasure_jobs",
 }
 missing = required - tables
 if missing:
@@ -75,9 +90,20 @@ def insert_account(account_id, ttr_id):
     )
 
 
+def insert_device(device_id, account_id):
+    connection.execute(
+        """INSERT INTO devices
+           (id, account_id, public_key_jwk, key_thumbprint, platform,
+            linked_at, last_seen_at)
+           VALUES (?, ?, '{}', ?, 'ANDROID', 1, 1)""",
+        (device_id, account_id, f"thumb-{device_id}"),
+    )
+
+
 insert_account("acct-owner", "TTR-OWNER01")
 insert_account("acct-guest-a", "TTR-GUEST001")
 insert_account("acct-guest-b", "TTR-GUEST002")
+insert_account("acct-guest-c", "TTR-GUEST003")
 insert_account("acct-principal-b", "TTR-PRINCIPAL2")
 
 # These checks run only against the in-memory SQLite database.
@@ -106,34 +132,73 @@ expect_constraint_failure(
        VALUES ('identity-2', 'acct-guest-a', 'DISCORD', 'discord-user-1', 1, 1)""",
 )
 
+# A principal may have two active guests, but not a third.
 connection.execute(
     """INSERT INTO guest_relationships
        (id, principal_account_id, guest_account_id, status, activated_at)
        VALUES ('guest-rel-1', 'acct-owner', 'acct-guest-a', 'ACTIVE', 1)"""
 )
-expect_constraint_failure(
-    "principal cannot have two active guests",
+connection.execute(
     """INSERT INTO guest_relationships
        (id, principal_account_id, guest_account_id, status, activated_at)
-       VALUES ('guest-rel-2', 'acct-owner', 'acct-guest-b', 'ACTIVE', 1)""",
+       VALUES ('guest-rel-2', 'acct-owner', 'acct-guest-b', 'ACTIVE', 1)"""
+)
+expect_constraint_failure(
+    "principal cannot have more than two active guests",
+    """INSERT INTO guest_relationships
+       (id, principal_account_id, guest_account_id, status, activated_at)
+       VALUES ('guest-rel-3', 'acct-owner', 'acct-guest-c', 'ACTIVE', 1)""",
 )
 expect_constraint_failure(
     "guest cannot belong to two active principals",
     """INSERT INTO guest_relationships
        (id, principal_account_id, guest_account_id, status, activated_at)
-       VALUES ('guest-rel-3', 'acct-principal-b', 'acct-guest-a', 'ACTIVE', 1)""",
+       VALUES ('guest-rel-4', 'acct-principal-b', 'acct-guest-a', 'ACTIVE', 1)""",
 )
 
+# A principal may have two pending invitations, but not a third.
 connection.execute(
     """INSERT INTO invitations
        (id, principal_account_id, invitee_ttr_id, token_hash, status, created_at, expires_at)
-       VALUES ('invite-1', 'acct-owner', 'TTR-GUEST002', 'hash-1', 'PENDING', 1, 2)"""
+       VALUES ('invite-1', 'acct-owner', 'TTR-INVITEE001', 'hash-1', 'PENDING', 1, 2)"""
 )
-expect_constraint_failure(
-    "principal cannot have two pending invitations",
+connection.execute(
     """INSERT INTO invitations
        (id, principal_account_id, invitee_ttr_id, token_hash, status, created_at, expires_at)
-       VALUES ('invite-2', 'acct-owner', 'TTR-OTHER001', 'hash-2', 'PENDING', 1, 2)""",
+       VALUES ('invite-2', 'acct-owner', 'TTR-INVITEE002', 'hash-2', 'PENDING', 1, 2)"""
+)
+expect_constraint_failure(
+    "principal cannot have more than two pending invitations",
+    """INSERT INTO invitations
+       (id, principal_account_id, invitee_ttr_id, token_hash, status, created_at, expires_at)
+       VALUES ('invite-3', 'acct-owner', 'TTR-INVITEE003', 'hash-3', 'PENDING', 1, 2)""",
+)
+
+# Device cap: two active installations are allowed, a third is rejected.
+insert_device("device-1", "acct-owner")
+insert_device("device-2", "acct-owner")
+expect_constraint_failure(
+    "account cannot have more than two active devices",
+    """INSERT INTO devices
+       (id, account_id, public_key_jwk, key_thumbprint, platform, linked_at, last_seen_at)
+       VALUES ('device-3', 'acct-owner', '{}', 'thumb-device-3', 'ANDROID', 1, 1)""",
+)
+
+# Session family generations must be unique.
+connection.execute(
+    """INSERT INTO auth_sessions
+       (id, account_id, device_id, refresh_token_hash, created_at,
+        expires_at, last_rotated_at, family_id, generation, absolute_expires_at)
+       VALUES ('session-1', 'acct-owner', 'device-1', 'refresh-hash-1',
+               1, 100, 1, 'family-1', 0, 100)"""
+)
+expect_constraint_failure(
+    "session family cannot contain duplicate generations",
+    """INSERT INTO auth_sessions
+       (id, account_id, device_id, refresh_token_hash, created_at,
+        expires_at, last_rotated_at, family_id, generation, absolute_expires_at)
+       VALUES ('session-2', 'acct-owner', 'device-1', 'refresh-hash-2',
+               1, 100, 1, 'family-1', 0, 100)""",
 )
 
 connection.execute(
