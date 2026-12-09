@@ -45,6 +45,8 @@ required = {
     "admin_role_assignments",
     "admin_action_approvals",
     "security_incidents",
+    "oauth_transactions",
+    "oauth_rate_limits",
 }
 missing = required - tables
 if missing:
