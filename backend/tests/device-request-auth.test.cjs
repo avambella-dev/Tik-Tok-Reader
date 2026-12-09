@@ -24,8 +24,8 @@ function makeDb(publicJwk, active = true) {
       return {
         bind(...args) { values = args; return this; },
         async first() {
-          if (query.includes("FROM devices d") && query.includes("device_key_history")) {
-            return active ? {
+          if (query.includes("SELECT d.id AS device_id")) {
+            return state.keyActive ? {
               device_id: "device-registered",
               public_key_jwk: JSON.stringify(publicJwk),
               key_thumbprint: "registered-key-thumbprint-0001",
