@@ -4,7 +4,7 @@ Este documento registra la preparación de infraestructura. La existencia de rec
 
 ## Estado actual
 
-**Actualización de implementación (rama `login-acceso`):** el callback Discord, las rutas nativas `POST /v1/auth/native/start|status|finalize|cancel` y las rutas `POST /v1/devices/register/challenge|complete` están conectados en el código y cubiertos por CI. El registro verifica proof-of-possession ECDSA P-256, consume bootstrap/challenge y crea device + primera sesión dentro de un único D1 batch. Estas rutas solo responden en el hostname exacto Staging con `APP_ENV=staging` y los secretos/bindings requeridos. El refresh continúa cerrado por defecto y exige `SESSION_REFRESH_ENDPOINT_ENABLED=true`. Ninguna de estas versiones de código se ha desplegado.
+**Actualización de implementación (rama `login-acceso`):** el callback Discord, las rutas nativas, el registro de dispositivo y `POST /v1/membership/lease` están conectados en el código y cubiertos por CI. El lease requiere access token, solicitud ECDSA P-256 firmada por el dispositivo, nonce de un solo uso, membresía vigente en D1 y una clave ES256 registrada y firmada por la raíz offline. Las rutas son Staging-only y no se han desplegado. La emisión de lease seguirá cerrada hasta generar/configurar claves y registrar la clave pública firmada en D1. El refresh continúa cerrado por defecto y exige `SESSION_REFRESH_ENDPOINT_ENABLED=true`.
 
 - Worker Staging creado en Cloudflare: `tik-tok-reader-membership-staging`, disponible en `https://tik-tok-reader-membership-staging.rxxsk8.workers.dev/`. En este momento sigue ejecutando el ejemplo inicial Hello World del panel.
 - D1 Staging creada: `tik-tok-reader-membership-staging`.
@@ -12,7 +12,7 @@ Este documento registra la preparación de infraestructura. La existencia de rec
 - Las migraciones todavía no se han aplicado a la base remota; no crear tablas manualmente desde el panel.
 - Durable Objects: arquitectura prevista; clases y bindings aún no implementados.
 - Discord OAuth Staging: Client ID, Client Secret, Guild ID y Required Role ID están configurados como variables/secretos del entorno según el inventario de infraestructura; callback configurado en `https://tik-tok-reader-membership-staging.rxxsk8.workers.dev/v1/auth/discord/callback`. No incluir aquí valores secretos.
-- Login nativo y registro inicial de dispositivo: endpoints de inicio/polling/finalización/cancelación y challenge/complete están implementados en la rama, pero no desplegados. No se ha integrado todavía el cliente Android Keystore ni se emite Membership Lease.
+- Login nativo, registro inicial de dispositivo y emisión de Membership Lease: servicios/rutas implementados en la rama, pero no desplegados ni habilitados remotamente. CI valida JWS ES256 y la resolución FREE/FULL/GUEST/CUSTOM. No se han generado claves operativas, no existe todavía un registro de clave firmado insertado en D1 remoto y Android aún no verifica/almacena leases.
 - Secretos: ninguno debe añadirse al repositorio, APK o historial de Git.
 
 ## Recursos Staging confirmados
@@ -49,7 +49,7 @@ El Database ID es un identificador de recurso, no un secreto. Los tokens y clave
 
 ### 3. Migraciones D1
 
-El repositorio contiene actualmente las migraciones `0001_initial.sql` a `0007_device_registration_atomicity.sql`. La CI las valida en una base SQLite efímera, incluidas sus restricciones, índices, triggers y tablas de login nativo/registro de dispositivos. La CI backend que validó el servicio y las rutas de registro (run `48251579952`, commit `91357c3651ccf89e2a4d1517e2d0d8b370b10ba9`) terminó SUCCESS: TypeScript strict, 123/123 pruebas y siete migraciones/35 tablas requeridas validadas. Esto no significa que estén aplicadas en D1 remoto. Un commit posterior solo ajustó el comentario del módulo de cifrado; no cambió la lógica ejecutable.
+El repositorio contiene actualmente las migraciones `0001_initial.sql` a `0008_membership_lease_integrity.sql`. La CI las valida en una base SQLite efímera, incluidas restricciones, índices y triggers de sesiones, registro de dispositivos, policy versions, signing key registry y emisión de leases. La última CI backend verificada (run `48252906736`, commit `7ecab2f3b1bb6e260c777fca9f674f1b799a33de`) terminó SUCCESS: TypeScript strict, 134/134 pruebas y ocho migraciones/35 tablas requeridas validadas. Esto no significa que estén aplicadas en D1 remoto.
 
 La migración inicial está en `migrations/0001_initial.sql`. Antes de aplicarla remotamente:
 1. Revisar el SQL y los cambios esperados.
@@ -82,15 +82,17 @@ Agregar Durable Objects cuando sus clases, migraciones de namespace y pruebas es
 - `DISCORD_REQUIRED_ROLE_ID`: ID del rol requerido para completar OAuth (no equivale por sí solo a conceder membresía FULL).
 - `API_PUBLIC_ORIGIN`: origen HTTPS real del Worker.
 - `ANDROID_APP_LINK_HOST`: host HTTPS verificado para App Links.
+- `LEASE_SIGNING_KEY_ID`: identificador `kid` de la clave operativa ES256 activa en Staging.
+- `LEASE_ROOT_PUBLIC_KEY_JWK`: JWK pública P-256 de la raíz offline; es pública, no es secreto y debe coincidir con la raíz incorporada en Android.
 
 **Secretos que solo existirán en Cloudflare Worker Secrets:**
 - `DISCORD_CLIENT_SECRET`: secreto OAuth de la aplicación.
-- `LEASE_SIGNING_PRIVATE_KEY_PEM`: clave privada del backend para firmar leases.
+- `LEASE_SIGNING_PRIVATE_KEY_PEM`: clave privada operativa P-256 en formato PKCS#8 PEM para firmar leases. Nunca es la clave privada raíz.
 - `SESSION_IDEMPOTENCY_ENCRYPTION_KEY`: clave independiente de 32 bytes (Base64URL) para cifrar respuestas idempotentes de refresh y del registro inicial de dispositivo; no reutilizar secretos OAuth ni claves Lease.
 - `DEVICE_RATE_LIMIT_PEPPER`: secreto aleatorio independiente (mínimo 32 bytes) para seudonimizar buckets de rate limit de operaciones de dispositivo y registro por IP; no reutilizar la clave de cifrado de idempotencia.
 - `DISCORD_BOT_TOKEN`: solo si finalmente se elige verificación de roles mediante bot. Si no se usa ese método, no se crea.
 
-Los nombres son un inventario previsto, no una orden para cargar secretos ahora. No declarar secretos como requeridos hasta que el código que los consume esté implementado y probado.
+El código de emisión ya consume `LEASE_SIGNING_PRIVATE_KEY_PEM`, `LEASE_SIGNING_KEY_ID` y `LEASE_ROOT_PUBLIC_KEY_JWK`, pero el endpoint permanece sin disponibilidad operativa hasta que se creen las claves y se registre en D1 la clave pública con root signature válida. `LEASE_ROOT_PUBLIC_KEY_JWK` y `LEASE_SIGNING_KEY_ID` son variables públicas/configuración; solo la clave operativa privada va a Worker Secrets. La clave privada raíz se mantiene offline y nunca se carga en Cloudflare, GitHub Actions o Android.
 
 ### 7. Cargar secretos cuando el Worker y el código estén listos
 
@@ -111,7 +113,18 @@ npx wrangler secret put DISCORD_BOT_TOKEN
 
 **Advertencia:** `wrangler secret put` crea una nueva versión del Worker y puede desplegarla inmediatamente. Por eso no se ejecuta durante esta fase de preparación. Para desarrollo local, copiar el ejemplo a `.dev.vars`, reemplazar los valores en el equipo local y nunca compartir ni confirmar ese archivo.
 
-### 8. Controles antes de cualquier despliegue
+### 8. Cadena de confianza de Membership Lease
+
+1. Generar offline una raíz P-256 y conservar su clave privada en almacenamiento frío, fuera de GitHub/Cloudflare.
+2. Generar una clave operativa P-256 independiente para Staging; exportar su privada PKCS#8 PEM solo para cargarla como Worker Secret.
+3. Firmar con la raíz el registro canónico de la clave pública operativa (environment, kid, ES256, JWK pública, valid_from, valid_until) y cargar la fila en `signing_key_registry` después de aplicar la migración 0008.
+4. Configurar `LEASE_ROOT_PUBLIC_KEY_JWK` y `LEASE_SIGNING_KEY_ID` como variables Staging; cargar `LEASE_SIGNING_PRIVATE_KEY_PEM` como Worker Secret solo durante una ventana de despliegue autorizada.
+5. La raíz pública debe ser la misma que Android incorpora como trust anchor. No copiar la privada raíz al Worker ni al APK.
+6. Rotación: retirar K1 y activar K2 mediante una operación transaccional auditada; no reactivar claves retiradas/revocadas.
+
+No se han generado ni cargado estas claves todavía. No ejecutar comandos `wrangler secret put` en esta fase porque pueden crear una versión/despliegue del Worker.
+
+### 9. Controles antes de cualquier despliegue
 
 - Verificar que el entorno seleccionado sea Staging.
 - Revisar los IDs de cuenta, Worker, D1, Durable Objects, Guild y roles.
@@ -126,7 +139,7 @@ npx wrangler secret put DISCORD_BOT_TOKEN
 Client Secret, Bot Token, Cloudflare API Token, claves privadas, recovery codes, refresh tokens o archivos reales `.dev.vars`/`.env`. Si alguno se expone accidentalmente, revocarlo/rotarlo desde el proveedor.
 
 
-La suite `npm test` incluye `refresh-rotation-sqlite.test.cjs`: aplica las cinco migraciones en SQLite en memoria y prueba rotación, idempotencia, rollback, concurrencia y anti-replay. No sustituye la prueba contra Cloudflare D1 remoto.
+La suite `npm test` aplica las ocho migraciones en SQLite en memoria y cubre rotación, idempotencia, rollback, concurrencia, anti-replay, registro atómico de dispositivos y emisión de Membership Lease. No sustituye la prueba contra Cloudflare D1 remoto.
 
 
 La suite SQLite también ejecuta el handler HTTP de refresh con firma ECDSA P-256 real y valida nonce, rate limit, rotación, retry idempotente y replay. No sustituye la prueba contra Cloudflare D1 remoto ni contra un Worker desplegado.
