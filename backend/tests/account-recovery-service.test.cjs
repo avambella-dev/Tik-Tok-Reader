@@ -86,7 +86,7 @@ function seedAccountAndDevice(sqlite, {
      VALUES (?, ?, ?, 100, 100, 10000, 90000)`,
   ).run("family-" + deviceId, accountId, deviceId);
   sqlite.prepare(
-    `INSERT INTO membership_policy_versions
+    `INSERT OR IGNORE INTO membership_policy_versions
       (policy_version, policy_digest, status, created_at, activated_at, retired_at)
      VALUES (1, 'policy-digest-1', 'ACTIVE', 100, 100, NULL)`,
   ).run();
