@@ -48,6 +48,8 @@ El Database ID es un identificador de recurso, no un secreto. Los tokens y clave
 
 ### 3. Migraciones D1
 
+El repositorio contiene actualmente las migraciones `0001_initial.sql` a `0005_security_incident_deduplication.sql`. La CI las valida en una base SQLite efímera, incluidas sus restricciones e índices. Esto no significa que estén aplicadas en D1 remoto.
+
 La migración inicial está en `migrations/0001_initial.sql`. Antes de aplicarla remotamente:
 1. Revisar el SQL y los cambios esperados.
 2. Confirmar que el destino es `tik-tok-reader-membership-staging`.
