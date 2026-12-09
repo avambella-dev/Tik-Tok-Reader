@@ -1312,6 +1312,6 @@ La prueba recorre el contrato completo:
 - Reintento con el mismo cuerpo y clave de idempotencia, pero nueva firma/nonce/request ID: respuesta idéntica marcada como replay idempotente.
 - Reutilización del refresh anterior con clave idempotente diferente: HTTP 401, revocación de familia e incidente único.
 
-**CI del commit `fc3ffa9d8d0db4f890d5670894ee4729210c4af9`:** TypeScript strict SUCCESS, 76/76 pruebas SUCCESS y validación de las cinco migraciones/32 tablas SUCCESS.
+**CI del commit `095b8c53a217330f33583ec66b9830eb61c24635`:** TypeScript strict SUCCESS, 77/77 pruebas SUCCESS y validación de las cinco migraciones/32 tablas SUCCESS. Se añadió también una prueba que rechaza claves JSON duplicadas aunque una de ellas use escapes Unicode, evitando ambigüedades en el parser del cuerpo firmado.
 
 La prueba demuestra el flujo de handler + servicios + SQLite, pero no ejecuta el Worker en Cloudflare ni sustituye una prueba de integración en D1 remoto. El feature flag sigue desactivado y no se ha desplegado el endpoint.
