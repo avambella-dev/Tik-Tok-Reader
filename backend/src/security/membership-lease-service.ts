@@ -31,6 +31,7 @@ export interface LeaseSessionBinding {
   accountId: string;
   deviceId: string;
   absoluteSessionExpiresAt: number;
+  idleSessionExpiresAt: number;
   accessExpiresAt: number;
   keyThumbprint: string;
 }
@@ -208,7 +209,7 @@ async function readMembership(
     "AND (hm.valid_until IS NULL OR hm.valid_until>?))) " +
     "ORDER BY CASE m.plan WHEN 'FULL' THEN 4 WHEN 'GUEST' THEN 3 WHEN 'CUSTOM' THEN 2 WHEN 'FREE' THEN 1 ELSE 0 END DESC, " +
     "m.created_at DESC LIMIT 1"
-  ).bind(accountId, now, now, accountId, now, now, now, now)
+  ).bind(now, now, accountId, now, now, now, now)
     .first<MembershipRow>();
   if (!membership) throw new MembershipLeaseError("MEMBERSHIP_UNAVAILABLE");
 
@@ -241,7 +242,9 @@ export async function issueMembershipLease(
       !session.accountId || !session.deviceId || !session.sessionId ||
       !/^[A-Za-z0-9_-]{43}$/.test(session.keyThumbprint) ||
       !Number.isSafeInteger(session.absoluteSessionExpiresAt) ||
-      session.absoluteSessionExpiresAt <= now) {
+      session.absoluteSessionExpiresAt <= now ||
+      !Number.isSafeInteger(session.idleSessionExpiresAt) ||
+      session.idleSessionExpiresAt <= now) {
     throw new MembershipLeaseError("INVALID_INPUT");
   }
 
@@ -258,7 +261,8 @@ export async function issueMembershipLease(
     loadVerifiedSigningKey(db, env, now),
   ]);
   const membership = membershipData.membership;
-  let expiresAt = Math.min(now + MAX_OFFLINE_LEASE_SECONDS, session.absoluteSessionExpiresAt);
+  let expiresAt = Math.min(now + MAX_OFFLINE_LEASE_SECONDS,
+    session.absoluteSessionExpiresAt, session.idleSessionExpiresAt);
   if (membership.valid_until !== null) expiresAt = Math.min(expiresAt, membership.valid_until);
   if (membership.plan === "GUEST" && membership.guest_host_valid_until !== null) {
     expiresAt = Math.min(expiresAt, membership.guest_host_valid_until);
