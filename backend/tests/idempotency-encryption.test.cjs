@@ -19,7 +19,7 @@ const context = {
 test("encrypts and decrypts a response only with the same context and key", async () => {
   const response = { accessToken: "opaque-access", refreshToken: "opaque-refresh", accessExpiresAt: 1_800_000_600 };
   const ciphertext = await encryptIdempotentResponse(response, secret, context);
-  assert.match(ciphertext, /^v1\\./);
+  assert.match(ciphertext, /^v1\./);
   assert.equal(ciphertext.includes("opaque-access"), false);
   assert.deepEqual(await decryptIdempotentResponse(ciphertext, secret, context), response);
 });
