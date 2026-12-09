@@ -25,7 +25,7 @@ export interface RegistrationResult {
 }
 export type RegistrationErrorCode = "INVALID_INPUT" | "BOOTSTRAP_NOT_AVAILABLE" |
   "CHALLENGE_NOT_AVAILABLE" | "INVALID_PROOF" | "IDEMPOTENCY_CONFLICT" |
-  "DEVICE_LIMIT_REACHED" | "REGISTRATION_FAILED";
+  "DEVICE_LIMIT_REACHED" | "REGISTRATION_RATE_LIMITED" | "REGISTRATION_FAILED";
 export class RegistrationError extends Error {
   constructor(readonly code: RegistrationErrorCode) { super(code); this.name = "RegistrationError"; }
 }
@@ -184,6 +184,10 @@ export async function completeRegistration(
   if (binding.bootstrap_consumed_at !== null || binding.bootstrap_expires_at <= now) {
     throw new RegistrationError("BOOTSTRAP_NOT_AVAILABLE");
   }
+  const recentRegistrations = await db.prepare(
+    "SELECT COUNT(*) AS total FROM device_registration_requests WHERE account_id=? AND created_at>?"
+  ).bind(binding.account_id, now - 3600).first<{ total: number }>();
+  if ((recentRegistrations?.total ?? 0) >= 5) throw new RegistrationError("REGISTRATION_RATE_LIMITED");
 
   const deviceId = crypto.randomUUID();
   const keyId = crypto.randomUUID();
