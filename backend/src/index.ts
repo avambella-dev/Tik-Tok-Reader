@@ -1,10 +1,13 @@
 import { handleSessionRefresh } from "./security/session-refresh-route";
+import { handleNativeAuthRoute } from "./security/native-auth-routes";
+import { resolveOrCreateDiscordAccount } from "./identity/discord-account-service";
+import { verifyNativeLoginAttempt } from "./security/native-login-service";
 
 /**
  * Tik Tok Reader Membership API.
  *
- * Discord OAuth is an identity-verification step only. It does not create
- * accounts, sessions, memberships, or expose provider tokens to clients.
+ * Discord OAuth can resolve a first-party FREE account only when completing
+ * a server-created native login attempt. It never exposes provider tokens.
  * Keep this Worker isolated from the TikTok LIVE event pipeline.
  */
 
@@ -45,6 +48,7 @@ interface Env {
 
 interface OAuthTransaction {
   code_verifier_ciphertext: string;
+  login_attempt_id: string | null;
 }
 
 interface DiscordTokenResponse {
@@ -256,6 +260,20 @@ async function startDiscordOAuth(request: Request, env: Env): Promise<Response> 
   }
 
   const now = Math.floor(Date.now() / 1000);
+  const requestUrl = new URL(request.url);
+  const nativeAttemptId = requestUrl.searchParams.get("native_attempt");
+  if (requestUrl.searchParams.size > (nativeAttemptId ? 1 : 0) ||
+      (nativeAttemptId !== null &&
+       !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(nativeAttemptId))) {
+    return textResponse("El intento de inicio de sesión no es válido.", 400);
+  }
+  if (nativeAttemptId) {
+    const attempt = await env.DB!.prepare(
+      "SELECT id FROM native_login_attempts WHERE id = ? AND status = 'PENDING' AND expires_at > ?",
+    ).bind(nativeAttemptId, now).first<{ id: string }>();
+    if (!attempt) return textResponse("El intento de inicio de sesión expiró o ya no está disponible.", 409);
+  }
+
   await env.DB!.prepare(
     "DELETE FROM oauth_transactions WHERE expires_at < ? OR (consumed_at IS NOT NULL AND consumed_at < ?)",
   ).bind(now, now - 86400).run();
@@ -271,9 +289,9 @@ async function startDiscordOAuth(request: Request, env: Env): Promise<Response> 
   await env.DB!.prepare(
     `INSERT INTO oauth_transactions
       (id, provider, state_hash, browser_binding_hash, code_verifier_ciphertext,
-       created_at, expires_at, consumed_at)
-     VALUES (?, 'DISCORD', ?, ?, ?, ?, ?, NULL)`,
-  ).bind(crypto.randomUUID(), stateHash, bindingHash, encryptedVerifier, now, now + OAUTH_TTL_SECONDS).run();
+       created_at, expires_at, consumed_at, login_attempt_id)
+     VALUES (?, 'DISCORD', ?, ?, ?, ?, ?, NULL, ?)`,
+  ).bind(crypto.randomUUID(), stateHash, bindingHash, encryptedVerifier, now, now + OAUTH_TTL_SECONDS, nativeAttemptId).run();
 
   const authorize = new URL(DISCORD_AUTHORIZE_URL);
   authorize.searchParams.set("response_type", "code");
@@ -377,7 +395,7 @@ async function discordOAuthCallback(request: Request, env: Env): Promise<Respons
   const stateHash = await hashText(state);
   const bindingHash = await hashText(browserBinding);
   const transaction = await env.DB!.prepare(
-    `SELECT code_verifier_ciphertext FROM oauth_transactions
+    `SELECT code_verifier_ciphertext, login_attempt_id FROM oauth_transactions
      WHERE provider = 'DISCORD' AND state_hash = ? AND browser_binding_hash = ?
        AND expires_at > ? AND consumed_at IS NULL`,
   ).bind(stateHash, bindingHash, now).first<OAuthTransaction>();
@@ -425,8 +443,30 @@ async function discordOAuthCallback(request: Request, env: Env): Promise<Respons
       return textResponse("Tu cuenta de Discord no tiene el rol requerido.", 403, true);
     }
 
+    if (transaction.login_attempt_id) {
+      // Only this server-verified Discord subject can resolve an account.
+      // No provider subject or account ID is accepted from the Android client.
+      const account = await resolveOrCreateDiscordAccount(env.DB!, user.id);
+      const verified = await verifyNativeLoginAttempt(
+        env.DB!,
+        transaction.login_attempt_id,
+        // The callback never receives the polling secret. The attempt is linked
+        // through the one-time OAuth transaction and is finalized by the app.
+        "",
+        account.accountId,
+      );
+      if (!verified) {
+        return textResponse("El intento de inicio de sesión ya no está disponible.", 409, true);
+      }
+      return textResponse(
+        "Discord verificado. Vuelve a Tik Tok Reader para completar el inicio de sesión.",
+        200,
+        true,
+      );
+    }
+
     return textResponse(
-      "Discord verificado correctamente. La vinculación de cuenta y la activación de membresía se habilitarán en una etapa posterior.",
+      "Discord verificado correctamente. Inicia sesión desde la aplicación para continuar.",
       200,
       true,
     );
