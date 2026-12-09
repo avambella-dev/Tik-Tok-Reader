@@ -14,6 +14,7 @@ type HttpDatabase = {
 };
 export interface DeviceRegistrationEnvironment {
   APP_ENV?: string;
+  DEVICE_REGISTRATION_ENDPOINT_ENABLED?: string;
   DEVICE_RATE_LIMIT_PEPPER?: string;
   SESSION_IDEMPOTENCY_ENCRYPTION_KEY?: string;
   DB?: HttpDatabase;
@@ -109,7 +110,8 @@ export async function handleDeviceRegistrationRoute(
   request: Request, env: DeviceRegistrationEnvironment, requestId: string,
 ): Promise<Response> {
   const url = new URL(request.url);
-  if (env.APP_ENV !== "staging" || url.hostname !== HOST || !env.DB ||
+  if (env.APP_ENV !== "staging" || env.DEVICE_REGISTRATION_ENDPOINT_ENABLED !== "true" ||
+      url.hostname !== HOST || !env.DB ||
       !env.DEVICE_RATE_LIMIT_PEPPER || !env.SESSION_IDEMPOTENCY_ENCRYPTION_KEY) {
     return fail("NOT_FOUND", "Ruta no encontrada.", 404, requestId);
   }
