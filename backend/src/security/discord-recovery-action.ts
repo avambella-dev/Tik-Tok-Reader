@@ -6,10 +6,6 @@ import { cancelAccountRecovery } from "./account-recovery-service";
 import { createRecoveryDeviceChallenge, type RecoveryDeviceDatabase } from "./recovery-device-registration-service";
 import type { RecoveryLifecycleDatabase } from "./account-recovery-service";
 
-interface Statement {
-  bind(...values: unknown[]): Statement;
-  first<T = Record<string, unknown>>(): Promise<T | null>;
-}
 export interface DiscordRecoveryDatabase extends RecoveryDeviceDatabase {}
 export type DiscordRecoveryAction = "STATUS" | "CANCEL" | "CHALLENGE";
 export interface DiscordRecoveryStatusResult {
@@ -51,7 +47,7 @@ export async function performDiscordRecoveryAction(
   verifiedDiscordSubject: string,
   now = Math.floor(Date.now() / 1000),
 ): Promise<DiscordRecoveryResult> {
-  if (!UUID.test(recoveryId) || !["STATUS", "CANCEL"].includes(action) ||
+  if (!UUID.test(recoveryId) || !["STATUS", "CANCEL", "CHALLENGE"].includes(action) ||
       !/^\d{17,20}$/.test(verifiedDiscordSubject) ||
       !Number.isSafeInteger(now) || now <= 0) {
     throw new DiscordRecoveryActionError("INVALID_INPUT");
@@ -67,8 +63,7 @@ export async function performDiscordRecoveryAction(
     try {
       const challenge = await createRecoveryDeviceChallenge(db, recoveryId, owner.account_id, now);
       return {
-        recoveryId, status: "APPROVED", requestedAt: 0, waitUntil: null,
-        cancelledAt: null, completedAt: null, oldDeviceRestricted: true,
+        action: "CHALLENGE", recoveryId, status: "APPROVED",
         challengeId: challenge.challengeId, challenge: challenge.challenge,
         expiresAt: challenge.expiresAt,
       };
@@ -91,7 +86,7 @@ export async function performDiscordRecoveryAction(
         throw new DiscordRecoveryActionError("RECOVERY_NOT_AVAILABLE");
       }
       return {
-        recoveryId, status: existing.status, requestedAt: existing.requested_at,
+        action, recoveryId, status: existing.status, requestedAt: existing.requested_at,
         waitUntil: existing.wait_until, cancelledAt: existing.cancelled_at,
         completedAt: existing.completed_at, oldDeviceRestricted: Boolean(existing.old_device_id),
         cancelled: false,
@@ -108,7 +103,7 @@ export async function performDiscordRecoveryAction(
   }>();
   if (!recovery) throw new DiscordRecoveryActionError("RECOVERY_NOT_AVAILABLE");
   return {
-    recoveryId, status: recovery.status, requestedAt: recovery.requested_at,
+    action, recoveryId, status: recovery.status, requestedAt: recovery.requested_at,
     waitUntil: recovery.wait_until, cancelledAt: recovery.cancelled_at,
     completedAt: recovery.completed_at, oldDeviceRestricted: Boolean(recovery.old_device_id),
     ...(action === "CANCEL" ? { cancelled: recovery.status === "CANCELLED" } : {}),
