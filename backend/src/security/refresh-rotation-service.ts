@@ -20,6 +20,7 @@ interface D1Result {
 interface D1Statement {
   bind(...values: unknown[]): D1Statement;
   first<T = Record<string, unknown>>(): Promise<T | null>;
+  run(): Promise<D1Result>;
 }
 export interface RefreshDatabase {
   prepare(query: string): D1Statement;
@@ -357,7 +358,9 @@ export async function rotateRefreshToken(
       return { ok: false, reason: "REPLAY_DETECTED" };
     }
     await database.prepare(
+    await database.batch([database.prepare(
       "UPDATE refresh_rotation_requests SET status = 'FAILED' WHERE id = ? AND status = 'PROCESSING'",
+    ).bind(rotationId)]);
     ).bind(rotationId).first();
     return { ok: false, reason: "EXPIRED" };
   }
