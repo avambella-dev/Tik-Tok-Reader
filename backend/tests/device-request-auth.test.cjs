@@ -16,7 +16,7 @@ function encodeBase64Url(bytes) {
 
 function makeDb(publicJwk, active = true) {
   const nonces = new Set();
-  const state = { nonces };
+  const state = { nonces, keyActive: active };
   return {
     state,
     prepare(query) {
@@ -28,13 +28,22 @@ function makeDb(publicJwk, active = true) {
             return active ? {
               device_id: "device-registered",
               public_key_jwk: JSON.stringify(publicJwk),
+              key_thumbprint: "registered-key-thumbprint-0001",
             } : null;
           }
           if (query.includes("INSERT INTO used_nonces")) {
-            const key = values[1] + ":" + values[2];
-            if (nonces.has(key)) return null;
-            nonces.add(key);
+            const deviceId = values[5];
+            const nonceKey = deviceId + ":" + values[1];
+            const requestKey = deviceId + ":" + values[2];
+            if (!state.keyActive || values[6] !== "registered-key-thumbprint-0001") return null;
+            if (nonces.has(nonceKey) || nonces.has(requestKey)) return null;
+            nonces.add(nonceKey);
+            nonces.add(requestKey);
             return { id: values[0] };
+          }
+          if (query.includes("SELECT d.id") && query.includes("device_key_history")) {
+            return state.keyActive && values[1] === "registered-key-thumbprint-0001"
+              ? { id: "device-registered" } : null;
           }
           return null;
         },
@@ -113,4 +122,29 @@ test("rejects replayed nonce and request ID", async () => {
   assert.equal(first.ok, true);
   assert.deepEqual(second, { ok: false, reason: "NONCE_REPLAY" });
   assert.equal(db.state.nonces.size, 1);
+});
+
+
+test("fails closed if the registered key is revoked between signature verification and nonce reservation", async () => {
+  const pair = await crypto.subtle.generateKey(
+    { name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"],
+  );
+  const jwk = await crypto.subtle.exportKey("jwk", pair.publicKey);
+  const db = makeDb(jwk);
+  const input = await signedInput(pair);
+  const originalPrepare = db.prepare.bind(db);
+  db.prepare = (query) => {
+    const statement = originalPrepare(query);
+    if (query.includes("INSERT INTO used_nonces")) {
+      const originalFirst = statement.first.bind(statement);
+      statement.first = async () => {
+        db.state.keyActive = false;
+        return originalFirst();
+      };
+    }
+    return statement;
+  };
+  const result = await authenticateSignedDeviceRequest(db, input, 1_800_000_000);
+  assert.deepEqual(result, { ok: false, reason: "DEVICE_INACTIVE" });
+  assert.equal(db.state.nonces.size, 0);
 });
