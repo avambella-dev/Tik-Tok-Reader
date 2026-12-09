@@ -183,6 +183,12 @@ export async function rotateRefreshToken(
 
   if (!row) return { ok: false, reason: "INVALID" };
 
+  if (row.revoked_at !== null || row.family_revoked_at !== null ||
+      row.account_status !== "ACTIVE" || row.device_status !== "ACTIVE" ||
+      row.device_revoked_at !== null) {
+    return { ok: false, reason: "REVOKED" };
+  }
+
   const keyHash = await hashText(idempotencyKey);
   const requestDigest = await hashText(`refresh-rotation:v1:${refreshHash}:${row.device_id}`);
   const existing = await database.prepare(
@@ -217,11 +223,6 @@ export async function rotateRefreshToken(
     return { ok: false, reason: existing.status === "PROCESSING" ? "IN_PROGRESS" : "REVOKED" };
   }
 
-  if (row.revoked_at !== null || row.family_revoked_at !== null ||
-      row.account_status !== "ACTIVE" || row.device_status !== "ACTIVE" ||
-      row.device_revoked_at !== null) {
-    return { ok: false, reason: "REVOKED" };
-  }
   if (row.session_expires_at <= nowSeconds ||
       row.idle_expires_at <= nowSeconds ||
       row.absolute_expires_at <= nowSeconds) {
