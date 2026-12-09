@@ -231,3 +231,89 @@ export async function startAccountRecovery(
 
   return { recoveryId, status, requestedAt: nowSeconds, waitUntil };
 }
+
+
+/**
+ * Cancels an active recovery after the caller has reauthenticated the account
+ * owner. The reported-lost device stays restricted: cancellation never
+ * reactivates its revoked key, sessions, or leases.
+ */
+export async function cancelAccountRecovery(
+  database: RecoveryLifecycleDatabase,
+  recoveryId: string,
+  verifiedAccountId: string,
+  nowSeconds = Math.floor(Date.now() / 1000),
+): Promise<boolean> {
+  if (!Number.isSafeInteger(nowSeconds) || nowSeconds <= 0 ||
+      typeof recoveryId !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(recoveryId) ||
+      typeof verifiedAccountId !== "string" || verifiedAccountId.length < 1 ||
+      verifiedAccountId.length > 128) {
+    throw new RecoveryLifecycleError("INVALID_INPUT");
+  }
+
+  const auditId = crypto.randomUUID();
+  const notificationId = crypto.randomUUID();
+  const outboxId = crypto.randomUUID();
+  const payloadDigest = await digestPayload(JSON.stringify({
+    event: "ACCOUNT_RECOVERY_CANCELLED",
+    recoveryId,
+    accountId: verifiedAccountId,
+    cancelledAt: nowSeconds,
+  }));
+  const activeStates = ACTIVE_RECOVERY_STATES.map(() => "?").join(",");
+  const statements = [
+    database.prepare(
+      `UPDATE account_recoveries
+          SET status = 'CANCELLED', cancelled_at = ?, reason_code = 'USER_CANCELLED_RECOVERY'
+        WHERE recovery_id = ? AND account_id = ?
+          AND status IN (${activeStates})
+          AND EXISTS (SELECT 1 FROM accounts WHERE id = ? AND status = 'ACTIVE')`,
+    ).bind(nowSeconds, recoveryId, verifiedAccountId, ...ACTIVE_RECOVERY_STATES, verifiedAccountId),
+    database.prepare(
+      `INSERT INTO audit_events
+        (id, actor_type, actor_id, target_account_id, action, result,
+         reason_code, correlation_id, created_at, metadata_json)
+       SELECT ?, 'USER', ?, account_id, 'ACCOUNT_RECOVERY_CANCELLED', 'SUCCESS',
+              'USER_CANCELLED_RECOVERY', recovery_id, ?, '{}'
+         FROM account_recoveries r
+        WHERE r.recovery_id = ? AND r.account_id = ? AND r.status = 'CANCELLED'
+          AND r.cancelled_at = ?
+          AND NOT EXISTS (SELECT 1 FROM audit_events e
+            WHERE e.correlation_id = r.recovery_id AND e.action = 'ACCOUNT_RECOVERY_CANCELLED')`,
+    ).bind(auditId, verifiedAccountId, nowSeconds, recoveryId, verifiedAccountId, nowSeconds),
+    database.prepare(
+      `INSERT INTO security_event_outbox
+        (id, event_type, aggregate_id, payload_digest, created_at, published_at, attempts)
+       SELECT ?, 'ACCOUNT_RECOVERY_CANCELLED', recovery_id, ?, ?, NULL, 0
+         FROM account_recoveries r
+        WHERE r.recovery_id = ? AND r.account_id = ? AND r.status = 'CANCELLED'
+          AND r.cancelled_at = ?
+          AND NOT EXISTS (SELECT 1 FROM security_event_outbox o
+            WHERE o.aggregate_id = r.recovery_id AND o.event_type = 'ACCOUNT_RECOVERY_CANCELLED')`,
+    ).bind(outboxId, payloadDigest, nowSeconds, recoveryId, verifiedAccountId, nowSeconds),
+    database.prepare(
+      `INSERT INTO recovery_notifications
+        (id, recovery_id, channel, notification_type, status, created_at, sent_at, provider_reference)
+       SELECT ?, recovery_id, 'SECURITY_INBOX', 'ACCOUNT_RECOVERY_CANCELLED',
+              'PENDING', ?, NULL, NULL
+         FROM account_recoveries r
+        WHERE r.recovery_id = ? AND r.account_id = ? AND r.status = 'CANCELLED'
+          AND r.cancelled_at = ?
+          AND NOT EXISTS (SELECT 1 FROM recovery_notifications n
+            WHERE n.recovery_id = r.recovery_id AND n.notification_type = 'ACCOUNT_RECOVERY_CANCELLED')`,
+    ).bind(notificationId, nowSeconds, recoveryId, verifiedAccountId, nowSeconds),
+  ];
+
+  let results: { success?: boolean; meta?: { changes?: number } }[];
+  try {
+    results = await database.batch(statements);
+  } catch {
+    throw new RecoveryLifecycleError("RECOVERY_START_FAILED");
+  }
+  if (!Array.isArray(results) || results.length !== statements.length ||
+      results.some(result => result?.success === false)) {
+    throw new RecoveryLifecycleError("RECOVERY_START_FAILED");
+  }
+  return results[0]?.meta?.changes === 1;
+}
