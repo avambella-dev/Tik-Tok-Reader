@@ -1597,3 +1597,44 @@ Se añadió la migración aditiva `0007_device_registration_atomicity.sql` como 
 - Run `48249610565`, commit `2d46dd1e21db61dc49b5b3a7f5745bdbe43afc97`: TypeScript strict SUCCESS; **114/114 pruebas SUCCESS**; siete migraciones y 35 tablas requeridas validadas.
 - Se corrigió una prueba criptográfica que modificaba el último carácter Base64URL de forma no determinista y se reforzó el decodificador para rechazar representaciones Base64URL no canónicas.
 - También se añadió `Retry-After: 60` a las respuestas 429 de las rutas de autenticación nativa y su prueba correspondiente.
+
+
+### 26.18 Registro inicial de dispositivo y primera sesión (implementación en código, Staging aislado)
+
+Esta etapa implementa el consumo de la credencial bootstrap y el registro inicial de una instalación Android. Los endpoints existen en el código de `login-acceso`, pero siguen restringidos al hostname exacto del Worker Staging y a `APP_ENV=staging`. **No se han desplegado ni se ha aplicado la migración 0007 a D1 remoto.**
+
+**Endpoints**
+- `POST /v1/devices/register/challenge`: recibe únicamente la credencial bootstrap. Comprueba que siga sin consumir, que no haya expirado, que la cuenta esté ACTIVE y que no haya alcanzado el máximo de dos dispositivos activos. Crea un challenge REGISTER aleatorio de 256 bits, persiste únicamente su SHA-256 y lo liga a la fila de bootstrap. TTL del challenge: 120 segundos; la expiración efectiva nunca supera el TTL restante de la credencial bootstrap (máximo 60 segundos desde su emisión).
+- `POST /v1/devices/register/complete`: recibe bootstrap, challenge, JWK pública P-256, metadatos, timestamp, idempotency key y firma. Rechaza claves que no sean exactamente `kty=EC`, `crv=P-256`, `x`, `y`; no acepta material privado. La cuenta y el bootstrap deben seguir activos.
+
+**Contrato criptográfico**
+- Thumbprint conforme a RFC 7638 sobre el JSON canónico `{"crv":"P-256","kty":"EC","x":"...","y":"..."}`.
+- ECDSA P-256 con SHA-256. El payload firmado es el JSON estable de un array que contiene, en orden: dominio `TikTokReader device registration v1`, challenge ID, challenge, thumbprint, plataforma, etiqueta, versión de app, timestamp en segundos e idempotency key.
+- La firma HTTP se transporta en Base64URL como IEEE-P1363 `r || s` de exactamente 64 bytes. **Al integrar Android, la firma DER que devuelve JCA `SHA256withECDSA` deberá convertirse a P1363 antes de enviarse**; el backend no acepta DER ni firmas de longitud variable.
+- Timestamp aceptado dentro de ±120 segundos. Plataforma inicial permitida: ANDROID. Etiqueta de dispositivo: 1–48 caracteres sin controles. Versión: 1–32 caracteres ASCII restringidos.
+
+**Atomicidad y sesión**
+- La operación de finalización usa un único D1 batch transaccional: reserva idempotency request PROCESSING, consume bootstrap, consume challenge, inserta device ACTIVE, inserta device_key_history ACTIVE, crea session family, inserta auth session generation 0 y marca la solicitud COMPLETED con la respuesta cifrada.
+- La migración 0007 aporta el trigger que impide COMPLETED si faltan bootstrap/challenge consumidos, device y key ACTIVE, familia y primera sesión. El límite de dos dispositivos activos también se impone mediante el trigger de la migración 0003 y se vuelve a comprobar en el servicio.
+- Access token opaco de 256 bits: 10 minutos. Refresh: 30 días de inactividad. Vida absoluta de la familia: 90 días. D1 conserva hashes de access/refresh, nunca los valores en claro.
+- La respuesta se cifra con AES-256-GCM usando `SESSION_IDEMPOTENCY_ENCRYPTION_KEY`; el AAD vincula familia, solicitud, digest y expiración. La ventana idempotente es de 120 segundos. Misma key y mismo digest recuperan la misma respuesta; mismo key con contenido distinto produce conflicto. No se emite Membership Lease en esta etapa.
+
+**Límites y abuso**
+- Rate limit por IP: 5 solicitudes/minuto por endpoint, con `Retry-After`.
+- Rate limit adicional por cuenta: máximo 5 registros completados por hora.
+- JSON UTF-8 limitado a 8 KiB, claves esperadas exactas, claves duplicadas rechazadas también dentro del JWK, sin escapes/backslashes, query strings rechazadas y `Cache-Control: no-store`.
+- Challenge no recuperable si se pierde su respuesta: la fila única por bootstrap impide crear un segundo challenge para esa misma credencial. Se reinicia el login nativo para obtener un bootstrap nuevo; no se almacena el challenge en claro en D1.
+- La ruta exige `DEVICE_RATE_LIMIT_PEPPER` y `SESSION_IDEMPOTENCY_ENCRYPTION_KEY`; si faltan, no se habilita. No se agregaron secretos ni se cambiaron valores remotos durante esta etapa.
+
+**Pruebas y CI**
+- Se añadieron pruebas SQLite usando las siete migraciones reales y claves ECDSA P-256 generadas para los tests.
+- Casos cubiertos: registro correcto y primera sesión, hash de credenciales, idempotencia exacta, firma inválida, challenge alterado, timestamp obsoleto, sustitución de JWK, límite de dos dispositivos, rollback completo ante fallo de inserción de sesión, ciphertext alterado, flujo HTTP Worker completo, host incorrecto y claves JSON duplicadas en raíz/JWK.
+- **CI backend verificada:** run `48251405617`, commit `75e4e7c3289484eef2fc8a76148da3da4248c4bd`: TypeScript strict SUCCESS; **123/123 pruebas SUCCESS**; validador SQLite SUCCESS con **7 migraciones y 35 tablas requeridas**.
+- Las pruebas HTTP llaman al entrypoint `worker.fetch()` con SQLite y claves locales de test. No son pruebas contra Cloudflare D1 remoto, Discord real ni Worker desplegado.
+
+**Estado y pendientes**
+- Servicio y rutas están versionados en la rama de trabajo. No se modificaron archivos Android, `main` ni Producción.
+- No se desplegó Worker y no se aplicó ninguna migración remota. La migración 0007 permanece solo en código/CI.
+- No se ha integrado Android Keystore ni generado allí la clave privada no exportable; tampoco se ha probado Play Integrity ni atestación hardware.
+- No existe todavía emisión/renovación/verificación de Membership Lease conectada a esta primera sesión.
+- Por tanto, el flujo está implementado y validado en CI local, pero **no está listo para pruebas de usuarios ni habilitado en Staging remoto** hasta revisar la configuración real, aplicar migración y desplegar con autorización, e integrar el cliente Android.
