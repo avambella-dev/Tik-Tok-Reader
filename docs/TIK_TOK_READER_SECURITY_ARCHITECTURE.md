@@ -1676,7 +1676,7 @@ Se implementó el contrato de emisión de leases y la ruta HTTP de Staging. **La
 
 **Pruebas y CI**
 - Pruebas SQLite cubren digest canónico, JWS ES256 verificable, binding cuenta/dispositivo/clave/sesión, permisos FREE/FULL/GUEST/CUSTOM, expiración de membresía y anfitrión, límites idle/absoluto, root signature inválida, private/public mismatch, thumbprint incorrecto, endpoint Worker autenticado y restricciones de inmutabilidad/rotación.
-- **CI backend verificada:** run `48252906736`, commit `7ecab2f3b1bb6e260c777fca9f674f1b799a33de`: TypeScript strict SUCCESS; **134/134 pruebas SUCCESS**; validador SQLite SUCCESS con **8 migraciones y 35 tablas requeridas**.
+- **CI backend verificada (validación global más reciente):** run `48254345428`, commit `f23d2a75b6e108207bc5c17bef81aa7ca07f45d1`: TypeScript strict SUCCESS; **136/136 pruebas SUCCESS**; validador SQLite SUCCESS con **8 migraciones y 35 tablas requeridas**. Esta ejecución incluye las pruebas de los generadores de claves de firma y de su registro público firmado por la raíz.
 - Las pruebas usan SQLite efímero y claves P-256 generadas solo para tests. No son pruebas con claves operativas, Cloudflare D1 remoto ni Worker desplegado.
 
 **Pendientes antes de pruebas con usuarios**
@@ -1685,3 +1685,17 @@ Se implementó el contrato de emisión de leases y la ruta HTTP de Staging. **La
 - Implementar distribución/actualización del registro público de claves y verificación ES256 en Android, incluyendo binding del thumbprint y anti-rollback de policy version.
 - Integrar Android Keystore no exportable, almacenamiento seguro del lease y comportamiento online/offline. No se modificó Android en esta fase.
 - No se ha emitido un lease real ni se ha habilitado el endpoint remoto. Membership Lease sigue siendo código validado por CI, no una función operativa disponible para usuarios.
+
+### 26.20 Herramientas offline para raíz y clave operativa ES256
+
+Se añadieron dos scripts de generación local:
+- `backend/scripts/generate-lease-root.mjs`: genera raíz P-256 y guarda clave privada PKCS#8 con permisos POSIX 0600 en directorio 0700; exporta JWK público y fingerprint SHA-256.
+- `backend/scripts/generate-lease-signing-key.mjs`: carga la raíz privada offline, genera clave operativa P-256, firma el registro público con la raíz y genera SQL para insertar exclusivamente los metadatos públicos en `signing_key_registry`. Produce el PEM privado operativo por separado para cargarlo manualmente en el Secret del Worker del entorno correspondiente.
+- Ambos scripts escriben con modo exclusivo para no sobrescribir artefactos existentes. El directorio `secure-output/` está excluido de Git. La salida de consola no imprime material privado.
+- La clave raíz privada no se debe subir a GitHub, Cloudflare ni al APK. La clave privada operativa tampoco se incluye en SQL, APK, repositorio o logs. Staging y Producción deben usar pares separados.
+
+**Corrección validada:** el generador operativo ahora distingue correctamente entre un `KeyObject` público ya generado y una clave privada de la que debe derivar la pública. Antes, intentaba pasar la clave pública a `createPublicKey()` y fallaba en Node.js. La prueba de regresión genera ambas claves, valida permisos de archivo, inserta el SQL en SQLite y verifica criptográficamente la firma de raíz y el par operativo.
+
+**CI backend verificada:** run `48254345428`, commit `f23d2a75b6e108207bc5c17bef81aa7ca07f45d1`: TypeScript strict SUCCESS; **136/136 pruebas SUCCESS**; 8 migraciones y 35 tablas requeridas validadas. La prueba de generación de claves que había fallado en el run `48253764512` ahora pasa.
+
+**Estado operativo:** no se han generado claves reales, no se ha insertado SQL en Cloudflare D1, no se han cargado Secrets, no se ha aplicado la migración 0008 en remoto ni se ha desplegado Worker. Los endpoints permanecen protegidos por sus feature flags y guardas de Staging.
