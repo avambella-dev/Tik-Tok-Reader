@@ -147,6 +147,12 @@ test("approved recovery atomically revokes old authority and activates one crypt
   assert.equal(recovery.status, "COMPLETED");
   assert.equal(recovery.new_device_id, result.deviceId);
   assert.equal(recovery.completed_at, NOW + 86401);
+  const lifecycleEvent = db.sqlite.prepare(
+    "SELECT actor_type,actor_account_id,from_status,to_status FROM account_recovery_events WHERE recovery_id=? AND to_status='COMPLETED'"
+  ).get(RECOVERY);
+  assert.equal(lifecycleEvent.actor_type, "SYSTEM");
+  assert.equal(lifecycleEvent.actor_account_id, null);
+  assert.equal(lifecycleEvent.from_status, "APPROVED");
   assert.equal(Number(db.sqlite.prepare("SELECT COUNT(*) AS n FROM audit_events WHERE correlation_id=? AND action='ACCOUNT_RECOVERY_COMPLETED'").get(RECOVERY).n), 1);
   assert.equal(Number(db.sqlite.prepare("SELECT COUNT(*) AS n FROM security_event_outbox WHERE aggregate_id=? AND event_type='ACCOUNT_RECOVERY_COMPLETED'").get(RECOVERY).n), 1);
   assert.equal(Number(db.sqlite.prepare("SELECT COUNT(*) AS n FROM recovery_notifications WHERE recovery_id=? AND notification_type='ACCOUNT_RECOVERY_COMPLETED' AND status='PENDING'").get(RECOVERY).n), 1);
@@ -185,4 +191,17 @@ test("an exact retry returns the same credentials and cannot complete recovery t
     completeRecoveryDeviceRegistration(db, ENCRYPTION_KEY, secondRequest, NOW + 86403),
     error => error instanceof RecoveryDeviceError && error.code === "CHALLENGE_NOT_AVAILABLE",
   );
+});
+
+test("expired recovery challenges can be replaced, but an unexpired challenge cannot be duplicated", async t => {
+  const { db, challenge } = await setup(t);
+  await assert.rejects(
+    createRecoveryDeviceChallenge(db, RECOVERY, ACCOUNT, NOW + 86410),
+    error => error instanceof RecoveryDeviceError && error.code === "CHALLENGE_NOT_AVAILABLE",
+  );
+  const renewedAt = NOW + 86400 + 121;
+  const renewed = await createRecoveryDeviceChallenge(db, RECOVERY, ACCOUNT, renewedAt);
+  assert.notEqual(renewed.challengeId, challenge.challengeId);
+  assert.equal(db.sqlite.prepare("SELECT consumed_at FROM device_challenges WHERE id=?").get(challenge.challengeId).consumed_at, renewedAt);
+  assert.equal(db.sqlite.prepare("SELECT consumed_at FROM device_challenges WHERE id=?").get(renewed.challengeId).consumed_at, null);
 });
