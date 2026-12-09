@@ -2347,14 +2347,53 @@ private fun BotApp(
                     }
                     }
                     item {
-                        Text(
-                            "TIK TOK READER  •  v0.13.23  •  BY ROXI",
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                            color = LocalAppThemeColors.current.muted.copy(alpha = .7f),
-                            style = MaterialTheme.typography.labelSmall,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            letterSpacing = 1.sp
-                        )
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 10.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            AsyncImage(
+                                model = "https://avatars.githubusercontent.com/u/319782514?v=4",
+                                contentDescription = "Avatar de GitHub avambella-dev",
+                                modifier = Modifier.size(46.dp).clip(CircleShape)
+                                    .border(
+                                        1.5.dp,
+                                        Brush.linearGradient(listOf(Color(0xFF64D9C5), Color(0xFF75A9FF))),
+                                        CircleShape
+                                    ),
+                                contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                            )
+                            Text(
+                                "@avambella-dev",
+                                color = LocalAppThemeColors.current.secondary,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = .4.sp
+                            )
+                            Text(
+                                "TIK TOK READER  •  v0.13.23",
+                                color = LocalAppThemeColors.current.muted.copy(alpha = .7f),
+                                style = MaterialTheme.typography.labelSmall,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                letterSpacing = 1.sp
+                            )
+                            var byNameVisibleChars by remember { mutableStateOf(0) }
+                            val byName = "BY A. VAMBELLA-DEV"
+                            LaunchedEffect(Unit) {
+                                for (index in 1..byName.length) {
+                                    byNameVisibleChars = index
+                                    delay(75)
+                                }
+                            }
+                            Text(
+                                text = byName.take(byNameVisibleChars),
+                                color = LocalAppThemeColors.current.muted.copy(alpha = .85f),
+                                style = MaterialTheme.typography.labelSmall,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                letterSpacing = 1.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
                     }
                     }
                     }
