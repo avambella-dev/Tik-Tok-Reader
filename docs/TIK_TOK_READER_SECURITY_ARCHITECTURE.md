@@ -1,278 +1,1166 @@
-# Tik Tok Reader — Arquitectura de seguridad, identidad y membresías
+# Tik Tok Reader — Arquitectura de seguridad, identidad, membresías y administración
 
-> Estado: diseño aprobado en 48 revisiones; documento de trabajo para la rama `login-acceso`.
-> Repositorio: `avambella-dev/Tik-Tok-Reader`.
-> Rama de trabajo: `login-acceso`.
-> Alcance: identidad TTR, autenticación, membresías, invitados, dispositivos, seguridad backend, administración, privacidad, continuidad y protección de los sistemas existentes.
+> **Estado:** diseño técnico consolidado. Este documento describe la arquitectura aprobada y distingue expresamente lo diseñado de lo que ya está implementado.
+> **Fecha de consolidación:** 2026-12-08.
+> **Repositorio:** `avambella-dev/Tik-Tok-Reader`.
+> **Rama de trabajo:** `login-acceso`.
+> **Documento maestro:** `docs/TIK_TOK_READER_SECURITY_ARCHITECTURE.md`.
+> **Entornos:** Staging y Producción estrictamente separados.
+> **Alcance:** identidad TTR, autenticación, dispositivos, sesiones, membresías, invitados, API, seguridad, recuperación, administración, privacidad, continuidad, actualizaciones y respuesta a emergencias.
 
-## 1. Principios obligatorios
+---
 
-1. La autoridad de identidad, membresías y permisos reside en el backend; Android nunca puede concederse Full a sí mismo.
-2. La seguridad/membresías es una capa aislada de los motores LIVE.
-3. Una caída del backend, Discord, Ko-fi o GitHub no debe desconectar LIVE ni detener comentarios, Piper, regalos, likes o estadísticas locales.
-4. La aplicación Free y las funciones gratuitas deben seguir funcionando sin autenticación.
-5. No se consulta el backend por cada comentario, regalo o like. La autorización se valida al iniciar sesión, activar funciones protegidas y renovar el lease.
-6. No se guardan secretos del backend, tokens de proveedor ni claves privadas en el APK o en GitHub.
-7. Toda operación protegida se vuelve a validar en el servidor.
-8. No existe seguridad absoluta frente a ingeniería inversa; la defensa efectiva es la validación server-side y la limitación de impacto.
-9. Los cambios se desarrollan en esta rama; `main` y las publicaciones de Android quedan fuera del alcance.
-10. Ninguna fase se considera terminada sin pruebas y revisión de regresión LIVE.
+## 0. Cómo interpretar este documento
 
-## 2. Arquitectura lógica
+Este documento consolida las decisiones de arquitectura acordadas. No es una declaración de que todas las funciones estén construidas, desplegadas o auditadas.
 
-### Componentes
+Se utilizarán estas etiquetas:
 
-- **Android Tik Tok Reader:** interfaz, autenticación de usuario, almacenamiento seguro de credenciales de dispositivo, caché firmada de permisos y funcionamiento LIVE local.
-- **Membership API (Cloudflare Workers):** API pública autenticada; aplica políticas de cuentas, membresías, dispositivos, invitaciones y permisos.
-- **D1:** cuentas TTR, vínculos de identidad, membresías, dispositivos, invitaciones, relaciones Guest, recuperación y referencias de auditoría.
-- **Durable Objects:** exclusión mutua y operaciones atómicas sensibles (nonces, invitaciones, límites globales y contadores de reemplazo).
-- **Cloudflare Secrets:** secretos Discord/Ko-fi, claves de firma y credenciales de servicio.
-- **Discord:** proveedor inicial de identidad y fuente inicial para comprobar roles de membresía.
-- **Ko-fi:** proveedor futuro, desacoplado mediante `MembershipProvider` y webhooks autenticados.
-- **Admin Panel:** aplicación web separada de Android, con autenticación reforzada y privilegios administrativos.
-- **GitHub:** código, migraciones, workflows y documentación; nunca secretos de producción.
+- **Diseño aprobado:** comportamiento y controles acordados que deberán implementarse.
+- **Implementado:** existe código o configuración comprobable en la rama indicada.
+- **Pendiente:** falta código, migración, configuración, integración o validación.
+- **Objetivo inicial:** valor operativo propuesto que deberá verificarse contra límites, costos y capacidades reales del proveedor.
 
-### Separación de confianza
+No se deben inferir capacidades implementadas a partir de la existencia de una tabla, endpoint, variable o sección de documentación.
 
-La aplicación Android y cualquier cliente son no confiables. Los proveedores externos se validan en el backend. Los servicios internos tienen identidad y permisos mínimos. La API administrativa no comparte superficie ni privilegios con la API pública. El backend no recibe ni almacena contenido LIVE, cookies TikTok ni tokens de sesión TikTok.
+### Restricciones de trabajo
+
+1. El desarrollo del backend de membresías continúa exclusivamente en `login-acceso` durante esta fase.
+2. No modificar `main` ni desplegar Producción como parte de este trabajo.
+3. No alterar Android ni el motor LIVE durante el diseño y desarrollo aislado del backend.
+4. Ninguna migración D1 o despliegue del Worker se ejecuta sin autorización explícita para esa operación y entorno.
+5. Los secretos nunca se solicitan al usuario, se imprimen, se incluyen en el repositorio o se copian a documentación.
+6. Las auditorías integrales y pruebas con personas se reservan para el final, después de integrar todos los módulos. Durante el desarrollo se harán comprobaciones técnicas mínimas por componente.
+7. Cuando el diseño y el documento estén cerrados, la implementación seguirá la secuencia indicada aquí. Los cambios de Android se integrarán posteriormente sin alterar el comportamiento LIVE.
+
+---
+
+## 1. Principios de seguridad e invariantes
+
+1. El backend es la autoridad de identidad TTR, membresías, permisos, sesiones y dispositivos.
+2. Android es un cliente no confiable desde el punto de vista de autorización. Alterar la interfaz, APK, almacenamiento o plan local nunca concede privilegios.
+3. La capa de identidad/membresías está aislada del motor TikTok LIVE.
+4. Una caída de Worker, D1, Discord, DNS, GitHub o del servicio de claves no debe desconectar automáticamente LIVE ni detener comentarios, TTS/Piper, regalos, likes, estadísticas o las colas locales.
+5. FREE conserva las funciones gratuitas y el uso local de LIVE según la política del producto.
+6. Las funciones FULL/GUEST protegidas requieren autorización backend y, cuando corresponda, un Membership Lease vigente.
+7. No se realiza una llamada remota por cada comentario, regalo, like o evento LIVE.
+8. Cada operación protegida se valida en el servidor; una respuesta local o caché no puede elevar permisos.
+9. Los permisos desconocidos, expirados, no verificables o revocados se deniegan por defecto.
+10. ADMIN es una autorización independiente de FREE, FULL y GUEST. Una membresía nunca concede privilegios administrativos.
+11. No almacenar contraseñas Discord, tokens OAuth de Discord, cookies TikTok, tokens de sesión TikTok, comentarios LIVE ni claves privadas Android en el backend.
+12. Los secretos de Staging y Producción, así como sus claves criptográficas, son independientes.
+13. Las revocaciones no se revierten al restaurar una copia antigua.
+14. Las operaciones sensibles deben ser autenticadas, autorizadas, resistentes a repetición, idempotentes cuando corresponda y auditables.
+15. No existe protección absoluta contra ingeniería inversa; el objetivo es que las decisiones de autorización y los activos críticos permanezcan bajo control del servidor.
+
+---
+
+## 2. Arquitectura lógica y límites de confianza
+
+### 2.1 Componentes
+
+- **Tik Tok Reader Android:** interfaz, autenticación, claves de instalación protegidas por Android Keystore, almacenamiento seguro de credenciales, verificación de leases y ejecución local de LIVE.
+- **Membership API (Cloudflare Workers):** API pública; verifica identidad, sesiones, firmas, permisos, membresías, dispositivos y políticas.
+- **D1:** fuente de verdad persistente para cuentas, identidades, membresías, permisos, dispositivos, sesiones, invitaciones, recuperaciones, administración y auditoría.
+- **Durable Objects (DO):** coordinación consistente cuando una operación concurrente necesite exclusión mutua, límites compartidos o estado temporal coordinado. No son obligatorios para cada petición.
+- **Servicio de firma:** emite leases y registros de claves autorizadas. Las claves privadas operativas se protegen como secretos del Worker; la raíz privada permanece fuera del Worker y del repositorio.
+- **Discord OAuth/API:** proveedor externo de identidad y evidencia de pertenencia/rol. Discord no administra directamente los permisos internos TTR.
+- **GitHub Actions:** CI, validación de código y migraciones, builds y despliegues controlados por entorno.
+- **GitHub Releases:** distribución de artefactos firmados y manifiestos autenticados.
+- **Team Control Center:** panel web administrativo separado de Android y de la API pública.
+- **Almacenamiento de backups independiente:** copias cifradas, manifiestos de integridad y registro de seguridad que permita reconciliar revocaciones.
+
+### 2.2 Autoridad por componente
+
+| Componente | Autoridad y responsabilidad | No debe hacer |
+|---|---|---|
+| Android | UI, identidad criptográfica de instalación, credenciales protegidas, verificación de firma y ejecución local | Concederse FULL, modificar membresías o firmar como servidor |
+| Worker | Validar solicitudes, autenticación, autorización, reglas y coordinación de servicios | Confiar en el plan enviado por el cliente |
+| D1 | Fuente persistente de verdad y restricciones relacionales | Ser sustituida por cachés locales |
+| Durable Objects | Coordinar concurrencia y estado temporal cuando se necesite | Ser la única copia de datos críticos |
+| Discord | Verificar identidad externa y datos de proveedor permitidos | Emitir permisos TTR directamente |
+| Servicio de firma | Firmar leases y registros de claves autorizadas | Compartir claves privadas entre entornos |
+| GitHub Actions | Validar y desplegar con privilegios mínimos | Desplegar Producción sin sus aprobaciones |
+| Team Control Center | Operaciones administrativas según RBAC y MFA | Compartir privilegios de cliente o saltarse auditoría |
+
+### 2.3 Flujo de autorización
+
+Una solicitud protegida sigue esta secuencia lógica:
+
+1. TLS y validación de origen/endpoint.
+2. Sesión TTR válida y no revocada.
+3. Cuenta activa y no suspendida.
+4. Dispositivo activo y vinculado a la cuenta.
+5. Firma criptográfica válida de la solicitud.
+6. Timestamp dentro de la ventana admitida.
+7. Nonce nuevo y de un solo uso.
+8. Request ID e idempotencia cuando aplique.
+9. Política de seguridad y estado de incidente.
+10. Permiso específico y membresía vigente.
+11. Ejecución transaccional y auditoría.
+
+Un fallo en una comprobación necesaria deniega la operación. Los errores no deben revelar datos privados ni permitir enumerar cuentas.
+
+---
 
 ## 3. Identidad TTR y cuentas
 
-- Cada cuenta recibe un **Tik Tok Reader ID (TTR ID)** único, permanente, generado por el backend y no editable.
-- El TTR ID no es contraseña, token ni mecanismo de acceso.
-- El Discord User ID permanece privado y no se muestra en búsquedas.
+- Cada cuenta recibe un **Tik Tok Reader ID (TTR ID)** único, permanente y generado por el backend.
+- El TTR ID no es contraseña, token ni mecanismo de autenticación.
+- La identidad externa Discord se vincula mediante el identificador estable del proveedor.
+- El Discord User ID no se expone en búsquedas públicas.
 - Cada cuenta tiene un alias público independiente del nombre de Discord.
-- La búsqueda por TTR ID es opt-in. Si el usuario desactiva visibilidad, no aparece en búsquedas.
-- Para un ID inexistente o no visible, la respuesta no debe revelar cuál de las dos condiciones se cumple.
-- Los resultados de búsqueda muestran únicamente alias público, TTR ID y disponibilidad de invitación.
-- Límites adaptativos y auditoría protegen búsquedas e invitaciones contra enumeración y abuso.
+- La búsqueda por TTR ID es opt-in.
+- Para un ID inexistente o no visible, la respuesta no revela cuál condición se cumple.
+- Los resultados de búsqueda muestran únicamente los datos públicos autorizados.
+- Los límites adaptativos y la auditoría protegen la búsqueda contra enumeración y abuso.
+- No se permite cambiar automáticamente la identidad Discord al recuperar una cuenta TTR.
 
-## 4. Planes y permisos
+Estados de cuenta previstos:
 
-Perfiles previstos: `FREE`, `FULL`, `GUEST` y extensibilidad futura `CUSTOM`.
+- `ACTIVE`
+- `PENDING_DELETION`
+- `SECURITY_REVIEW`
+- `SUSPENDED`
+- `DELETED`
 
-| Función | FREE | FULL | GUEST |
-|---|---:|---:|---:|
-| Home | Sí | Sí | Sí |
-| Conexión TikTok LIVE | Sí | Sí | Sí |
-| Lectura de comentarios | Sí | Sí | Sí |
-| Edge-TTS / Piper | Sí | Sí | Sí |
-| Panel y estadísticas | Sí | Sí | Sí |
-| TTS TikFinity / TikTok | No | Sí | Sí |
-| Historial | No | Sí | Sí |
-| DJ Music | No | Sí | Sí |
-| Automatizaciones | No | Sí | Sí |
+Las transiciones se realizan en backend, con actor, motivo, timestamp y auditoría.
 
-- Permisos granulares por función; no depender solamente del nombre del plan.
-- La configuración remota firmada puede activar/desactivar capacidades ya soportadas por la APK; no puede instalar funciones nuevas ni otorgar Full por sí misma.
-- La autoridad final para cualquier operación protegida es el backend.
-- Las funciones gratuitas no deben depender de una respuesta positiva del backend.
+---
 
-## 5. Discord OAuth y proveedor de membresía
+## 4. Planes, membresías y permisos
 
-- Flujo previsto: OAuth 2.0 Authorization Code con PKCE, `state` de un solo uso y Chrome Custom Tabs.
-- Redirección Android mediante App Links verificados con `assetlinks.json`.
-- El código OAuth se intercambia en el backend; Client Secret y bot token solo en Cloudflare Secrets.
-- No almacenar contraseñas de Discord.
-- Discord es el proveedor inicial de identidad y autorización de membresía.
-- La comprobación de roles se realiza desde el backend. **Pendiente técnico de implementación:** elegir y probar el mecanismo exacto: OAuth scope `identify guilds.members.read` con endpoint de miembro, o bot token server-side con endpoint de miembros del servidor. No poner bot token en Android.
-- La capa de membresías usa interfaz `MembershipProvider`; Discord se implementa primero y Ko-fi puede añadirse sin cambiar TTR ID, Guest, dispositivos ni permisos internos.
-- Ko-fi futuro: validar autenticidad de webhooks, idempotencia, orden de eventos, renovaciones, cancelaciones y reembolsos. Un evento no autenticado no modifica membresías.
+### 4.1 Tipos de membresía
 
-## 6. Invitaciones y cuentas Guest
+- **FREE:** funciones gratuitas y capacidades locales permitidas.
+- **FULL:** capacidades incluidas en la membresía completa vigente.
+- **GUEST:** capacidades permitidas por una relación de invitación vigente con un principal FULL.
+- **CUSTOM:** extensibilidad futura para permisos explícitos.
+- **ADMIN:** rol administrativo independiente; nunca es un plan de membresía.
 
-- Una cuenta FULL vigente puede invitar a una persona como GUEST; el invitado no puede invitar.
-- Invitación dentro de la app, expira a las **24 horas**, y el destinatario debe autenticarse con Discord y aceptar o rechazar expresamente.
-- Una invitación pendiente por principal; una relación Guest activa por principal; cada persona puede tener una relación Guest activa.
-- No auto-invitación, duplicados, reutilización ni invitaciones desde membresía no vigente.
-- Primera invitación, aceptación inicial, expiración o cancelación pendiente no consumen reemplazos.
-- Eliminar un Guest activo para sustituirlo consume un reemplazo. Máximo **4 reemplazos por período de membresía pagada**.
-- La renovación de un nuevo período pagado restablece el contador a cuatro. Reinstalar, iniciar sesión o cambiar teléfono no lo restablece.
-- Operaciones atómicas server-side. Mantener historial de reemplazos.
-- Guest hereda permisos FULL, pero depende de la membresía del principal.
-- Si el principal pierde membresía, Guest queda suspendido. Si la recupera, debe confirmar expresamente la recuperación del mismo invitado; no reactivación automática.
-- Si el principal elimina su cuenta, el Guest pierde acceso inmediatamente y la relación queda suspendida durante los 30 días de eliminación. Si el principal cancela la eliminación y sigue FULL, puede recuperar el mismo invitado con confirmación sin consumir reemplazo.
-- Estados de invitación: `AVAILABLE`, `PENDING`, `ACCEPTED`, `EXPIRED`, `CANCELLED`, `REVOKED`, `SUSPENDED`.
-- Notificaciones internas persistidas para invitaciones, respuestas, expiración, vencimiento, dispositivos y cambios de acceso.
+El backend determina el plan y los permisos. Android no puede autoconcederse capacidades.
 
-## 7. Dispositivos y sesiones
+### 4.2 Permisos granulares
 
-- Máximo **2 dispositivos por cuenta** para FREE, FULL y GUEST.
-- Reinstalar no reinicia el límite. Revocar desde servidor libera espacio.
-- La app lista dispositivos, identifica el actual, muestra fecha de vínculo y última actividad, y permite revocar.
-- Android Keystore mantiene claves no exportables; el servidor registra la clave pública.
-- Solicitudes protegidas incluyen firma, nonce/challenge, timestamp e identificador único; el backend verifica vínculo y evita replay.
-- Access tokens de corta duración y refresh tokens rotatorios vinculados al dispositivo.
-- Revocar el dispositivo actual cierra la sesión TTR, elimina credenciales protegidas locales y requiere autenticación de nuevo. Los demás dispositivos continúan.
-- La revocación de sesión TTR no debe detener LIVE automáticamente si la conexión local puede continuar de forma segura.
-- Play Integrity puede aportar señales adicionales, nunca ser la única defensa.
+- Cada capacidad tiene una clave de permiso estable.
+- El backend evalúa permisos individuales, no solo el nombre del plan.
+- Un permiso desconocido se deniega por defecto.
+- Cambios de membresía o política incrementan `policy_version`.
+- Los leases y configuraciones de versiones anteriores dejan de autorizar capacidades revocadas.
+- Las funciones gratuitas no dependen de una respuesta positiva del backend para continuar funcionando localmente.
+- Las excepciones administrativas para membresías solo pueden realizarlas los roles expresamente autorizados, con doble aprobación cuando corresponda y auditoría inmutable.
 
-## 8. Membership Lease y modo offline
+### 4.3 Fuentes de membresía
 
-- Lease firmado por backend: TTR ID, plan, permisos, device ID, emisión, expiración y versión de política.
-- Duración offline máxima: **24 horas**.
-- Renovación automática al recuperar conexión.
-- Una revocación se aplica al recibirla. Un dispositivo completamente offline no puede conocer una revocación inmediata; al reconectar sincroniza y al expirar el lease pierde acceso protegido.
-- Proteger contra manipulación del reloj mediante marcas de tiempo del servidor y referencia monotónica local.
-- Si vence el lease sin conexión: funciones protegidas suspendidas; FREE y LIVE continúan.
-- Caída Cloudflare/Discord/GitHub: no autenticación nueva, invitaciones ni cambios administrativos; se conserva la última configuración válida firmada y no se restauran permisos revocados.
+Discord será el proveedor inicial de identidad y la evidencia inicial de elegibilidad según los roles configurados. La decisión final de acceso se representa en el modelo interno TTR y la toma el backend. La integración de proveedores se desacopla mediante una interfaz interna para permitir otros proveedores futuros sin cambiar TTR ID, sesiones, dispositivos o relaciones GUEST.
 
-## 9. Ventanas de gracia y sincronización de proveedores
+---
 
-- Demora técnica normal: hasta **24 horas** conservando temporalmente el último estado FULL verificado.
-- Interrupción confirmada del proveedor/verificación: hasta **72 horas**.
-- Los plazos no permiten aceptar pagos no confirmados ni revivir una revocación confirmada por fraude, reembolso o cancelación.
-- Estos plazos de continuidad de proveedor no amplían el lease offline firmado de 24 horas.
-- Eventos Discord/Ko-fi con identificador único, idempotencia y reconciliación de eventos fuera de orden.
-- Rechazar eventos antiguos que intenten restaurar permisos revocados.
-- Verificación periódica de membresías, alertas de discrepancias y auditoría de correcciones.
+## 5. Discord OAuth e identidad externa
 
-## 10. Recuperación y eliminación de cuenta
+### 5.1 Flujo
 
-- Códigos de recuperación TTR de un solo uso para FREE, FULL y GUEST; se muestran una sola vez, se guardan offline y el backend conserva solo hashes.
-- El código recupera la cuenta TTR; **no** cambia automáticamente la identidad Discord vinculada ni concede FULL.
-- Cambiar Discord requiere verificación de identidad independiente, período de seguridad, notificaciones y auditoría. Soporte no puede cambiar identidad por simple solicitud.
-- Regenerar códigos invalida los anteriores.
-- Cuenta Discord comprometida: usar recuperación oficial Discord; desde TTR se pueden revocar sesiones/dispositivos y suspender operaciones protegidas.
-- Eliminación: estado `PENDING_DELETION` por **30 días**. Revocar sesiones y dispositivos al iniciar; permitir cancelar durante el plazo con verificación. Después borrar datos personales salvo retenciones justificadas.
-- Relaciones Guest se suspenden/reconcilian según la regla del principal.
+- OAuth 2.0 Authorization Code + PKCE S256.
+- `state` aleatorio, de un solo uso y ligado a la transacción del navegador.
+- Redirect URI exacta y allowlist; no aceptar redirecciones arbitrarias.
+- Client Secret solo en Cloudflare Secrets.
+- Scopes aprobados: `identify` y `guilds.members.read`.
+- Validar issuer `https://discord.com`, token response, scopes y pertenencia/rol requerido.
+- No persistir ni devolver tokens de Discord al cliente.
+- Revocar el token del proveedor cuando sea posible tras verificar la identidad.
+- Respuestas Discord limitadas por tamaño y validadas por tipo, longitud y rangos.
+- Errores de D1 y de proveedores deben producir fallos controlados sin filtrar detalles internos.
+- Las transacciones OAuth son de corta duración; TTL de diseño: 10 minutos.
+- Las solicitudes de varias pestañas pueden compartir una cookie de vinculación de navegador sin invalidar las transacciones independientes.
+- El callback es de un solo uso. Repeticiones y callbacks concurrentes se rechazan sin realizar un segundo intercambio de código.
 
-## 11. Privacidad, datos y retención
+### 5.2 Entorno Staging conocido
 
-- TLS en tránsito; cifrado en reposo y cifrado adicional de campos sensibles cuando corresponda.
-- D1: cuentas, identidades, membresías, dispositivos y relaciones Guest.
-- Durable Objects: invitaciones, límites, nonces y operaciones atómicas.
-- Cloudflare Secrets: secretos backend. No almacenar tokens activos ni contraseñas en backups.
-- No guardar cookies TikTok, credenciales TikTok ni contenido LIVE en el backend de membresías.
-- Nunca registrar tokens, contraseñas, secretos, códigos de recuperación ni claves privadas.
-- Retención acordada:
-  - registros de autenticación: 90 días;
-  - eventos de seguridad: 12 meses;
-  - auditoría administrativa: 12 meses;
-  - invitaciones expiradas/canceladas: 30 días;
-  - eventos de recuperación: 12 meses.
-- Minimizar y anonimizar cuando corresponda.
-- Exportación y solicitudes de privacidad mediante canal definido.
-- Políticas públicas de privacidad, condiciones de uso y membresías, proveedores y notificación de incidentes según obligaciones legales.
+- Worker Staging: `tik-tok-reader-membership-staging`.
+- Hostname configurado: `tik-tok-reader-membership-staging.rxxsk8.workers.dev`.
+- Redirect URI de Staging:
+  `https://tik-tok-reader-membership-staging.rxxsk8.workers.dev/v1/auth/discord/callback`.
+- `APP_ENV=staging`.
+- D1 binding esperado: `DB`.
+- Scopes: `identify guilds.members.read`.
 
-## 12. Backups y continuidad de datos
+Estos valores identifican la configuración de Staging conocida; no deben reutilizarse para Producción.
 
-- Backups de D1, Durable Objects cuando aplique, configuración JSON, delegaciones/roles y auditoría.
-- Tres niveles: copia principal, copia cifrada independiente fuera del almacenamiento operativo e historial versionado.
-- Retención propuesta: críticos horarios 7 días, diarios 30 días, semanales 8 semanas, mensuales 6 meses y configuración en cada cambio.
-- Hash e integridad, detección de copias incompletas, restauración de prueba y alertas.
-- Restaurar primero en entorno aislado y reconciliar revocaciones antes de producción.
-- Objetivos: **RPO 1 hora, RTO 4 horas**.
-- No respaldar claves privadas Android ni tokens activos.
-- Respaldos locales de estadísticas/tops/historial controlados por el usuario, cifrados y sin puerta trasera administrativa; confirmar antes de sobrescribir y evitar restauraciones antiguas que destruyan datos recientes.
+### 5.3 Implementación existente frente a trabajo pendiente
 
-## 13. Seguridad de API e infraestructura
+En `login-acceso` existe un flujo OAuth de Staging con PKCE, state, cookie de vinculación, verificación Discord, validación de respuesta, límites de tamaño y manejo controlado de errores. El flujo actual verifica identidad/rol, pero todavía no completa por sí solo la creación de cuenta TTR, sesión propia, dispositivos, membresía interna ni Membership Lease.
 
-- WAF, firewall restrictivo, rate limiting por endpoint, protección anti-automatización y límites de tamaño/CPU/tiempo.
-- Separación de API pública y administrativa.
-- Consultas parametrizadas, validación estricta, transacciones atómicas, control de concurrencia y restricción de acceso directo a DB.
-- Durable Objects para límites globales y operaciones críticas.
-- TLS y autenticación entre servicios; identidad por servicio, privilegios mínimos y protección replay.
-- Monitoreo de disponibilidad, errores y tráfico anormal; alertas y procedimientos de aislamiento.
-- Niveles de abuso: bajo (registro/límites estrictos), medio (suspender temporalmente operaciones protegidas y re-verificar), alto (bloquear operaciones protegidas y revisión Team). Un dispositivo sospechoso no bloquea automáticamente toda la cuenta.
-- Ante ataque: se pueden suspender operaciones protegidas, manteniendo LIVE y funciones gratuitas siempre que sea seguro.
+La disponibilidad actual del Worker desplegado debe verificarse antes de cualquier nuevo despliegue: se han observado resultados de estado inconsistentes entre respuestas de salud de la API y una respuesta de plantilla Hello World. Este documento no declara un despliegue funcional actual basándose en esos datos contradictorios.
 
-## 14. Integridad de APK y actualizaciones
+---
 
-- R8/ofuscación, quitar debug en producción, firma oficial, identidad de paquete, versión mínima y detección de modificaciones.
-- Root, emulador, depuración e instrumentación son señales de riesgo, no prueba aislada.
-- Validar toda operación protegida server-side; modificar UI/plan local no concede privilegios.
-- Actualizaciones autenticadas: firma del publicador, certificado, hash, metadatos, compatibilidad, versión monotónica y protección anti-rollback. SHA-256 por sí solo no autentica al publicador.
-- Configuración remota firmada, versionada y validada; rotación de claves y rechazo de rollback. Nunca concede Full.
-- Despliegue progresivo: grupo interno, validación, ampliación, observación y detención/rollback seguro.
-- Rollback nunca restaura membresías revocadas, invitados eliminados ni privilegios retirados.
-- Funciones experimentales desactivadas por defecto, habilitadas gradualmente y con kill switch que no detenga LIVE.
+## 6. Contrato de API
 
-## 15. Panel administrativo y roles
+Todas las rutas de negocio usarán prefijo `/v1`. Las rutas exactas podrán versionarse sin romper clientes; los contratos deben validarse con esquemas estrictos.
 
-Panel web separado de Android, con segundo factor obligatorio, sesiones cortas, revocación remota, protección CSRF/XSS, credenciales no persistidas en navegador y confirmación de operaciones críticas.
+### 6.1 Rutas previstas
 
-Roles:
-- `OWNER`: control total; identidad TTR permanente y exclusiva.
-- `SECURITY_ADMIN`: seguridad e incidentes; puede suspender por seguridad, no conceder FULL.
-- `ADMIN`: gestión operativa, sin autoelevación.
-- `SUPPORT`: tickets y diagnóstico, sin conceder membresías ni cambiar identidad.
-- `AUDITOR`: lectura de registros, sin modificación.
+| Área | Método y ruta | Propósito |
+|---|---|---|
+| Salud | `GET /health` | Salud mínima del Worker |
+| Estado | `GET /v1/status` | Estado de servicio no sensible |
+| Discord | `GET /v1/auth/discord/start` | Iniciar OAuth |
+| Discord | `GET /v1/auth/discord/callback` | Completar verificación externa |
+| Cuenta | `GET /v1/account` | Consultar cuenta propia |
+| Sesión | `POST /v1/sessions` | Crear sesión TTR tras autenticación y vinculación |
+| Sesión | `POST /v1/sessions/refresh` | Rotar refresh token |
+| Sesión | `DELETE /v1/sessions/current` | Cerrar sesión actual |
+| Dispositivos | `GET /v1/devices` | Listar dispositivos propios |
+| Dispositivos | `POST /v1/devices/register` | Registrar instalación y clave pública |
+| Dispositivos | `DELETE /v1/devices/{deviceId}` | Revocar dispositivo |
+| Dispositivos | `POST /v1/devices/{deviceId}/key-rotation` | Rotar clave de dispositivo |
+| Membresía | `GET /v1/membership` | Consultar membresía propia |
+| Permisos | `GET /v1/permissions` | Consultar permisos efectivos |
+| Lease | `POST /v1/membership/lease` | Emitir/renovar Membership Lease |
+| Invitaciones | `POST /v1/invitations` | Crear invitación GUEST |
+| Invitaciones | `POST /v1/invitations/claim` | Reclamar invitación |
+| Invitaciones | `DELETE /v1/invitations/{invitationId}` | Revocar invitación/relación según estado |
+| Recuperación | `POST /v1/recovery` | Iniciar recuperación |
+| Recuperación | `GET /v1/recovery/{recoveryId}` | Consultar estado propio |
+| Recuperación | `POST /v1/recovery/{recoveryId}/cancel` | Cancelar con verificación |
+| Códigos | `POST /v1/recovery-codes/regenerate` | Regenerar códigos |
+| Cuenta | `POST /v1/account/deletion` | Solicitar eliminación |
+| Cuenta | `POST /v1/account/deletion/cancel` | Cancelar eliminación durante el plazo |
+| Seguridad | `GET /v1/security/events` | Consultar eventos propios permitidos |
+| Administración | `/v1/admin/*` | Operaciones administrativas protegidas |
 
-Reglas:
-- Nadie eleva sus propios privilegios ni borra/modifica auditoría.
-- FULL procede solo de la fuente de membresía autorizada.
-- Cambios administrativos sensibles requieren doble aprobación independiente.
-- OWNER puede ejecutar contención urgente sin segunda aprobación; debe quedar auditada.
-- Admin Safe Mode puede activarlo OWNER y SECURITY_ADMIN expresamente autorizado; alertas automáticas solo aplican restricciones limitadas. Solo OWNER desactiva el modo completo y recupera privilegios críticos.
-- Admin Safe Mode suspende cambios administrativos y sesiones sospechosas, ofrece vistas de solo lectura autorizadas y preserva auditoría; no apaga Android/LIVE.
+Las rutas son el contrato objetivo. No se afirma que todas estén implementadas.
 
-## 16. OWNER y recuperación física
+### 6.2 Formato común de respuesta
 
-- OWNER tiene TTR ID permanente y no eliminable por herramientas normales.
-- Dos llaves FIDO2: principal y respaldo, guardadas separadamente; requeridas para cambios críticos.
-- Llave de recuperación independiente de Discord/teléfono/códigos normales y guardada fuera del teléfono principal.
-- Si pierde teléfono y ambas llaves: `OWNER_RECOVERY_MODE`, suspensión de cambios críticos, verificación de identidad independiente, período de seguridad, notificaciones y auditoría. Registrar llaves nuevas antes de restablecer privilegios.
-- Team/support no puede apropiarse de OWNER ni aprobar por sí solo su recuperación.
+Éxito:
+- Datos mínimos requeridos por el cliente.
+- `request_id` para correlación.
+- `Cache-Control: no-store` en respuestas de autenticación, sesión y seguridad.
 
-## 17. Soporte y divulgación responsable
+Error:
+- `error.code`: código estable para el cliente.
+- `error.message`: mensaje seguro y no sensible.
+- `request_id`.
+- `retry_after` cuando corresponda.
 
-- Tickets privados Discord iniciados desde la app; identidad por Discord ID estable.
-- Datos de diagnóstico limitados: TTR ID, plan, versión, dispositivos y errores de autenticación permitidos.
-- No adjuntar JWT, secretos, cookies TikTok, contraseñas ni tokens.
-- Agentes Team solo diagnóstico salvo rol administrativo específico.
-- Canal privado de divulgación responsable, reglas de pruebas autorizadas, seguimiento, clasificación por gravedad, corrección prioritaria y reconocimiento opcional. Recompensas económicas quedan para futuro.
+Códigos HTTP previstos: `400`, `401`, `403`, `404`, `409`, `429`, `500`, `503`.
 
-## 18. Auditoría, pruebas y release gates
+No devolver stack traces, SQL, nombres de secretos, hashes internos, tokens, códigos de recuperación ni datos de otras cuentas.
 
-- Pruebas automáticas en cada actualización; auditorías profundas antes de versiones importantes.
-- Auditoría externa antes del lanzamiento público y después de incidentes graves.
-- Pruebas: APK alterada, FREE→FULL, OAuth/PKCE/state, firma/nonce/replay, device binding, reloj, lease, webhooks falsos/duplicados/fuera de orden, invitaciones, reemplazos, escalada administrativa, rate limits, SQL injection, CSRF/XSS, backups y restore.
-- Pruebas de regresión obligatorias: conexión LIVE, cola de comentarios, Piper, regalos/colas, likes, estadísticas, Panel, Historial, automatizaciones y actualizador.
-- No publicar con vulnerabilidades críticas/altas sin resolver o sin evaluación formal de riesgo.
-- Despliegue backend gradual; detener si hay anomalías. Rollback sin recuperar privilegios revocados.
+### 6.3 Idempotencia y repetición
 
-## 19. Protección de sistemas existentes
+- `Request-ID` identifica una solicitud y es distinto de `Idempotency-Key`.
+- Las operaciones mutables sensibles requieren una clave de idempotencia.
+- La clave se vincula a cuenta, dispositivo, operación y hash de payload.
+- Repetir la misma clave y payload dentro de la ventana acordada devuelve el resultado original.
+- Reutilizar una clave con payload diferente se rechaza con conflicto.
+- Para refresh rotation, la ventana de idempotencia prevista es de 2 minutos.
+- No repetir a ciegas una operación sensible tras timeout; primero consultar/reintentar con la misma clave.
 
-La capa de autenticación/membresías no debe:
-- detener, reiniciar o modificar el conector TikTok LIVE;
-- desconectar LIVE al fallar el backend o revocar sesión TTR;
-- introducir llamadas de red por cada evento LIVE;
-- bloquear la cola de comentarios, TTS, Piper, regalos, likes o estadísticas locales;
-- almacenar contenido LIVE en la base de membresías.
+---
 
-La integración se realiza en los puntos de entrada de funciones protegidas y en la interfaz de usuario. El motor LIVE permanece aislado.
+## 7. Sesiones y tokens TTR
 
-## 20. Plan de implementación por fases
+### 7.1 Duraciones aprobadas
 
-1. **Auditoría del repositorio y contratos:** identificar puntos de integración sin tocar motores LIVE; confirmar package/app links, dominio, Discord guild/role IDs y modelo de despliegue.
-2. **Backend base:** Cloudflare Worker, D1, Durable Objects, migraciones, validación, logging sin secretos, rate limits y entornos Staging/Producción separados.
-3. **Identidad:** OAuth Discord PKCE, App Links, cuentas TTR, TTR ID, sesiones rotatorias y registro de dispositivos.
-4. **Membresías:** MembershipProvider Discord, permisos granulares, lease firmado y modo Free/offline.
-5. **Guest:** invitaciones 24h, aceptación, suspensión, reemplazos y límites atómicos.
-6. **Android UI:** pantalla de cuenta, estado de plan, perfil, TTR ID, dispositivos, invitaciones y recuperación, manteniendo el motor LIVE aislado.
-7. **Seguridad avanzada:** firmas de solicitudes, anti-replay, detección de APK manipulada, rate limiting y Admin Safe Mode.
-8. **Admin Panel y soporte:** roles, MFA/FIDO2, auditoría y tickets.
-9. **Backups, privacidad y observabilidad:** exportación, eliminación, restauración, alertas y políticas públicas.
-10. **Pruebas y auditoría externa:** staging, regresión LIVE, penetración, correcciones y release gates.
-11. **Ko-fi futuro:** segundo MembershipProvider y webhooks autenticados, sin migrar identificadores internos.
+- Access token: **10 minutos**.
+- Refresh token por inactividad: **30 días**.
+- Vida máxima absoluta de una sesión: **90 días**.
+- Rotación de refresh token: obligatoria en cada renovación.
+- Ventana idempotente de rotación: **2 minutos** para reintento con la misma clave.
 
-## 21. Decisiones y datos pendientes antes de producción
+### 7.2 Access token
 
-No inventar ni guardar valores ficticios como si fueran reales. Deben confirmarse/configurarse en entornos protegidos:
+- Opaco, aleatorio, mínimo 256 bits, Base64URL.
+- El backend almacena únicamente SHA-256 del token.
+- Se transporta mediante `Authorization: Bearer`.
+- Revocación inmediata: la solicitud protegida debe comprobar estado vigente en la fuente autoritativa.
+- No usar cachés que permitan aceptar un access token revocado.
+- En Android se conserva en memoria siempre que sea viable.
+- Nunca se registra en logs, analytics, archivos de configuración, reportes de errores o URLs.
 
-- Discord Application ID, Redirect URI, Guild ID y Role ID(s) de FULL.
-- Método definitivo de verificación de rol Discord (OAuth member scope o bot server-side).
-- Dominio HTTPS propio para API, OAuth callback, App Links y `assetlinks.json`.
-- Cloudflare account, Worker names, D1 database IDs, Durable Object bindings y entornos.
-- Política exacta de roles y credenciales del bot Discord.
-- Claves de firma/rotación y almacenamiento en Cloudflare Secrets.
-- IDs y verificación de cuenta Ko-fi cuando se integre.
-- Reglas y canal oficial del servidor Discord para soporte y divulgación responsable.
-- Texto legal revisado para los países donde se distribuya la app.
-- Decisión de proveedores y costos de auditoría externa.
-- Detalles finales de exportación y formato de backups locales.
+### 7.3 Refresh token y familias
 
-## 22. Estado de implementación
+- Refresh token aleatorio, vinculado a cuenta, dispositivo y familia de sesión.
+- Android lo cifra con clave no exportable de Android Keystore.
+- Backend almacena hash, nunca el token en claro.
+- Cada rotación consume el token anterior y crea un sucesor de forma atómica.
+- Una familia representa una cadena de rotaciones de una sesión/dispositivo.
+- La estructura objetivo incluye `family_id`, `generation`, `parent_session_id`, `replaced_by_session_id`, `consumed_at`, `rotation_id`, `revoked_at`, `revocation_reason`, `created_at`, `last_rotated_at`, `expires_at` y `absolute_expires_at`.
+- Mismo token anterior + misma clave idempotente en ventana válida: devolver el resultado original, sin crear una generación nueva.
+- Token anterior ya consumido + clave idempotente distinta: tratar como replay confirmado/probable y revocar solo la familia afectada; registrar incidente.
+- No revocar automáticamente todas las sesiones de la cuenta salvo que la investigación indique compromiso más amplio.
+- La actualización de consumo y creación del sucesor debe ser atómica/condicional. No se acepta una secuencia donde dos renovaciones concurrentes creen dos sucesores válidos.
 
-Este documento registra el diseño y las decisiones aprobadas; **no significa que las funciones estén implementadas**. Cada fase debe añadirse mediante cambios pequeños en `login-acceso`, con pruebas y revisión. No publicar a `main`, no desplegar Producción y no tocar secretos hasta que la configuración real esté validada y las pruebas pasen.
+### 7.4 Cierre y revocación
+
+- Cerrar sesión revoca la familia actual.
+- Revocar un dispositivo revoca sus sesiones y credenciales.
+- Revocar el dispositivo actual cierra sesión TTR y elimina credenciales protegidas locales.
+- Los otros dispositivos continúan salvo compromiso global confirmado.
+- Revocar sesión TTR no detiene LIVE automáticamente si la conexión local puede continuar segura.
+
+---
+
+## 8. Identidad criptográfica de dispositivos y solicitudes firmadas
+
+### 8.1 Identidad de instalación
+
+- Cada instalación autorizada posee identidad criptográfica propia.
+- Android genera la clave privada dentro de Android Keystore y no la exporta.
+- Algoritmo aprobado: **ECDSA P-256 + SHA-256**.
+- El backend conserva la clave pública y su thumbprint.
+- El servidor asigna un Device ID interno; estados: `PENDING`, `ACTIVE`, `PENDING_RECOVERY`, `SUSPENDED`, `REVOKED`.
+- Máximo **2 dispositivos activos por cuenta**, para FREE, FULL y GUEST.
+- Reinstalar no reinicia el cupo. Revocar en servidor libera el espacio.
+- El dispositivo muestra nombre/plataforma, fecha de vinculación, última actividad y estado; el usuario puede revocarlo.
+
+### 8.2 Registro y rotación de clave
+
+- El registro utiliza un desafío aleatorio generado por servidor y firmado por la nueva clave.
+- Se valida la vinculación de cuenta, sesión, plataforma y límite de dispositivos.
+- Rotación: K1 firma un reto de transición y K2 demuestra posesión; servidor registra K2, marca K1 como reemplazada y conserva Device ID/cupo.
+- La transición debe ser atómica.
+- Si K1 se pierde, se utiliza recuperación; si está comprometida, se revoca el dispositivo y se registra incidente.
+
+### 8.3 Firma de cada solicitud protegida
+
+La firma cubre una representación canónica de:
+- Método HTTP.
+- Ruta y parámetros normalizados.
+- Hash del cuerpo.
+- Timestamp.
+- Nonce.
+- Request ID.
+- Device ID.
+
+Controles:
+- Timestamp válido dentro de **±2 minutos**.
+- Nonce aleatorio de al menos **128 bits**.
+- Nonce de un solo uso, con registro/verificación atómica y retención mínima de **5 minutos más margen**.
+- Request ID e idempotency key son independientes.
+- Nonce repetido se rechaza y registra.
+- El servidor valida que la clave pública pertenece al dispositivo activo y cuenta de la sesión.
+- Play Integrity aporta señales de riesgo adicionales; nunca es la única defensa.
+
+---
+
+## 9. Recuperación de cuenta y códigos de recuperación
+
+### 9.1 Recuperación sin otro dispositivo
+
+1. El usuario se autentica nuevamente con Discord.
+2. El backend verifica que corresponde a la identidad Discord ya vinculada.
+3. Se inicia una espera de seguridad de **24 horas**.
+4. Se notifica el intento por los canales compatibles y se permite cancelarlo con prueba confiable.
+5. El dispositivo perdido se suspende y sus sesiones TTR se revocan al iniciar el proceso.
+6. El nuevo dispositivo queda en `PENDING_RECOVERY` y no accede a funciones protegidas durante la espera.
+7. Al completar el plazo, se registra una nueva identidad criptográfica y se habilita una nueva sesión.
+8. La recuperación no cambia Discord, no concede FULL, no concede ADMIN y no aumenta el cupo.
+
+### 9.2 Reglas de recuperación
+
+- Una recuperación activa por cuenta.
+- Reintentos no reinician ni aceleran el reloj.
+- Un incidente grave o cuenta suspendida puede pasar a revisión manual.
+- Una recuperación sospechosa puede congelarse.
+- Discord comprometido: primero asegurar Discord; no enviar códigos ni notificaciones sensibles a una identidad sospechosa.
+- Discord eliminado/inaccesible: proceso excepcional, evidencia reforzada y revisión; si no se prueba propiedad, no se cambia identidad.
+- Una cuenta suspendida requiere revisión de SECURITY_ADMIN según permisos; SUPPORT no puede levantar la suspensión.
+- FULL se conserva solo si la membresía sigue vigente después de la recuperación.
+- GUEST solo continúa si su relación con el principal sigue vigente.
+- ADMIN requiere revalidación reforzada.
+- LIVE local continúa.
+
+### 9.3 Códigos TTR
+
+- Generar **10 códigos** por cuenta.
+- Cada código contiene **128 bits de aleatoriedad**.
+- Mostrar cada lote una sola vez; el usuario debe guardarlo offline.
+- Backend almacena únicamente HMAC/verificador seguro, nunca el código en claro.
+- Cada código es de un solo uso.
+- Regenerar invalida todos los anteriores.
+- Límites: 5 intentos fallidos por cuenta cada 15 minutos, además de límites por IP/dispositivo y retrasos progresivos.
+- Los códigos recuperan la cuenta TTR, pero no cambian la identidad Discord, no conceden FULL/ADMIN y no omiten la espera de 24 horas.
+
+### 9.4 Estados
+
+`REQUESTED`, `IDENTITY_VERIFICATION`, `PENDING_WAIT`, `MANUAL_REVIEW`, `APPROVED`, `COMPLETED`, `CANCELLED`, `REJECTED`, `FROZEN`, `EXPIRED`.
+
+La tabla de recuperación objetivo incluye `recovery_id`, `account_id`, `requested_at`, `status`, `reason`, `old_device_id`, `new_device_id`, `verification_method`, `wait_until`, `risk_level`, `reviewed_by`, `completed_at` y `cancelled_at`.
+
+---
+
+## 10. Invitaciones y membresías GUEST
+
+- Solo una cuenta FULL vigente puede invitar.
+- Cada invitado tiene su propia cuenta TTR, Discord, sesiones y dispositivos.
+- El invitado no usa identidad ni credenciales del anfitrión.
+- Una invitación corresponde a una persona y solo puede reclamarse una vez.
+- Token de invitación con al menos **128 bits** de aleatoriedad; backend guarda hash, nunca token en claro.
+- Estados: `CREATED`, `CLAIMED`, `ACTIVE`, `EXPIRED`, `REVOKED`, `SUSPENDED`.
+- Máximo **2 invitados activos** por anfitrión.
+- Máximo **2 invitaciones pendientes** por anfitrión.
+- Duración inicial GUEST: **30 días**, renovable mientras el anfitrión mantenga FULL vigente.
+- Las renovaciones quedan registradas.
+- El anfitrión puede revocar al invitado inmediatamente.
+- Si FULL se suspende, expira o revoca, las relaciones GUEST se suspenden; no se borran las cuentas ni la identidad Discord.
+- Sustitución de invitado: periodo de sustitución de **7 días**; el invitado anterior queda suspendido, el nuevo debe autenticarse con Discord y reclamar la invitación.
+- No se transfieren cuentas ni credenciales entre invitados.
+- La solicitud de sustitución expira si no se completa.
+- No se permiten rotaciones ilimitadas; se aplicarán límites de frecuencia y auditoría.
+- Sustituir un dispositivo no consume una invitación ni sustituye un invitado.
+- Cuando el anfitrión recupera FULL, se revalidan relaciones GUEST si siguen vigentes; no se reactivan permisos a ciegas.
+
+Todas las operaciones que cuentan invitados o invitaciones pendientes deben ser atómicas y resistentes a concurrencia.
+
+---
+
+## 11. Membership Lease y confianza criptográfica
+
+### 11.1 Claims
+
+El Membership Lease será un JWS firmado ES256 y contendrá al menos:
+
+- `lease_id`
+- `account_id`
+- `ttr_id` cuando corresponda al contrato de cliente
+- `device_id`
+- Thumbprint de la clave pública del dispositivo
+- `membership_type`
+- Lista explícita de `permissions`
+- `policy_version`
+- `issued_at`
+- `expires_at`
+- `absolute_session_expires_at`
+- `signing_key_id` (`kid`)
+
+### 11.2 Duración y renovación
+
+- Vigencia offline máxima: **24 horas**.
+- Renovación automática cuando queden menos de **6 horas**.
+- Reintentos controlados con backoff y jitter.
+- No extender expiración localmente.
+- Si el backend falla y el Lease sigue vigente, conservarlo hasta su expiración.
+- Si expira offline, suspender funciones protegidas; FREE y LIVE local continúan.
+- La revocación se aplica al recibirla. Un dispositivo totalmente offline no puede conocer una revocación inmediata; el máximo de exposición queda limitado por la vigencia del Lease.
+
+### 11.3 Raíz y claves operativas
+
+- Separar clave raíz de confianza y claves operativas de firma.
+- Clave raíz privada fuera de Cloudflare Worker y fuera del repositorio; su clave pública se integra como ancla de confianza en Android.
+- Claves operativas privadas protegidas como secretos del Worker.
+- Staging y Producción tienen raíces y claves operativas independientes.
+- Registro de claves públicas firmado por la raíz, con `kid`, algoritmo, clave pública, estado (`ACTIVE`, `RETIRING`, `REVOKED`), fechas de validez y revocación.
+- Rotación: generar K2, autorizar la clave pública mediante registro firmado, activar K2, conservar K1 mientras puedan existir leases válidos firmados con K1 y durante el margen definido, después retirar K1.
+- Emergencia: revocar `kid`, impedir nuevos leases con esa clave, publicar registro actualizado, emitir con nueva clave y registrar incidente.
+- Un dispositivo offline no conoce la revocación hasta reconectar; el Lease máximo de 24 horas limita la exposición.
+- No compartir claves de actualización APK con claves de Lease ni con claves OAuth/cifrado.
+
+---
+
+## 12. Administración, RBAC y aprobaciones
+
+### 12.1 Roles
+
+- **OWNER:** autoridad administrativa máxima; cuenta permanente, protegida y exclusiva.
+- **SECURITY_ADMIN:** gestiona incidentes y seguridad; puede suspender por seguridad, no conceder FULL.
+- **ADMIN:** gestión operativa limitada; no puede autoelevarse ni regalar membresías.
+- **SUPPORT:** soporte y diagnóstico; no concede FULL, no cambia identidad Discord ni levanta suspensiones.
+- **AUDITOR:** lectura de información autorizada; no modifica datos ni auditoría.
+
+ADMIN es independiente de los planes FREE/FULL/GUEST.
+
+### 12.2 Controles
+
+- MFA obligatorio para todo acceso administrativo.
+- OWNER utiliza FIDO2 principal y de respaldo, guardadas por separado, y una llave de recuperación independiente.
+- Sesiones administrativas cortas, revocables y auditadas.
+- Doble aprobación independiente para operaciones sensibles.
+- Quien solicita no puede aprobar su propia acción.
+- Aprobaciones ligadas a digest de acción, objetivo, parámetros, expiración y actor; cualquier cambio invalida la aprobación.
+- Nadie puede borrar o modificar auditoría.
+- SECURITY_ADMIN no concede FULL.
+- ADMIN/SUPPORT no regalan ni cambian membresías; excepciones solo OWNER con auditoría y doble control cuando corresponda.
+- Solo OWNER desactiva completamente Admin Safe Mode.
+- La recuperación OWNER requiere proceso independiente; Team/Support no puede apropiarse de la cuenta.
+
+### 12.3 Admin Safe Mode y Emergency Security Mode
+
+Admin Safe Mode restringe cambios administrativos de alto riesgo, congela aprobaciones sospechosas y preserva vistas de solo lectura autorizadas. Alertas automáticas solo aplican restricciones limitadas y predefinidas.
+
+Emergency Security Mode es una respuesta global de seguridad:
+- Bloquea nuevas concesiones de FULL/GUEST.
+- Bloquea invitaciones, recuperaciones sensibles y cambios administrativos de alto riesgo.
+- Permite revocar sesiones/dispositivos comprometidos.
+- Conserva la última configuración segura conocida.
+- Registra todas las acciones.
+- No apaga LIVE ni las funciones gratuitas locales.
+- Puede activarse de inmediato por roles expresamente autorizados para contención.
+- La desactivación global queda reservada al OWNER después de validar que el incidente está controlado.
+
+---
+
+## 13. Modelo de datos D1
+
+### 13.1 Tablas existentes en la migración inicial
+
+La migración `backend/migrations/0001_initial.sql` incluye:
+
+- `accounts`
+- `external_identities`
+- `memberships`
+- `membership_permissions`
+- `devices`
+- `auth_sessions`
+- `invitations`
+- `guest_relationships`
+- `guest_replacement_periods`
+- `recovery_codes`
+- `provider_events`
+- `audit_events`
+- `admin_role_assignments`
+- `admin_action_approvals`
+- `security_incidents`
+
+La migración `backend/migrations/0002_discord_oauth_transactions.sql` agrega:
+
+- `oauth_transactions`
+- `oauth_rate_limits`
+
+La existencia del SQL no prueba por sí sola que todas las migraciones se hayan aplicado a una base concreta. Debe comprobarse por entorno.
+
+### 13.2 Modelo objetivo por dominios
+
+| Dominio | Tablas actuales/objetivo |
+|---|---|
+| Identidad | `accounts`, `external_identities` |
+| Membresías | `memberships`, `membership_permissions`, `membership_policy_versions` |
+| Dispositivos | `devices`, `device_key_history`, `device_challenges` |
+| Sesiones | `auth_sessions`, `session_families`, `refresh_rotation_requests` |
+| Seguridad de solicitudes | `used_nonces`, `idempotency_records`, `rate_limit_events` |
+| Recuperación | `account_recoveries`, `recovery_codes`, `recovery_notifications` |
+| Invitaciones | `invitations`, `guest_relationships`, `guest_replacement_periods` |
+| Leases y claves | `lease_issuance_records`, `signing_key_registry`, `trusted_key_sets` |
+| Administración | `admin_role_assignments`, `admin_action_approvals`, `admin_safe_mode` |
+| Auditoría | `audit_events`, `security_incidents`, `security_event_outbox` |
+| Proveedores | `provider_events`, `oauth_transactions`, `oauth_rate_limits` |
+| Eliminación | `account_deletion_requests`, `data_erasure_jobs` |
+
+Los nombres son el modelo lógico objetivo. Durante implementación se podrán consolidar tablas si se preservan todas las garantías, restricciones y trazabilidad.
+
+### 13.3 Ajustes necesarios sobre el esquema actual
+
+La tabla actual `auth_sessions` no contiene todavía todo el modelo de familia/generación. Se deberá ampliar para soportar:
+- `family_id`
+- `generation`
+- `parent_session_id`
+- `replaced_by_session_id`
+- `consumed_at`
+- `rotation_id`
+- `revocation_reason`
+- `absolute_expires_at`
+
+También se deberá:
+- Representar de forma inequívoca la expiración por inactividad de 30 días y el máximo absoluto de 90 días.
+- Modelar las familias y operaciones idempotentes de refresh.
+- Añadir estados y rotación de claves de dispositivos.
+- Garantizar dos dispositivos activos como máximo por cuenta mediante transacciones/restricciones.
+- Corregir invitaciones y relaciones GUEST para soportar dos invitados activos, dos invitaciones pendientes, renovaciones de 30 días y sustitución de 7 días.
+- Añadir recuperación con espera, estado PENDING_RECOVERY y notificaciones.
+- Añadir registro de claves de firma, leases, política versionada y Safe Mode.
+- Añadir mecanismos persistentes de idempotencia y registro de eventos de seguridad.
+- Asegurar que una restauración antigua no reactive sesiones, dispositivos, membresías, claves o permisos revocados.
+
+No se harán migraciones destructivas para adaptar datos. Usar patrón expandir → migrar/transformar → validar → contraer, con compatibilidad temporal cuando existan clientes antiguos.
+
+---
+
+## 14. Durable Objects y coordinación
+
+Durable Objects no son obligatorios en todas las rutas.
+
+Se utilizarán cuando la coordinación consistente sea necesaria, por ejemplo:
+- Rate limits compartidos que no puedan resolverse con garantías suficientes en D1.
+- Exclusión mutua o secuenciación de operaciones concurrentes específicas.
+- Coordinación de invitaciones/reemplazos si la transacción D1 no satisface los invariantes requeridos.
+- Coordinación temporal de recuperación o estado de emergencia cuando se necesite un único punto de serialización.
+
+D1 seguirá siendo la fuente persistente de verdad. Los datos críticos deben poder reconstruirse desde D1 o desde backups/eventos independientes. La indisponibilidad de DO bloqueará únicamente las operaciones que dependan de su coordinación; no se concederán permisos por fallback.
+
+---
+
+## 15. Defensa de API, rate limits y errores
+
+### 15.1 Capas
+
+Cloudflare Edge/WAF → Worker → autenticación → firma/dispositivo/nonce/timestamp → idempotencia → autorización central → D1/DO → auditoría.
+
+Controles:
+- Rate limits por IP, cuenta, dispositivo y operación.
+- Validación estricta de tipos, tamaños, rutas y contenido.
+- Consultas parametrizadas.
+- Límites de cuerpo, tiempo y recursos.
+- Protección replay.
+- Retrasos progresivos.
+- Circuit breaker por dependencia.
+- Logs sin secretos, tokens, cookies, códigos ni cuerpos completos.
+- IP no es evidencia suficiente por sí sola; considerar NAT y redes compartidas.
+
+### 15.2 Límites iniciales propuestos
+
+| Operación | Límite inicial |
+|---|---:|
+| Inicio de Discord OAuth | 5 intentos / 15 min / IP |
+| Recuperación fallida | 5 / 15 min / cuenta |
+| Códigos de recuperación | 5 / 15 min / cuenta |
+| Refresh de sesión | 10 / min / dispositivo |
+| Solicitud de Lease | 6 / min / dispositivo |
+| Registro de dispositivo | 5 / hora / cuenta |
+| Revocación de dispositivo | 5 / 15 min / cuenta |
+| Invitaciones | 10 / hora / anfitrión |
+
+Son valores iniciales sujetos a medición y ajuste. Los límites adicionales por endpoint, IP y riesgo no deben permitir que un error aislado bloquee permanentemente una cuenta.
+
+### 15.3 Errores
+
+- `400`: solicitud inválida.
+- `401`: autenticación ausente o inválida.
+- `403`: autenticado pero sin autorización.
+- `404`: recurso no disponible o no visible.
+- `409`: conflicto, replay o idempotencia incompatible.
+- `429`: límite excedido; incluir `Retry-After` cuando corresponda.
+- `500`: error interno genérico.
+- `503`: dependencia crítica no disponible o fallo controlado.
+
+Nunca convertir un fallo de D1, firma o política en una autorización permisiva.
+
+---
+
+## 16. Privacidad, cifrado, retención y eliminación
+
+### 16.1 Minimización
+
+- No guardar contraseñas Discord ni tokens OAuth.
+- No almacenar cookies, credenciales ni tokens TikTok.
+- No enviar comentarios LIVE, regalos, likes o grabaciones al backend por defecto.
+- No almacenar contenido LIVE en la base de membresías.
+- No registrar secretos, access/refresh tokens, códigos de recuperación, cookies, claves privadas ni cuerpos completos.
+- Identificadores operativos se seudonimizan cuando sea posible.
+- Logs mínimos: request ID, operación, cuenta/dispositivo si aplica, fecha, resultado, gravedad y motivo normalizado.
+
+### 16.2 Cifrado
+
+- TLS obligatorio; rechazar HTTP inseguro.
+- Tokens TTR: hashes SHA-256 en backend.
+- Códigos de recuperación: HMAC/verificador.
+- Claves privadas Android: Android Keystore.
+- Claves de firma backend: secretos protegidos por entorno.
+- Datos sensibles recuperables: cifrado AES-256-GCM con envelope encryption, nonce único y versionado de claves.
+- Backups: AES-256-GCM y claves maestras separadas del almacenamiento de backups.
+- No reutilizar claves entre Staging/Producción ni entre firma de Lease, actualización APK y cifrado de datos.
+
+### 16.3 Retenciones iniciales propuestas
+
+| Dato | Retención de diseño |
+|---|---|
+| OAuth transactions | TTL de 10 minutos; limpieza posterior |
+| Nonces | Al menos 5 minutos más margen de seguridad |
+| Sesiones activas | Hasta expiración o revocación |
+| Sesiones revocadas | 90 días |
+| Invitaciones expiradas | 90 días |
+| Recuperaciones | 1 año |
+| Auditoría de seguridad/administración | 1 año mínimo |
+| Logs técnicos | 30 días |
+| Solicitud de eliminación | 30 días de espera |
+| Backups | Política escalonada independiente |
+
+Los plazos deberán revisarse por necesidad operativa, costo y obligaciones legales. No son una afirmación de cumplimiento legal universal.
+
+### 16.4 Eliminación de cuenta
+
+- Estado `PENDING_DELETION` durante **30 días**.
+- Al iniciar: revocar sesiones y dispositivos según la política.
+- Permitir cancelación dentro del plazo mediante verificación.
+- Al finalizar: eliminar o anonimizar por categoría, salvo retención justificada por seguridad/obligación legal.
+- Backups se purgan según su ciclo; no se promete eliminación instantánea de todas las copias históricas.
+- La eliminación y la cancelación quedan auditadas.
+- Relaciones GUEST se suspenden/reconcilian según la vigencia del principal.
+
+### 16.5 Exportación
+
+Exportación autenticada, temporal y limitada a datos del usuario. No incluir claves privadas, tokens, secretos, datos ajenos ni detalles internos que faciliten ataques.
+
+---
+
+## 17. Backups, restauración y recuperación ante desastre
+
+### 17.1 Objetivos iniciales
+
+| Dominio | RPO objetivo | RTO objetivo |
+|---|---:|---:|
+| Cuentas y membresías | 15 minutos | 2 horas |
+| Sesiones y dispositivos | 5 minutos | 1 hora |
+| Auditoría | 15 minutos | 4 horas |
+| Claves raíz/operativas | Sin pérdida de material de confianza | Recuperación objetivo 2 horas |
+
+Estos son objetivos de diseño, no SLA garantizados. Deben validarse con las capacidades y límites reales de Cloudflare y del almacenamiento elegido.
+
+### 17.2 Estrategia
+
+- Tres niveles: backup/recuperación D1, exportaciones cifradas externas y copias independientes para desastre.
+- Exportaciones cada 6 horas con retención propuesta de 30 días.
+- Copia diaria con retención de 90 días.
+- Copia mensual con retención de 12 meses.
+- Código y configuración versionados en Git.
+- Eventos críticos de seguridad y revocación conservados de forma independiente, continua o en lotes, con retención propuesta de 12 meses.
+- Manifiesto de backup con fecha, versión de esquema, tamaño, SHA-256 y estado de validación.
+- Cifrado AES-256-GCM; claves de datos y clave maestra separadas.
+- No respaldar indiscriminadamente secretos, tokens activos ni claves privadas.
+
+### 17.3 Evitar resurrección de permisos
+
+Una restauración puede reintroducir un estado antiguo. Por ello:
+- Mantener un registro de seguridad independiente de revocaciones, suspensiones, cambios de membresía, claves e incidentes.
+- Restaurar snapshot y reproducir/reconciliar eventos posteriores.
+- Eventos idempotentes y verificables.
+- Sesiones restauradas no se confían automáticamente; invalidar familias dudosas.
+- Reconstruir DO desde estado persistente; iniciar en modo restrictivo.
+- No restaurar permisos revocados ni claves retiradas por el simple hecho de aparecer en un snapshot.
+
+### 17.4 Procedimiento
+
+Declarar incidente → contener → seleccionar copia → restaurar en entorno aislado → verificar integridad → reconciliar eventos de seguridad → validar cuentas/sesiones/permisos → aprobación → reabrir gradualmente → supervisar.
+
+---
+
+## 18. Continuidad, disponibilidad y modo offline
+
+### 18.1 Estados del sistema
+
+- `ONLINE`
+- `DEGRADED`
+- `OFFLINE`
+- `RECOVERY`
+- `SECURITY_LOCKDOWN`
+
+### 18.2 Reglas offline
+
+- FREE y LIVE local continúan.
+- FULL/GUEST protegidos solo con Lease firmado y vigente.
+- Administración, invitaciones, recuperación y cambios de membresía requieren backend.
+- No conceder permisos nuevos durante una caída.
+- Si el Lease expira offline, suspender capacidades protegidas sin apagar LIVE.
+- Conservar la última configuración válida firmada; no restaurar permisos revocados.
+- Manipulación sospechosa del reloj suspende funciones protegidas offline hasta nueva verificación.
+- Al reiniciar el dispositivo, no confiar en una referencia monotónica antigua sin revalidación; establecer una nueva referencia confiable al reconectar.
+
+### 18.3 Fallos por dependencia
+
+| Dependencia | Comportamiento seguro |
+|---|---|
+| Worker | No nuevas autenticaciones ni concesiones; conservar Lease vigente |
+| D1 | No confirmar cambios de cuenta, sesión, membresía o permiso |
+| Discord | No completar nueva autenticación ni verificación externa |
+| Durable Objects | Bloquear solo operaciones que requieran coordinación DO |
+| DNS/Internet | Aplicar política offline y vigencia del Lease |
+| Servicio de firma | No emitir Lease no firmado ni aceptar clave desconocida |
+| GitHub | No realizar nuevas publicaciones; app instalada sigue funcionando |
+| Backups | Alertar y bloquear cambios destructivos si no hay protección suficiente |
+
+### 18.4 Resiliencia
+
+- Circuit breaker CLOSED/OPEN/HALF_OPEN por dependencia.
+- Umbral inicial: 5 fallos en 30 segundos, sujeto a validación.
+- Retry exponencial con jitter y respeto a `Retry-After`.
+- No reintentar operaciones sensibles a ciegas.
+- Cola local solo para operaciones seguras/idempotentes o telemetría consentida; nunca ejecutar acciones sensibles pendientes automáticamente al reconectar.
+- Secuencia de reconexión: red → backend → sesión → claves → dispositivo → política/membresía → revocaciones → Lease → cola segura.
+- Abstracción de proveedor para migración futura sin desplegar múltiples proveedores desde el inicio.
+
+### 18.5 Objetivos de disponibilidad
+
+- API identidad/membresías/sesiones: objetivo 99.9%.
+- Panel e invitaciones: objetivo 99.5%.
+- Son objetivos internos, no SLA público garantizado.
+
+---
+
+## 19. Actualizaciones seguras de Android y backend
+
+### 19.1 Canales separados
+
+- Canales Android y backend independientes.
+- Canales de app: STAGING, BETA y STABLE.
+- Claves y manifiestos separados por canal/entorno.
+- No permitir que un artefacto Staging se presente como Stable.
+- Android conserva la identidad de paquete y certificado oficial.
+
+### 19.2 Manifiesto Android
+
+Manifiesto autenticado con firma digital Ed25519 y campos mínimos:
+- `app_id`
+- `channel`
+- `version_name`
+- `version_code`
+- `minimum_supported_version`
+- `package_name`
+- `apk_sha256`
+- `apk_size`
+- `certificate_digest`
+- URL de descarga
+- fechas de publicación/validez
+- `key_id`
+- notas de versión
+
+SHA-256 comprueba integridad, pero la firma del manifiesto autentica al publicador. Android verifica firma, canal, vigencia, hash, certificado y firma APK del Package Manager.
+
+### 19.3 Claves y anti-rollback
+
+- Clave raíz de actualización privada offline; clave pública integrada en Android.
+- Clave operativa de manifiesto independiente.
+- Claves de actualización separadas de claves de Membership Lease.
+- Version code monotónico y versión mínima por canal.
+- Backend puede bloquear versiones vulnerables para operaciones protegidas.
+- Una caída backend no bloquea por sí sola una app válida.
+- Nunca instalar APK con firma distinta de la identidad oficial.
+- No desinstalar silenciosamente ni sustituir datos para cambiar firma.
+- Correcciones se publican con version code superior.
+
+### 19.4 Rollout y backend
+
+- Rollout interno → 5% → 25% → 50% → 100%, según telemetría y errores.
+- Detener rollout ante anomalías.
+- APK temporal/verificación antes de instalar; preservar datos.
+- GitHub Actions con permisos mínimos, dependencias fijadas, análisis y aprobaciones.
+- Despliegue backend valida commit, tests, TypeScript, migraciones, secretos, entorno objetivo y health check.
+- Migraciones expand/transform/contract.
+- Rollback de código no deshace revocaciones ni restaura privilegios.
+- Compatibilidad versionada entre Android y API.
+
+---
+
+## 20. Procedimientos de emergencia
+
+### 20.1 Niveles de gravedad
+
+- **SEV-0 Crítico:** clave raíz comprometida, falsificación de permisos, control administrativo tomado o exposición masiva.
+- **SEV-1 Alto:** cuenta administrativa comprometida, robo de sesiones, dispositivo vulnerado o filtración limitada.
+- **SEV-2 Medio:** abuso de invitaciones, fuerza bruta, anomalías de recuperación o permisos.
+- **SEV-3 Bajo:** errores aislados o alertas informativas sin impacto confirmado.
+
+La clasificación se basa en impacto y alcance, no solo en la alerta inicial.
+
+### 20.2 Robo o filtración de claves
+
+- Clave operativa Lease: revocar `kid`, activar clave autorizada nueva, publicar registro firmado y revisar leases.
+- Clave raíz: activar recuperación extraordinaria de confianza, publicar nueva raíz por mecanismo seguro y revisar dispositivos afectados.
+- Secreto OAuth: rotar, invalidar configuración anterior y revisar autenticaciones.
+- Claves de cifrado: detener operaciones afectadas, evaluar exposición y rotar con procedimiento de envelope encryption.
+- Clave de actualización: detener distribución, revocar clave, bloquear manifiestos afectados y reconstruir confianza.
+- No enviar claves privadas por Discord ni almacenarlas en GitHub.
+
+### 20.3 Cuenta o dispositivo comprometido
+
+1. Marcar cuenta/dispositivo como sospechoso.
+2. Revocar sesiones y credenciales afectadas.
+3. Invalidar familias refresh correspondientes.
+4. Conservar evidencia.
+5. Revisar cambios recientes de membresía, permisos, invitaciones y dispositivos.
+6. Exigir nueva autenticación/recuperación según riesgo.
+7. Aislar selectivamente: no cerrar automáticamente otros dispositivos si no hay evidencia de compromiso global.
+8. Mantener LIVE local cuando pueda continuar de forma segura.
+
+### 20.4 Administración comprometida
+
+- Suspender privilegios administrativos de la cuenta sospechosa.
+- Revocar sesiones administrativas.
+- Congelar aprobaciones pendientes iniciadas por ella.
+- Revisar acciones del periodo sospechoso.
+- Exigir MFA/FIDO2 y nueva autenticación.
+- Requerir revisión independiente antes de restaurar privilegios.
+- Ante posible colusión, congelar operaciones sensibles y requerir OWNER mediante mecanismo independiente.
+
+### 20.5 Filtración de datos
+
+- Determinar datos, alcance, duración y usuarios afectados.
+- Contener el origen.
+- Revocar credenciales expuestas.
+- Preservar evidencia sin duplicar secretos.
+- Notificar conforme a obligaciones legales aplicables.
+- Documentar causa, correcciones y prevención.
+
+### 20.6 Backend o servicio caído
+
+No autenticar ni conceder permisos nuevos si no se puede verificar. Conservar Lease vigente, bloquear operaciones que dependen del servicio y mantener LIVE local.
+
+### 20.7 Actualización maliciosa
+
+- Detener distribución.
+- Marcar versión como comprometida.
+- Revocar clave/manifiesto afectado cuando proceda.
+- Bloquear versión vulnerable para operaciones protegidas si el backend está disponible.
+- Publicar corrección con version code superior y cadena de firma válida.
+- No desinstalar ni reemplazar silenciosamente la app.
+
+### 20.8 Recuperación de operación
+
+Contención → investigación → restauración aislada → reconciliación de revocaciones → validación de identidad/claves/sesiones/permisos → reapertura gradual → supervisión → cierre documentado.
+
+### 20.9 Expediente del incidente
+
+Cada incidente incluye ID, severidad, detección, resolución, componentes, cuentas/dispositivos afectados mediante IDs internos, contención, actores, revocaciones, evidencias protegidas, causa, medidas y aprobador del cierre.
+
+### 20.10 Criterios de cierre
+
+- Causa identificada o riesgo residual documentado.
+- Credenciales comprometidas revocadas/sustituidas.
+- Sesiones y dispositivos revisados.
+- Membresías y permisos verificados.
+- Datos restaurados y validados cuando corresponda.
+- Evidencias protegidas.
+- Usuarios notificados cuando proceda.
+- Medidas preventivas asignadas.
+- Responsable de cierre identificado.
+
+---
+
+## 21. Team Control Center y soporte
+
+El Team Control Center será una aplicación web separada, con autenticación reforzada, MFA/FIDO2, sesiones cortas, revocación, CSRF/XSS protections, permisos por acción y auditoría.
+
+- SUPPORT consulta tickets y datos mínimos de diagnóstico.
+- ADMIN realiza operaciones operativas permitidas.
+- SECURITY_ADMIN gestiona incidentes y suspensiones de seguridad.
+- AUDITOR tiene lectura autorizada.
+- OWNER controla operaciones extraordinarias.
+- Ningún rol puede borrar auditoría.
+- Ningún administrador puede elevarse a sí mismo.
+- Las acciones sensibles requieren doble aprobación independiente.
+- Tickets no deben incluir tokens, cookies, contraseñas, códigos ni secretos.
+- Notificaciones no contienen credenciales ni información que permita tomar la cuenta.
+
+---
+
+## 22. Aislamiento absoluto del motor TikTok LIVE
+
+La capa de identidad/membresías no debe:
+- Detener, reiniciar ni modificar el conector TikTok LIVE.
+- Desconectar LIVE al fallar el backend o revocar sesión TTR.
+- Introducir llamadas de red por cada evento LIVE.
+- Bloquear colas de comentarios, TTS/Piper, regalos, likes o estadísticas locales.
+- Enviar contenido LIVE al backend por defecto.
+- Usar el motor LIVE como mecanismo de autenticación o almacenamiento de tokens.
+
+La integración se realizará en puntos de entrada de funciones protegidas y en la UI. La conexión LIVE y las funciones locales permanecerán aisladas. Si un permiso FULL/GUEST deja de ser válido, se suspende esa capacidad protegida, no el motor LIVE completo.
+
+---
+
+## 23. Configuración, variables y secretos por entorno
+
+### 23.1 Principios
+
+- Valores públicos de configuración se guardan como Variables.
+- Credenciales y material sensible se guardan como Secrets.
+- Nunca incluir valores reales en Git, APK, documentación, logs o mensajes.
+- Separar Staging y Producción.
+- Restringir workflows a ramas y environments previstos.
+- No solicitar al usuario que pegue secretos en el chat.
+
+### 23.2 Configuración conocida de Staging
+
+Variables conocidas:
+- `APP_ENV=staging`
+- `DISCORD_CLIENT_ID`
+- `DISCORD_GUILD_ID`
+- `DISCORD_REQUIRED_ROLE_ID`
+- Cloudflare Account ID como variable del repositorio cuando se requiere para CI.
+
+Secrets conocidos:
+- `DISCORD_CLIENT_SECRET` en Worker Staging y GitHub Environment `staging`.
+- `CLOUDFLARE_API_TOKEN` en GitHub Secrets.
+
+La cuenta de GitHub configuró el environment `staging` restringido a `login-acceso` y con Required Reviewer. Estos ajustes deben verificarse en GitHub antes de depender de ellos en un despliegue.
+
+### 23.3 Variables futuras
+
+El documento de implementación deberá inventariar nombres, finalidad, entorno, tipo (Variable/Secret), servicio consumidor, rotación y procedimiento de validación. No registrar valores de secretos.
+
+---
+
+## 24. Plan de implementación
+
+1. **Cerrar contratos y esquema:** validar API, modelo D1, restricciones, índices, migraciones y transiciones.
+2. **Completar identidad:** Discord OAuth, cuentas TTR y vínculo de identidad.
+3. **Dispositivos:** registro, desafíos, clave ECDSA, firma, nonce, revocación y límite de dos.
+4. **Sesiones:** access 10 min, refresh 30 días de inactividad, máximo 90 días, rotación y replay.
+5. **Membresías y Lease:** FREE/FULL/GUEST, permisos granulares, política versionada y firma ES256.
+6. **Invitaciones y recuperación:** límites GUEST, sustitución, códigos, espera de 24 h y notificaciones.
+7. **Administración:** RBAC, MFA/FIDO2, aprobaciones, Safe Mode y Emergency Security Mode.
+8. **Privacidad/continuidad:** exportación, eliminación, backups, restore, observabilidad y recuperación.
+9. **Team Control Center:** panel web y operaciones administrativas.
+10. **Integración Android:** identidad, dispositivos, membresía y UI, sin alterar LIVE/comentarios/TTS/regalos/likes.
+11. **Auditoría integral y pruebas con personas:** al final, con todos los módulos integrados.
+12. **Corrección de hallazgos y producción:** solo después de las aprobaciones y validaciones correspondientes.
+
+Durante la implementación se realizarán comprobaciones mínimas de cada componente para evitar acumular errores. No se sustituirán por ellas las pruebas integrales finales.
+
+---
+
+## 25. Criterios de aceptación por módulo
+
+Un módulo no se considera terminado solo porque exista un endpoint o una tabla. Debe cumplir:
+
+### Identidad/OAuth
+- PKCE, state, callback único y redirect allowlist.
+- Validación Discord y no exposición de tokens.
+- Alta/vinculación de cuenta segura.
+- Errores controlados y rate limit.
+
+### Dispositivos
+- Clave privada no exportable.
+- Prueba de posesión.
+- Firma verificada server-side.
+- Timestamp, nonce y anti-replay.
+- Máximo dos dispositivos y revocación efectiva.
+
+### Sesiones
+- Access token opaco de 10 minutos.
+- Refresh rotation atómica.
+- Inactividad 30 días y máximo 90 días.
+- Idempotencia de 2 minutos.
+- Replay revoca solo la familia afectada.
+- Revocación comprobada en solicitudes protegidas.
+
+### Membresías/Lease
+- Permisos calculados en backend.
+- Lease ES256 ligado a cuenta/dispositivo/clave.
+- Máximo 24 horas offline y renovación bajo 6 horas.
+- Rotación/revocación de claves.
+- Permisos desconocidos denegados.
+
+### GUEST
+- Dos invitados activos y dos invitaciones pendientes máximo.
+- Invitación un uso.
+- GUEST 30 días, renovable mientras principal FULL.
+- Sustitución de 7 días, sin transferencias ni rotaciones ilimitadas.
+- Suspensión/revalidación ante cambio del principal.
+
+### Recuperación
+- Espera de 24 horas.
+- Dispositivo pendiente sin funciones protegidas.
+- Diez códigos de 128 bits, verificador/HMAC, un uso.
+- Límites, notificaciones, cancelación y auditoría.
+- No cambio de Discord ni concesión FULL/ADMIN.
+
+### Administración
+- MFA/FIDO2 según rol.
+- RBAC por operación.
+- Doble aprobación independiente.
+- Auditoría no modificable.
+- Solo OWNER desactiva Emergency Security Mode global.
+
+### Privacidad/continuidad
+- Sin secretos en logs.
+- Exportación/eliminación controladas.
+- Backups cifrados e integridad verificada.
+- Reconciliación de revocaciones tras restore.
+- LIVE independiente de backend.
+
+### Actualizaciones
+- APK oficial firmado.
+- Manifiesto firmado Ed25519.
+- SHA-256, certificado, canal y anti-rollback.
+- Rollout progresivo y rollback seguro.
+
+---
+
+## 26. Estado real del repositorio y del backend
+
+Esta sección refleja el estado conocido al consolidar el diseño. Debe actualizarse con inspección real antes de cada despliegue.
+
+### 26.1 Implementado en `login-acceso`
+
+- Worker TypeScript de Membership API.
+- Rutas de inicio y callback Discord OAuth.
+- Authorization Code + PKCE S256.
+- State de un solo uso y transacciones OAuth persistidas.
+- Cookie de vinculación `__Host-ttr_oauth_bind`, Secure, HttpOnly, SameSite=Lax y Path=/.
+- Verificación del issuer Discord.
+- Comprobación de `identify` y `guilds.members.read`.
+- Comprobación de guild/rol configurado.
+- No persistencia ni devolución de tokens Discord al cliente.
+- Lectura JSON limitada a 16 KiB y validación de token response.
+- Reutilización de cookie de vinculación válida entre pestañas, manteniendo transacciones separadas.
+- Fallos D1 controlados y pruebas de callback repetido/concurrente.
+- Migraciones `0001_initial.sql` y `0002_discord_oauth_transactions.sql`.
+- Workflow de backend con TypeScript estricto, pruebas y validación de migraciones.
+
+### 26.2 Validación CI conocida
+
+El último estado conocido de CI reportó:
+- TypeScript estricto: correcto.
+- 18 pruebas: 18 aprobadas, 0 fallidas.
+- Dos migraciones validadas.
+- 17 tablas requeridas verificadas por el validador de migraciones.
+- Commit conocido: `cb7eac012d3715e2e65ac5af7233727853fa5a8d`, asociado a la prueba de replay concurrente OAuth.
+
+Estos resultados corresponden al run conocido y no sustituyen una nueva ejecución después de cambios posteriores.
+
+### 26.3 Pendiente de implementación
+
+- Creación/vinculación completa de cuentas TTR.
+- Sesiones TTR y tokens propios.
+- Familias de refresh y rotación.
+- Registro y revocación de dispositivos.
+- Firmas ECDSA y anti-replay de solicitudes.
+- Membresías y permisos efectivos.
+- Membership Lease ES256 y gestión de claves.
+- Invitaciones GUEST con límites finales.
+- Recuperación completa y códigos.
+- RBAC/MFA/Admin Safe Mode/Emergency Security Mode.
+- Privacidad, exportación y eliminación.
+- Backups y recuperación de desastre.
+- Team Control Center.
+- Integración Android.
+- Auditoría integral y pruebas con personas.
+
+### 26.4 Migraciones y despliegue
+
+- La migración OAuth `0002_discord_oauth_transactions.sql` se reportó aplicada en D1 Staging en un contexto previo.
+- La aplicación de `0001_initial.sql` no debe darse por confirmada sin inspección del esquema de D1 Staging.
+- El estado desplegado del Worker ha tenido observaciones contradictorias; verificar `/health`, bindings y versión activa antes de cualquier nuevo despliegue.
+- No ejecutar migraciones ni despliegues por el solo hecho de actualizar este documento.
+- No desplegar Producción ni modificar `main`.
+
+---
+
+## 27. Decisiones operativas pendientes antes de Producción
+
+No son decisiones que bloqueen el cierre del diseño, pero sí requisitos de preparación:
+
+- Verificar estado real de Worker y D1 Staging.
+- Confirmar aplicación de cada migración por entorno.
+- Validar límites, costos y capacidades reales de D1/DO/backups.
+- Configurar claves raíz/operativas en procedimiento offline y seguro.
+- Confirmar política final de retención con obligaciones legales aplicables.
+- Definir proveedor y ubicación de backups externos.
+- Validar DNS, dominio HTTPS, App Links y `assetlinks.json` cuando se adopte dominio propio.
+- Definir canal de notificación privada y soporte.
+- Definir rollout y monitoreo de producción.
+- Ejecutar pruebas integrales y auditoría con personas antes del lanzamiento público.
+
+---
+
+## 28. Historial de decisiones y control de cambios
+
+Este documento es la referencia maestra de arquitectura. Si una decisión cambia:
+1. Registrar qué decisión anterior se sustituye.
+2. Explicar motivo, impacto en seguridad, datos y compatibilidad.
+3. Actualizar API, D1, estados, permisos y criterios afectados.
+4. Añadir migración compatible si se modifica persistencia.
+5. Mantener trazabilidad del commit y revisión.
+6. No cambiar Producción ni Android por consecuencia implícita de una actualización documental.
+
+La arquitectura solo se considera lista para iniciar una fase de implementación cuando los contratos de esa fase están claros y sus dependencias identificadas. La finalización de diseño no equivale a aprobación de despliegue ni a autorización de Producción.
