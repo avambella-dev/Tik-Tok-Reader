@@ -40,9 +40,12 @@ export function calculateSessionExpiry(
   if (!Number.isSafeInteger(nowSeconds) || nowSeconds <= 0) {
     throw new Error("Invalid server timestamp");
   }
-  const absolute = absoluteExpiresAt ?? nowSeconds + SESSION_ABSOLUTE_TTL_SECONDS;
-  if (!Number.isSafeInteger(absolute) || absolute <= nowSeconds) {
-    throw new Error("Absolute session expiry must be in the future");
+  const maximumAbsolute = nowSeconds + SESSION_ABSOLUTE_TTL_SECONDS;
+  const absolute = absoluteExpiresAt ?? maximumAbsolute;
+  if (!Number.isSafeInteger(absolute) ||
+      absolute <= nowSeconds ||
+      absolute > maximumAbsolute) {
+    throw new Error("Absolute session expiry must be within the 90-day policy");
   }
   const accessExpiresAt = Math.min(nowSeconds + ACCESS_TOKEN_TTL_SECONDS, absolute);
   const idleExpiresAt = Math.min(nowSeconds + REFRESH_IDLE_TTL_SECONDS, absolute);
