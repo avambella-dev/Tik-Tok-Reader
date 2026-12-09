@@ -20,6 +20,7 @@ jobs:
     name: Validate and deploy Staging Worker
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    environment: staging
     defaults:
       run:
         working-directory: backend
