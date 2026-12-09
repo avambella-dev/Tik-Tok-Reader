@@ -73,10 +73,11 @@ test("creates one active account, Discord identity and FREE membership", async (
   assert.equal(count(sqlite, "accounts"), 1);
   assert.equal(count(sqlite, "external_identities"), 1);
   assert.equal(count(sqlite, "memberships"), 1);
-  assert.deepEqual(
-    sqlite.prepare("SELECT plan, status FROM memberships WHERE account_id = ?").get(result.accountId),
-    { plan: "FREE", status: "ACTIVE" },
-  );
+  const membership = sqlite.prepare(
+    "SELECT plan, status FROM memberships WHERE account_id = ?",
+  ).get(result.accountId);
+  assert.equal(membership.plan, "FREE");
+  assert.equal(membership.status, "ACTIVE");
   assert.equal(
     sqlite.prepare("SELECT provider_subject FROM external_identities WHERE account_id = ?").get(result.accountId).provider_subject,
     "12345678901234567",
