@@ -1,0 +1,43 @@
+name: Prepare backend lockfile
+
+on:
+  push:
+    branches:
+      - login-acceso
+    paths:
+      - .github/workflows/prepare-backend-lockfile.yml
+
+permissions:
+  contents: write
+
+jobs:
+  lockfile:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out current login-acceso
+        uses: actions/checkout@v4
+        with:
+          ref: login-acceso
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Generate lockfile
+        working-directory: backend
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+
+      - name: Commit lockfile and remove temporary workflow
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s backend/package-lock.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add backend/package-lock.json
+          git rm .github/workflows/prepare-backend-lockfile.yml
+          git commit -m "build(backend): add reproducible npm lockfile"
+          git pull --rebase origin login-acceso
+          git push origin HEAD:login-acceso
