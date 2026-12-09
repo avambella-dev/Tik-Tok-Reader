@@ -3,6 +3,7 @@ import { handleNativeAuthRoute } from "./security/native-auth-routes";
 import { resolveOrCreateDiscordAccount } from "./identity/discord-account-service";
 import { verifyNativeLoginAttemptFromOAuth } from "./security/native-login-service";
 import { handleDeviceRegistrationRoute } from "./security/device-registration-routes";
+import { handleMembershipLeaseRoute } from "./security/membership-lease-route";
 
 /**
  * Tik Tok Reader Membership API.
@@ -531,6 +532,14 @@ export default {
         return await handleDeviceRegistrationRoute(request, env, requestId);
       } catch {
         return jsonResponse(errorBody("SERVICE_UNAVAILABLE", "El registro del dispositivo no está disponible temporalmente."), 503, requestId);
+      }
+    }
+
+    if (url.pathname === "/v1/membership/lease") {
+      try {
+        return await handleMembershipLeaseRoute(request, env, requestId);
+      } catch {
+        return jsonResponse(errorBody("SERVICE_UNAVAILABLE", "La autorización temporal no está disponible."), 503, requestId);
       }
     }
 
