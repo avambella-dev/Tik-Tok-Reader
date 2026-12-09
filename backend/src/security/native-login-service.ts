@@ -122,8 +122,7 @@ export async function createNativeLoginAttempt(
      VALUES (?, ?, ?, 'PENDING', NULL, ?, ?, NULL, NULL)`,
   ).bind(attemptId, pollingSecretHash, pkceChallenge, nowSeconds, expiresAt).run();
 
-  // D1 .run() is used when available. Test adapters and D1 both expose it.
-  if (result && result.success === false) {
+  if (result.success === false) {
     throw new NativeLoginError("ATTEMPT_NOT_AVAILABLE");
   }
 
@@ -154,6 +153,24 @@ export async function verifyNativeLoginAttempt(
   ).bind(accountId, nowSeconds, attemptId, pollingSecretHash, nowSeconds, accountId)
     .first<{ id: string }>();
 
+  return Boolean(row);
+}
+
+export async function cancelNativeLoginAttempt(
+  database: NativeLoginDatabase,
+  attemptId: string,
+  pollingSecret: string,
+  nowSeconds = Math.floor(Date.now() / 1000),
+): Promise<boolean> {
+  validateTimestamp(nowSeconds);
+  validateAttemptInput(attemptId, pollingSecret);
+  const pollingSecretHash = await sha256Base64Url(pollingSecret);
+  const row = await database.prepare(
+    `UPDATE native_login_attempts SET status = 'CANCELLED'
+      WHERE id = ? AND polling_secret_hash = ?
+        AND status IN ('PENDING', 'VERIFIED') AND expires_at > ?
+      RETURNING id`,
+  ).bind(attemptId, pollingSecretHash, nowSeconds).first<{ id: string }>();
   return Boolean(row);
 }
 
