@@ -60,22 +60,22 @@ function createDb() {
 async function hash(value) {
   return Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))).toString("base64url");
 }
-async function seedAccount(db, suffix = "one") {
+async function seedAccount(db, suffix = "one", createdAt = NOW) {
   const accountId = "account-registration-" + suffix;
   db.sqlite.prepare(
     "INSERT INTO accounts (id,ttr_id,public_alias,status,created_at,updated_at) VALUES (?,?,?,'ACTIVE',?,?)"
-  ).run(accountId, "TTRREG" + suffix.toUpperCase().padEnd(8, "0").slice(0, 8), "Registration Test", NOW, NOW);
+  ).run(accountId, "TTRREG" + suffix.toUpperCase().padEnd(8, "0").slice(0, 8), "Registration Test", createdAt, createdAt);
   const attemptId = crypto.randomUUID();
   db.sqlite.prepare(
     "INSERT INTO native_login_attempts (id,polling_secret_hash,pkce_challenge,status,account_id,created_at,expires_at,verified_at,consumed_at) " +
     "VALUES (?,?,?,'CONSUMED',?,?,?, ?,?)"
-  ).run(attemptId, "polling-hash-" + suffix, "pkce-challenge-" + suffix, accountId, NOW, NOW + 600, NOW + 1, NOW + 2);
+  ).run(attemptId, "polling-hash-" + suffix, "pkce-challenge-" + suffix, accountId, createdAt, createdAt + 600, createdAt + 1, createdAt + 2);
   const bootstrap = Buffer.alloc(32, suffix.charCodeAt(0) + 10).toString("base64url");
   const bootstrapId = crypto.randomUUID();
   db.sqlite.prepare(
     "INSERT INTO native_bootstrap_credentials (id,login_attempt_id,account_id,credential_hash,created_at,expires_at,consumed_at) " +
     "VALUES (?,?,?,?,?,?,NULL)"
-  ).run(bootstrapId, attemptId, accountId, await hash(bootstrap), NOW + 2, NOW + 62);
+  ).run(bootstrapId, attemptId, accountId, await hash(bootstrap), createdAt + 2, createdAt + 62);
   return { accountId, bootstrap, bootstrapId };
 }
 async function makeSignedInput(bootstrap, challenge, keyPair, publicKeyJwk, idempotencyKey = Buffer.alloc(16, 5).toString("base64url"), timestamp = NOW + 3) {
@@ -235,7 +235,8 @@ test("completed registration fails closed if response ciphertext is modified", a
 
 test("Worker staging routes complete a signed registration end-to-end and reject other hosts", async t => {
   const db = createDb(); t.after(() => db.close());
-  const state = await seedAccount(db, "http");
+  const routeNow = Math.floor(Date.now() / 1000);
+  const state = await seedAccount(db, "http", routeNow - 2);
   const env = {
     APP_ENV: "staging",
     DEVICE_RATE_LIMIT_PEPPER: "device-registration-http-rate-limit-pepper",
