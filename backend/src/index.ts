@@ -175,8 +175,32 @@ export function isValidDiscordIssuer(issuer: string | null): boolean {
   return issuer === "https://discord.com";
 }
 
-async function startDiscordOAuth(env: Env): Promise<Response> {
+async function allowOAuthRequest(env: Env, request: Request, route: string, limit: number): Promise<boolean> {
+  if (!oauthConfigured(env)) return false;
+  const now = Math.floor(Date.now() / 1000);
+  const windowStart = Math.floor(now / 60) * 60;
+  const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
+  const bucketKey = await hashText(`${env.DISCORD_CLIENT_SECRET}:${route}:${ip}`);
+  await env.DB!.prepare("DELETE FROM oauth_rate_limits WHERE window_start < ?")
+    .bind(now - 120).run();
+  const row = await env.DB!.prepare(
+    `INSERT INTO oauth_rate_limits (bucket_key, window_start, request_count)
+     VALUES (?, ?, 1)
+     ON CONFLICT(bucket_key) DO UPDATE SET
+       request_count = CASE
+         WHEN oauth_rate_limits.window_start = excluded.window_start
+         THEN oauth_rate_limits.request_count + 1 ELSE 1 END,
+       window_start = excluded.window_start
+     RETURNING request_count`,
+  ).bind(bucketKey, windowStart).first<{ request_count: number }>();
+  return Boolean(row && row.request_count <= limit);
+}
+
+async function startDiscordOAuth(request: Request, env: Env): Promise<Response> {
   if (!oauthConfigured(env)) return textResponse("La autenticación no está disponible en este entorno.", 503);
+  if (!await allowOAuthRequest(env, request, "discord-start", 8)) {
+    return textResponse("Demasiados intentos. Espera un minuto e inténtalo de nuevo.", 429);
+  }
 
   const state = base64Url(randomBytes(32));
   const browserBinding = base64Url(randomBytes(32));
@@ -266,6 +290,9 @@ async function revokeDiscordToken(accessToken: string, env: Env): Promise<void> 
 
 async function discordOAuthCallback(request: Request, env: Env): Promise<Response> {
   if (!oauthConfigured(env)) return textResponse("La autenticación no está disponible en este entorno.", 503, true);
+  if (!await allowOAuthRequest(env, request, "discord-callback", 12)) {
+    return textResponse("Demasiados intentos. Espera un minuto e inténtalo de nuevo.", 429, true);
+  }
 
   const url = new URL(request.url);
   const state = url.searchParams.get("state");
@@ -357,7 +384,7 @@ export default {
 
     if (url.hostname === "tik-tok-reader-membership-staging.rxxsk8.workers.dev" &&
         request.method === "GET" && url.pathname === "/v1/auth/discord/start") {
-      return startDiscordOAuth(env);
+      return startDiscordOAuth(request, env);
     }
 
     if (url.hostname === "tik-tok-reader-membership-staging.rxxsk8.workers.dev" &&
