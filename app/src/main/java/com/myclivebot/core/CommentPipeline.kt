@@ -79,6 +79,8 @@ class CommentPipeline(
         const val DEFAULT_GIFT_BATCH_WINDOW_MS = 3_000L
         const val DEFAULT_ALERT_RETRY_DELAY_MS = 500L
         private const val MAX_BATCH_USERS = 1_000
+        // 15 gift announcements plus an optional overflow notice fit the default priority lane.
+        private const val MAX_GIFT_ITEMS_PER_FLUSH = 15
         private const val MAX_GIFT_GROUPS_PER_USER = 512
         private const val MAX_ANNOUNCED_GIFT_GROUPS = 10_000
         private const val ANNOUNCED_GIFT_GROUP_TTL_MS = 30L * 60L * 1_000L
@@ -265,12 +267,12 @@ class CommentPipeline(
         // Standalone gifts bypass the combo batch, so they are spoken immediately
         // without flushing or interrupting another user's active gift streak.
         if (groupId.isBlank()) {
-            val speech = GiftAlertRules.renderNamedBatch(
+            val speeches = GiftAlertRules.renderNamedBatchMessages(
                 listOf(Triple(name, giftName, count)),
                 overflowCount = 0L,
                 settings = current
             )
-            return if (speech != null && speechQueue.enqueue(speech, priority = true)) {
+            return if (speeches.isNotEmpty() && speechQueue.enqueuePriorityBatch(speeches)) {
                 CommentHandlingResult.ACCEPTED
             } else {
                 CommentHandlingResult.RETRY
@@ -282,37 +284,47 @@ class CommentPipeline(
             val batchKey = "$key|" + giftName.lowercase()
             val groupKey = "$batchKey|$groupId"
             val existing = pendingGifts[batchKey]
-            val previousGroupCount = existing?.groupCounts?.get(groupId)
-                ?: announcedGiftGroups[groupKey]?.count
+            val pendingGroupCount = existing?.groupCounts?.get(groupId)
+            val announcedGroupCount = if (pendingGroupCount == null) {
+                announcedGiftGroups[groupKey]?.count
+            } else null
             var added = false
             var duplicateCumulativeUpdate = false
 
             if (existing != null) {
                 when {
-                    previousGroupCount == null -> {
+                    pendingGroupCount != null && count > pendingGroupCount -> {
+                        // This combo is still in the current, not-yet-spoken batch:
+                        // replace its cumulative total by adding only the difference.
+                        existing.groupCounts[groupId] = count
+                        existing.count = addGiftCounts(existing.count, count - pendingGroupCount)
+                        added = true
+                    }
+                    pendingGroupCount != null -> duplicateCumulativeUpdate = true
+                    announcedGroupCount != null && count > announcedGroupCount -> {
+                        // A previous batch was already spoken. Announce the new
+                        // cumulative combo total (e.g. 3 -> 7 means say 7, not 4).
                         if (existing.groupCounts.size < MAX_GIFT_GROUPS_PER_USER) {
                             existing.groupCounts[groupId] = count
                             existing.count = addGiftCounts(existing.count, count)
                             added = true
                         }
                     }
-                    count > previousGroupCount -> {
+                    announcedGroupCount != null -> duplicateCumulativeUpdate = true
+                    existing.groupCounts.size < MAX_GIFT_GROUPS_PER_USER -> {
                         existing.groupCounts[groupId] = count
-                        existing.count = addGiftCounts(existing.count, count - previousGroupCount)
+                        existing.count = addGiftCounts(existing.count, count)
                         added = true
                     }
-                    else -> duplicateCumulativeUpdate = true
                 }
-            } else if (previousGroupCount != null) {
-                if (count > previousGroupCount && pendingGifts.size < MAX_BATCH_USERS) {
+            } else if (announcedGroupCount != null) {
+                if (count > announcedGroupCount && pendingGifts.size < MAX_BATCH_USERS) {
                     val groupCounts = LinkedHashMap<String, Long>()
                     groupCounts[groupId] = count
-                    pendingGifts[batchKey] = GiftBatchItem(
-                        name, giftName, count - previousGroupCount, groupCounts
-                    )
+                    pendingGifts[batchKey] = GiftBatchItem(name, giftName, count, groupCounts)
                     added = true
                 } else {
-                    duplicateCumulativeUpdate = count <= previousGroupCount
+                    duplicateCumulativeUpdate = count <= announcedGroupCount
                 }
             } else if (pendingGifts.size < MAX_BATCH_USERS) {
                 val groupCounts = LinkedHashMap<String, Long>()
@@ -358,7 +370,9 @@ class CommentPipeline(
     }
 
     private fun scheduleGiftFlushLocked(delayMs: Long) {
-        giftFlush?.cancel(false)
+        // Fixed window from the first pending gift: later updates cannot postpone
+        // the announcement indefinitely while a combo or a busy room continues.
+        if (giftFlush != null) return
         giftFlush = alertScheduler.schedule(
             { flushGiftBatch() }, delayMs, TimeUnit.MILLISECONDS
         )
@@ -398,20 +412,24 @@ class CommentPipeline(
                 pendingGiftOverflowCount = 0L
                 return
             }
-            val items = pendingGifts.values.map {
-                Triple(it.displayName, it.giftName, it.count)
+
+            // Send a bounded slice. Unsent users remain pending for the next slice,
+            // so a large burst cannot be truncated or silently discarded.
+            val selected = pendingGifts.entries.take(MAX_GIFT_ITEMS_PER_FLUSH)
+            val isFinalSlice = selected.size == pendingGifts.size
+            val items = selected.map { (_, item) ->
+                Triple(item.displayName, item.giftName, item.count)
             }
-            val speech = GiftAlertRules.renderNamedBatch(
-                items,
-                pendingGiftOverflowCount,
-                settings.get()
-            )
-            if (speech != null && speechQueue.enqueue(speech, priority = true)) {
+            val overflow = if (isFinalSlice) pendingGiftOverflowCount else 0L
+            val speeches = GiftAlertRules.renderNamedBatchMessages(items, overflow, settings.get())
+
+            if (speeches.isNotEmpty() && speechQueue.enqueuePriorityBatch(speeches)) {
                 val nowMs = System.currentTimeMillis()
-                pendingGifts.forEach { (batchKey, item) ->
+                selected.forEach { (batchKey, item) ->
                     item.groupCounts.forEach { (groupId, count) ->
                         announcedGiftGroups["$batchKey|$groupId"] = AnnouncedGiftGroup(count, nowMs)
                     }
+                    pendingGifts.remove(batchKey)
                 }
                 while (announcedGiftGroups.size > MAX_ANNOUNCED_GIFT_GROUPS) {
                     val iterator = announcedGiftGroups.entries.iterator()
@@ -420,9 +438,13 @@ class CommentPipeline(
                         iterator.remove()
                     } else break
                 }
-                pendingGifts.clear()
-                pendingGiftOverflowUsers = 0
-                pendingGiftOverflowCount = 0L
+                if (pendingGifts.isEmpty()) {
+                    pendingGiftOverflowUsers = 0
+                    pendingGiftOverflowCount = 0L
+                }
+                if (pendingGifts.isNotEmpty() || pendingGiftOverflowUsers > 0) {
+                    scheduleGiftFlushLocked(0L)
+                }
             } else {
                 scheduleGiftFlushLocked(alertRetryDelayMs.coerceAtLeast(100L))
             }

@@ -34,7 +34,8 @@ class TikTokLiveConnector(
     private val onComment: (LiveComment) -> CommentHandlingResult,
     private val onStatus: (String) -> Unit,
     private val onEvent: (LiveEvent) -> CommentHandlingResult = { CommentHandlingResult.FILTERED },
-    private val cookieFallback: (() -> String)? = null
+    private val cookieFallback: (() -> String)? = null,
+    private val onStatsEvent: (LiveEvent) -> Unit = {}
 ) : Closeable {
 
     companion object {
@@ -64,6 +65,7 @@ class TikTokLiveConnector(
     @Volatile private var currentTtwid: String? = null
     @Volatile private var stopped = true
     private val seenIds = LinkedHashSet<String>()
+    private val seenStatsIds = LinkedHashSet<String>()
     private val sessionGeneration = AtomicLong(0L)
     private val webSocketGeneration = AtomicLong(0L)
     @Volatile private var reconnectAttempt = 0
@@ -477,14 +479,14 @@ class TikTokLiveConnector(
                     val follower = followerStatus(user)
                     when (payloadMessage.long(4)) {
                         1L -> if (isSessionActive(sessionId)) {
-                            retryEvent = deliverEvent(
-                                LiveEvent(LiveEventType.FOLLOW, userName, userId = userId, isFollower = follower)
-                            ) == CommentHandlingResult.RETRY
+                            val event = LiveEvent(LiveEventType.FOLLOW, userName, userId = userId, isFollower = follower)
+                            recordStatsEventOnce(statsEventDeduplicationKey(deduplicationKey, type, rawPayload), event)
+                            retryEvent = deliverEvent(event) == CommentHandlingResult.RETRY
                         }
                         3L -> if (isSessionActive(sessionId)) {
-                            retryEvent = deliverEvent(
-                                LiveEvent(LiveEventType.SHARE, userName, userId = userId, isFollower = follower)
-                            ) == CommentHandlingResult.RETRY
+                            val event = LiveEvent(LiveEventType.SHARE, userName, userId = userId, isFollower = follower)
+                            recordStatsEventOnce(statsEventDeduplicationKey(deduplicationKey, type, rawPayload), event)
+                            retryEvent = deliverEvent(event) == CommentHandlingResult.RETRY
                         }
                     }
                 }
@@ -505,42 +507,64 @@ class TikTokLiveConnector(
                     val user = payloadMessage.message(5)
                     if (user != null && isSessionActive(sessionId)) {
                         val likesInEvent = payloadMessage.long(2).coerceAtLeast(1L)
-                        retryEvent = deliverEvent(
-                            LiveEvent(
-                                LiveEventType.LIKE,
-                                displayName(user),
-                                detail = likesInEvent.toString(),
-                                userId = user.long(1).takeIf { it != 0L }?.toString().orEmpty()
-                            )
-                        ) == CommentHandlingResult.RETRY
+                        val event = LiveEvent(
+                            LiveEventType.LIKE,
+                            displayName(user),
+                            detail = likesInEvent.toString(),
+                            userId = user.long(1).takeIf { it != 0L }?.toString().orEmpty(),
+                            likeCount = likesInEvent
+                        )
+                        recordStatsEventOnce(statsEventDeduplicationKey(deduplicationKey, type, rawPayload), event)
+                        retryEvent = deliverEvent(event) == CommentHandlingResult.RETRY
                     }
                 }
                 "WebcastGiftMessage" -> {
                     val user = payloadMessage.message(7)
                     val repeatCount = payloadMessage.long(5).coerceAtLeast(1L)
                     val detail = if (repeatCount > 1L) "x$repeatCount" else ""
-                    val giftName = payloadMessage.message(15)?.string(16)?.trim().orEmpty()
+                    val gift = payloadMessage.message(15)
+                    val event = LiveEvent(
+                        LiveEventType.GIFT,
+                        displayName(user),
+                        detail,
+                        userId = user?.long(1)?.takeIf { it != 0L }?.toString().orEmpty(),
+                        giftGroupId = payloadMessage.long(11).takeIf { it != 0L }?.toString().orEmpty(),
+                        giftName = gift?.string(16)?.trim().orEmpty(),
+                        giftDiamondValue = gift?.long(12)?.coerceAtLeast(0L) ?: 0L
+                    )
                     if (isSessionActive(sessionId)) {
-                        retryEvent = deliverEvent(
-                            LiveEvent(
-                                LiveEventType.GIFT,
-                                displayName(user),
-                                detail,
-                                userId = user?.long(1)?.takeIf { it != 0L }?.toString().orEmpty(),
-                                giftGroupId = payloadMessage.long(11).takeIf { it != 0L }?.toString().orEmpty(),
-                                giftName = giftName
-                            )
-                        ) == CommentHandlingResult.RETRY
+                        recordStatsEventOnce(statsEventDeduplicationKey(deduplicationKey, type, rawPayload), event)
+                        retryEvent = deliverEvent(event) == CommentHandlingResult.RETRY
                     }
                 }
             }
 
-            // Only mark events after the pipeline accepted or intentionally filtered them.
-            // A full speech queue leaves the message unseen so a retransmitted frame can retry it.
+            // A RETRY stays unseen so TikTok can redeliver it; stats are tracked
+            // separately and idempotently before TTS queue admission.
             if (retryEvent) shouldAcknowledge = false
             else if (deduplicationKey.isNotBlank()) rememberMessage(deduplicationKey)
         }
         return shouldAcknowledge
+    }
+
+    private fun recordStatsEventOnce(messageKey: String, event: LiveEvent) {
+        val shouldRecord = synchronized(seenStatsIds) {
+            if (messageKey.isBlank()) {
+                true
+            } else if (!seenStatsIds.add(messageKey)) {
+                false
+            } else {
+                while (seenStatsIds.size > MAX_SEEN_MESSAGE_IDS) {
+                    val iterator = seenStatsIds.iterator()
+                    if (iterator.hasNext()) {
+                        iterator.next()
+                        iterator.remove()
+                    } else break
+                }
+                true
+            }
+        }
+        if (shouldRecord) runCatching { onStatsEvent(event) }
     }
 
     private fun deliverEvent(event: LiveEvent): CommentHandlingResult =
@@ -635,6 +659,7 @@ class TikTokLiveConnector(
         currentRoomId = null
         currentTtwid = null
         seenIds.clear()
+        synchronized(seenStatsIds) { seenStatsIds.clear() }
     }
 
     override fun close() = disconnect()
@@ -770,6 +795,15 @@ private fun readProtoVarint(bytes: ByteArray, start: Int): Pair<Long, Int> {
     throw IOException("Invalid or truncated protobuf varint")
 }
 
+
+
+/** Stable fallback for stats events when TikTok omits its transport message ID. */
+internal fun statsEventDeduplicationKey(messageKey: String, type: String, payload: ByteArray): String {
+    if (messageKey.isNotBlank()) return messageKey
+    val digest = MessageDigest.getInstance("SHA-256").digest(payload)
+        .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+    return "$type:$digest"
+}
 
 /** Stable per-message identity: the transport ID alone can collide across distinct payloads. */
 internal fun webcastMessageDeduplicationKey(messageId: Long, type: String, payload: ByteArray): String {

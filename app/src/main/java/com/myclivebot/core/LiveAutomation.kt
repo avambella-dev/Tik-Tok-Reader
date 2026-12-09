@@ -146,12 +146,12 @@ object GiftAlertRules {
      * Builds one named announcement per distinct user/gift pair. Gift names are
      * supplied by TikTok metadata; missing names fall back to the neutral "regalo".
      */
-    fun renderNamedBatch(
+    fun renderNamedBatchMessages(
         items: List<Triple<String, String, Long>>,
         overflowCount: Long,
         settings: ReaderSettings
-    ): String? {
-        if (!settings.readGifts || items.isEmpty() && overflowCount <= 0L) return null
+    ): List<String> {
+        if (!settings.readGifts || items.isEmpty() && overflowCount <= 0L) return emptyList()
         val announcements = items.take(1000).mapNotNull { (rawUser, rawGift, rawCount) ->
             val user = ChatCommandParser.spokenUsername(rawUser)
             val gift = giftNameForSpeech(rawGift)
@@ -172,10 +172,19 @@ object GiftAlertRules {
             speech.take(280).takeIf { it.isNotBlank() }
         }
         val extra = if (overflowCount > 0L) "Además, se recibieron $overflowCount regalos más." else null
-        return (announcements + listOfNotNull(extra))
-            .joinToString(" ")
-            .takeIf { it.isNotBlank() }
+        // Keep each user's full announcement as its own utterance. Joining all
+        // users into one 280-character string used to cut off names at the tail.
+        return announcements + listOfNotNull(extra)
     }
+
+    /** Compatibility helper that no longer truncates the end of a multi-user batch. */
+    fun renderNamedBatch(
+        items: List<Triple<String, String, Long>>,
+        overflowCount: Long,
+        settings: ReaderSettings
+    ): String? = renderNamedBatchMessages(items, overflowCount, settings)
+        .joinToString(" ")
+        .takeIf { it.isNotBlank() }
 
     private fun giftNameForSpeech(rawName: String): String {
         val cleaned = ChatCommandParser.spokenUsername(rawName)

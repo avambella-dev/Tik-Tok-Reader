@@ -81,6 +81,8 @@ import com.myclivebot.core.DjMusicController
 import com.myclivebot.core.PiperSpeechEngine
 import com.myclivebot.core.PiperVoiceCatalog
 import com.myclivebot.core.ReaderSettings
+import com.myclivebot.core.LiveRankEntry
+import com.myclivebot.core.LiveSessionStatsSnapshot
 import com.myclivebot.core.TikFinityVoiceCatalog
 import com.myclivebot.core.EdgeTtsVoiceCatalog
 import com.myclivebot.core.TikTokTtsVoiceCatalog
@@ -91,6 +93,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import java.io.File
+import org.json.JSONObject
+import org.json.JSONArray
 
 private data class LiveCommentUi(val id: String, val username: String, val message: String, val avatarUrl: String?, val replyToDisplayName: String?, val receivedAt: Long, val isModerator: Boolean = false, val isFollower: Boolean = false, val skipped: Boolean = false)
 private data class CustomCommandEntry(val title: String, val trigger: String, val response: String)
@@ -118,6 +122,8 @@ class MainActivity : ComponentActivity() {
 
     private val readerStatus = mutableStateOf("Detenido")
     private val liveComments = mutableStateListOf<LiveCommentUi>()
+    private val panelStats = mutableStateOf(LiveSessionStatsSnapshot(emptyList(), emptyList(), 0L))
+    private val liveHistory = mutableStateListOf<LiveHistoryRecord>()
     private val liveCommentIds = HashSet<String>()
     private val voiceMutedFromService = mutableStateOf(false)
     private var statusReceiverRegistered = false
@@ -148,6 +154,38 @@ class MainActivity : ComponentActivity() {
                             )
                         )
                     }
+                }
+                BotForegroundService.ACTION_PANEL_STATS -> {
+                    val raw = intent.getStringExtra(BotForegroundService.EXTRA_PANEL_STATS).orEmpty()
+                    runCatching {
+                        val json = JSONObject(raw)
+                        fun entries(key: String): List<LiveRankEntry> {
+                            val array = json.optJSONArray(key) ?: return emptyList()
+                            return (0 until array.length()).mapNotNull { index ->
+                                val item = array.optJSONObject(index) ?: return@mapNotNull null
+                                LiveRankEntry(
+                                    userId = item.optString("userId"),
+                                    displayName = item.optString("displayName", "Usuario"),
+                                    total = item.optLong("total").coerceAtLeast(0L)
+                                )
+                            }
+                        }
+                        val recent = json.optJSONArray("recentFollowers") ?: JSONArray()
+                        panelStats.value = LiveSessionStatsSnapshot(
+                            topDonors = entries("topDonors"),
+                            topLikes = entries("topLikes"),
+                            totalLikes = json.optLong("totalLikes").coerceAtLeast(0L),
+                            commentsReceived = json.optLong("commentsReceived").coerceAtLeast(0L),
+                            newFollowers = json.optLong("newFollowers").coerceAtLeast(0L),
+                            shares = json.optLong("shares").coerceAtLeast(0L),
+                            totalDiamonds = json.optLong("totalDiamonds").coerceAtLeast(0L),
+                            recentFollowers = (0 until recent.length()).map { recent.optString(it) }.filter { it.isNotBlank() }
+                        )
+                    }
+                }
+                BotForegroundService.ACTION_HISTORY_UPDATED -> {
+                    liveHistory.clear()
+                    liveHistory.addAll(LiveHistoryStore(this@MainActivity).load())
                 }
                 BotForegroundService.ACTION_COMMENT_SKIPPED -> {
                     val commentId = intent.getStringExtra(BotForegroundService.EXTRA_COMMENT_ID).orEmpty()
@@ -196,6 +234,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        liveHistory.addAll(LiveHistoryStore(this).load())
         // A cold launch clears old session history asynchronously in onStart.
         // The foreground LIVE service itself is never stopped or modified.
         clearHistoryOnFirstStart = savedInstanceState == null
@@ -210,6 +249,8 @@ class MainActivity : ComponentActivity() {
             BotApp(
                 externalStatus = readerStatus.value,
                 liveComments = liveComments,
+                liveStats = panelStats.value,
+                liveHistory = liveHistory,
                 externalMuted = voiceMutedFromService.value,
                 onStart = { username, settings ->
                     liveComments.clear()
@@ -399,6 +440,8 @@ class MainActivity : ComponentActivity() {
                     addAction(BotForegroundService.ACTION_STATUS)
                     addAction(BotForegroundService.ACTION_COMMENT)
                     addAction(BotForegroundService.ACTION_COMMENT_SKIPPED)
+                    addAction(BotForegroundService.ACTION_PANEL_STATS)
+                    addAction(BotForegroundService.ACTION_HISTORY_UPDATED)
                 }
                 if (Build.VERSION.SDK_INT >= 33) registerReceiver(statusReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
                 else {
@@ -458,6 +501,8 @@ class MainActivity : ComponentActivity() {
 private fun BotApp(
     externalStatus: String,
     liveComments: SnapshotStateList<LiveCommentUi>,
+    liveStats: LiveSessionStatsSnapshot,
+    liveHistory: List<LiveHistoryRecord>,
     externalMuted: Boolean,
     onStart: (String, ReaderSettings) -> Unit,
     onStop: () -> Unit,
@@ -639,6 +684,7 @@ private fun BotApp(
     var showSettings by remember { mutableStateOf(false) }
     var showDjMusic by remember { mutableStateOf(false) }
     var showPanel by remember { mutableStateOf(false) }
+    var showPanelHistory by remember { mutableStateOf(false) }
     var selectedSettingsCategory by remember { mutableStateOf<String?>(null) }
     var showAppearanceSubpage by remember { mutableStateOf(false) }
     var appLanguageTag by remember { mutableStateOf(prefs.getString("app_language", "es") ?: "es") }
@@ -1221,6 +1267,78 @@ private fun BotApp(
                                     Text(stringResource(R.string.settings_panel_desc), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                                 }
                             }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                FilterChip(
+                                    selected = !showPanelHistory,
+                                    onClick = { showPanelHistory = false },
+                                    label = { Text("En vivo") },
+                                    leadingIcon = { Icon(Icons.Default.GraphicEq, null) }
+                                )
+                                FilterChip(
+                                    selected = showPanelHistory,
+                                    onClick = { showPanelHistory = true },
+                                    label = { Text("Historial") },
+                                    leadingIcon = { Icon(Icons.Default.History, null) }
+                                )
+                            }
+                            if (showPanelHistory) {
+                                if (liveHistory.isEmpty()) {
+                                    GlassCard {
+                                        Column(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Icon(Icons.Default.History, null, tint = appTheme.secondary, modifier = Modifier.size(34.dp))
+                                            Text("Todavía no hay transmisiones guardadas", fontWeight = FontWeight.SemiBold)
+                                            Text("Cuando detengas un LIVE, sus estadísticas aparecerán aquí.", color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
+                                        }
+                                    }
+                                } else {
+                                    liveHistory.forEach { session ->
+                                        GlassCard {
+                                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                        Text("@${session.username.ifBlank { "LIVE" }}", fontWeight = FontWeight.Bold, color = appTheme.secondary)
+                                                        Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(session.startedAt)), color = appTheme.muted, style = MaterialTheme.typography.labelSmall)
+                                                    }
+                                                    Text("FINALIZADO", color = appTheme.muted, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                                }
+                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                                    Column { Text("Comentarios", color = appTheme.muted, style = MaterialTheme.typography.labelSmall); Text(String.format(java.util.Locale.US, "%,d", session.commentsReceived), fontWeight = FontWeight.Bold) }
+                                                    Column { Text("Seguidores", color = appTheme.muted, style = MaterialTheme.typography.labelSmall); Text(String.format(java.util.Locale.US, "%,d", session.newFollowers), fontWeight = FontWeight.Bold) }
+                                                    Column { Text("Compartidos", color = appTheme.muted, style = MaterialTheme.typography.labelSmall); Text(String.format(java.util.Locale.US, "%,d", session.shares), fontWeight = FontWeight.Bold) }
+                                                }
+                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                                    Column { Text("Likes", color = appTheme.muted, style = MaterialTheme.typography.labelSmall); Text(String.format(java.util.Locale.US, "%,d", session.totalLikes), fontWeight = FontWeight.Bold) }
+                                                    Column { Text("Diamantes", color = appTheme.muted, style = MaterialTheme.typography.labelSmall); Text(String.format(java.util.Locale.US, "%,d", session.totalDiamonds), fontWeight = FontWeight.Bold) }
+                                                }
+                                                if (session.recentFollowers.isNotEmpty()) {
+                                                    Text("ÚLTIMOS SEGUIDORES", color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                                    Text(session.recentFollowers.joinToString("  ·  "), style = MaterialTheme.typography.bodySmall)
+                                                }
+                                                if (session.topLikes.isNotEmpty()) {
+                                                    Text("TOP DE LIKES", color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                                    session.topLikes.forEachIndexed { index, liker ->
+                                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                            Text("#${index + 1}", color = appTheme.secondary, fontWeight = FontWeight.Bold)
+                                                            Text(liker.displayName, modifier = Modifier.weight(1f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                                            Text(String.format(java.util.Locale.US, "%,d", liker.total), fontWeight = FontWeight.Bold)
+                                                        }
+                                                    }
+                                                }
+                                                if (session.topDonors.isNotEmpty()) {
+                                                    Text("TOP DONADORES", color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                                    session.topDonors.asReversed().forEachIndexed { index, donor ->
+                                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                            Text("#${session.topDonors.size - index}", color = appTheme.secondary, fontWeight = FontWeight.Bold)
+                                                            Text(donor.displayName, modifier = Modifier.weight(1f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                                            Text(String.format(java.util.Locale.US, "%,d", donor.total), fontWeight = FontWeight.Bold)
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            } else {
                             GlassCard {
                                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1261,6 +1379,55 @@ private fun BotApp(
                                         Text("  " + stringResource(R.string.panel_test_voice))
                                     }
                                 }
+                            }
+                            GlassCard {
+                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = LocalAppThemeColors.current.secondary)
+                                        Text("TOP 10 DONADORES", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                        Text("Diamantes", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    if (liveStats.topDonors.isEmpty()) {
+                                        Text("Los donadores aparecerán aquí cuando envíen regalos durante el LIVE.", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                                    } else {
+                                        liveStats.topDonors.reversed().forEachIndexed { index, entry ->
+                                            Row(
+                                                Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                            ) {
+                                                Text("#${liveStats.topDonors.size - index}", color = LocalAppThemeColors.current.secondary, fontWeight = FontWeight.Black, modifier = Modifier.width(32.dp))
+                                                Text(entry.displayName, modifier = Modifier.weight(1f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                                Text(String.format(java.util.Locale.US, "%,d", entry.total), color = LocalAppThemeColors.current.secondary, fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            GlassCard {
+                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Default.Favorite, contentDescription = null, tint = Color(0xFFFF6B86))
+                                        Text("TOP DE LIKES", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                        Text("Total: ${String.format(java.util.Locale.US, "%,d", liveStats.totalLikes)}", color = LocalAppThemeColors.current.secondary, fontWeight = FontWeight.Bold)
+                                    }
+                                    if (liveStats.topLikes.isEmpty()) {
+                                        Text("Los likes por usuario aparecerán aquí durante el LIVE.", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                                    } else {
+                                        liveStats.topLikes.forEachIndexed { index, entry ->
+                                            Row(
+                                                Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                            ) {
+                                                Text("#${index + 1}", color = LocalAppThemeColors.current.secondary, fontWeight = FontWeight.Black, modifier = Modifier.width(32.dp))
+                                                Text(entry.displayName, modifier = Modifier.weight(1f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                                Text(String.format(java.util.Locale.US, "%,d", entry.total), color = LocalAppThemeColors.current.secondary, fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                             }
                         }
                     } else if (!showSettings) {
@@ -1406,6 +1573,22 @@ private fun BotApp(
                                                     Text(stringResource(R.string.home_stop_live), color = Color.White, fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelLarge, letterSpacing = .8.sp)
                                                     Text(stringResource(R.string.home_live_disconnect), color = appTheme.muted, style = MaterialTheme.typography.labelSmall)
                                                 }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                GlassCard {
+                                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                                        Text("RECUENTO EN EL LIVE", color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                                Text(String.format(java.util.Locale.US, "%,d", liveStats.commentsReceived), color = Color.White, fontWeight = FontWeight.Black, style = MaterialTheme.typography.headlineSmall)
+                                                Text("Comentarios recibidos", color = appTheme.muted, style = MaterialTheme.typography.labelSmall)
+                                            }
+                                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                                Text(String.format(java.util.Locale.US, "%,d", liveStats.newFollowers), color = Color.White, fontWeight = FontWeight.Black, style = MaterialTheme.typography.headlineSmall)
+                                                Text("Seguidores nuevos", color = appTheme.muted, style = MaterialTheme.typography.labelSmall)
                                             }
                                         }
                                     }

@@ -148,6 +148,25 @@ class SpeechQueueWorker(
     }
 
     /**
+     * Atomically queues a complete gift announcement batch. Either every utterance
+     * is accepted, or none is, so a retry cannot duplicate only part of a batch.
+     */
+    fun enqueuePriorityBatch(texts: List<String>): Boolean {
+        val validTexts = texts.filter { it.isNotBlank() }
+        if (validTexts.isEmpty()) return false
+        val accepted = synchronized(lock) {
+            if (closed || priorityQueue.size + validTexts.size > importantCapacity) {
+                false
+            } else {
+                validTexts.forEach { priorityQueue.addLast(QueuedSpeech(it, null)) }
+                true
+            }
+        }
+        if (accepted) wake.trySend(Unit)
+        return accepted
+    }
+
+    /**
      * Atomically queues a welcome (when present) together with its originating
      * comment so a welcome can never consume the final slot and strand the chat.
      * Each pair is speech text to optional comment ID.
