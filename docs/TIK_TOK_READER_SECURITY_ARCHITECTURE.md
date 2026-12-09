@@ -301,6 +301,9 @@ No devolver stack traces, SQL, nombres de secretos, hashes internos, tokens, có
 - La firma se valida sobre el método, ruta/query exactos, hash del cuerpo sin transformar, timestamp, nonce, Request ID y Device ID.
 - Solo después de validar la firma se reserva de forma atómica el nonce y Request ID en `used_nonces`; los índices únicos por dispositivo impiden la repetición entre instancias Worker.
 - La reserva de nonce comprueba en la misma sentencia D1 que el dispositivo, la cuenta y el thumbprint de la clave registrada siguen activos; esto reduce la ventana TOCTOU entre verificar la firma y consumir el nonce.
+- El servicio de rotación recibe el thumbprint validado junto con el Device ID, lo compara con la clave activa en la consulta de la sesión y vuelve a exigir esa misma clave activa dentro de la transacción que inserta la nueva generación.
+- Si la clave se revoca o sustituye entre la verificación de firma y la transacción de rotación, la inserción condicional no crea una generación nueva.
+- La expiración de sesión/familia se comprueba antes de devolver una respuesta idempotente cifrada; un reintento no puede recuperar credenciales ya vencidas.
 - Si D1 no está disponible, la operación protegida falla cerrada; una verificación criptográfica válida sin reserva de nonce no autoriza la ejecución.
 - El helper `authenticateSignedDeviceRequest` implementa esta secuencia, pero aún no expone ni habilita rutas públicas.
 - La actualización de consumo y creación del sucesor debe ser atómica/condicional. No se acepta una secuencia donde dos renovaciones concurrentes creen dos sucesores válidos.
