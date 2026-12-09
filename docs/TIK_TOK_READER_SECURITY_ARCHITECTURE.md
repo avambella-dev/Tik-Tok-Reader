@@ -1276,3 +1276,25 @@ Se reforzó la retención de anti-replay y el control de alertas repetidas:
 - La migración es aditiva y está en el repositorio; no se ha aplicado a D1 remoto.
 
 **CI del commit `65514212d11f47118b0af48c101ff282c1e31e49`:** TypeScript strict SUCCESS, 71/71 pruebas SUCCESS y validador SQLite SUCCESS para las cinco migraciones y 32 tablas requeridas, incluida la unicidad de la clave de deduplicación.
+
+
+### 26.9 Prueba de integración SQLite para rotación de sesiones
+
+Se añadió `backend/tests/refresh-rotation-sqlite.test.cjs`. Esta prueba aplica en memoria las cinco migraciones SQL reales del repositorio sobre SQLite y ejecuta directamente los servicios compilados, sin utilizar el fake D1 del resto de las pruebas.
+
+**Hallazgo y corrección**
+- La primera ejecución detectó que la actualización de la sesión anterior asignaba `replaced_by_session_id` antes de insertar la generación sucesora. SQLite rechazaba esa secuencia por la clave foránea.
+- Se corrigió el orden dentro de la misma transacción: consumir la generación anterior y fijar `rotation_id`; insertar la generación sucesora; enlazar la sesión anterior con la nueva; actualizar la familia; completar la solicitud idempotente.
+- El consumo de la generación anterior ahora exige también que cuenta, dispositivo, familia y clave criptográfica sigan activos, y que exista la reserva de rotación PROCESSING. La inserción de la generación nueva vuelve a comprobar estas condiciones.
+- Si la inserción falla por una restricción, la transacción SQLite revierte también el consumo anterior; no se devuelve ninguna credencial.
+
+**Cobertura de integración**
+1. Aplicación de las cinco migraciones y rotación correcta con dos generaciones contiguas.
+2. Reintento con la misma clave idempotente: devuelve exactamente la respuesta cifrada original y no crea otra generación.
+3. Fallo forzado de inserción de la generación sucesora: rollback y conservación de la generación anterior como vigente.
+4. Dos solicitudes concurrentes con claves diferentes: no quedan dos generaciones activas; la familia se revoca y se registra un único incidente.
+5. Reserva anti-replay: limpieza de nonce expirado solo para el dispositivo correspondiente, conservación de nonce aún vigente y rechazo de repetición.
+
+**CI del commit `d95977a3d448bd1c1f5481a1d13aa939e9622d08`:** TypeScript strict SUCCESS; 75/75 pruebas SUCCESS; las cinco migraciones y 32 tablas requeridas validadas. Las cuatro pruebas SQLite nuevas aparecen aprobadas en el log de CI.
+
+**Límite de esta verificación:** es una prueba de integración contra SQLite local usando el esquema real y el adaptador transaccional de prueba; no equivale a una prueba contra Cloudflare D1 remoto ni contra un Worker desplegado. No se ejecutó ninguna migración remota ni despliegue.
