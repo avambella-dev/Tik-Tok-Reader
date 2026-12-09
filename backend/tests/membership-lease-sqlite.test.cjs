@@ -322,6 +322,7 @@ test("Worker issues a lease only for a signed active device and matching Bearer 
   const signing = await seedSigningKeys(db, now);
   const env = {
     APP_ENV: "staging",
+    MEMBERSHIP_LEASE_ENDPOINT_ENABLED: "true",
     DEVICE_RATE_LIMIT_PEPPER: "membership-lease-route-device-rate-pepper-32bytes",
     LEASE_SIGNING_KEY_ID: signing.env.LEASE_SIGNING_KEY_ID,
     LEASE_SIGNING_PRIVATE_KEY_PEM: signing.env.LEASE_SIGNING_PRIVATE_KEY_PEM,
