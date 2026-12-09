@@ -120,7 +120,7 @@ export async function createNativeLoginAttempt(
       (id, polling_secret_hash, pkce_challenge, status, account_id,
        created_at, expires_at, verified_at, consumed_at)
      VALUES (?, ?, ?, 'PENDING', NULL, ?, ?, NULL, NULL)`,
-  ).bind(attemptId, pollingSecretHash, pkceChallenge, nowSeconds, expiresAt).run?.();
+  ).bind(attemptId, pollingSecretHash, pkceChallenge, nowSeconds, expiresAt).run();
 
   // D1 .run() is used when available. Test adapters and D1 both expose it.
   if (result && result.success === false) {
@@ -178,11 +178,14 @@ export async function getNativeLoginAttemptStatus(
   if (!row) return null;
   if (row.expires_at <= nowSeconds &&
       (row.status === "PENDING" || row.status === "VERIFIED")) {
-    await database.prepare(
+    const expiryResult = await database.prepare(
       `UPDATE native_login_attempts SET status = 'EXPIRED'
         WHERE id = ? AND polling_secret_hash = ?
           AND status IN ('PENDING', 'VERIFIED') AND expires_at <= ?`,
-    ).bind(attemptId, pollingSecretHash, nowSeconds).run?.();
+    ).bind(attemptId, pollingSecretHash, nowSeconds).run();
+    if (expiryResult.success === false) {
+      throw new NativeLoginError("ATTEMPT_NOT_AVAILABLE");
+    }
     return "EXPIRED";
   }
   return row.status;
