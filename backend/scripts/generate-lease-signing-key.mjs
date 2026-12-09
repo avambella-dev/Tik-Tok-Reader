@@ -12,7 +12,8 @@ function argument(name, fallback) {
 }
 function sql(value) { return "'" + String(value).replace(/'/g, "''") + "'"; }
 function canonicalJwk(key) {
-  const jwk = createPublicKey(key).export({ format: "jwk" });
+  const publicKey = key.type === "public" ? key : createPublicKey(key);
+  const jwk = publicKey.export({ format: "jwk" });
   if (jwk.kty !== "EC" || jwk.crv !== "P-256" || !jwk.x || !jwk.y) {
     throw new Error("Unexpected P-256 public key");
   }
