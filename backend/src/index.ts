@@ -1,26 +1,67 @@
 /**
  * Tik Tok Reader Membership API.
  *
- * This Worker is deliberately isolated from the TikTok LIVE event pipeline.
- * Do not add LIVE comments, gifts, likes, cookies, or TTS payloads here.
- *
- * Authentication and business routes are intentionally not exposed until
- * OAuth, device binding, request signing, rate limiting, and audit controls
- * are implemented together.
+ * Discord OAuth is an identity-verification step only. It does not create
+ * accounts, sessions, memberships, or expose provider tokens to clients.
+ * Keep this Worker isolated from the TikTok LIVE event pipeline.
  */
 
 interface ApiErrorBody {
-  error: {
-    code: string;
-    message: string;
-  };
+  error: { code: string; message: string };
 }
 
-function jsonResponse(
-  body: unknown,
-  status: number,
-  requestId: string,
-): Response {
+interface D1RunResult {
+  success: boolean;
+  meta?: { changes?: number };
+}
+
+interface D1Statement {
+  bind(...values: unknown[]): D1Statement;
+  first<T = Record<string, unknown>>(): Promise<T | null>;
+  run(): Promise<D1RunResult>;
+}
+
+interface D1Database {
+  prepare(query: string): D1Statement;
+}
+
+interface Env {
+  APP_ENV?: string;
+  DISCORD_CLIENT_ID?: string;
+  DISCORD_CLIENT_SECRET?: string;
+  DISCORD_GUILD_ID?: string;
+  DISCORD_REQUIRED_ROLE_ID?: string;
+  DB?: D1Database;
+}
+
+interface OAuthTransaction {
+  code_verifier_ciphertext: string;
+}
+
+interface DiscordTokenResponse {
+  access_token?: string;
+  token_type?: string;
+  expires_in?: number;
+  scope?: string;
+}
+
+interface DiscordUser {
+  id?: string;
+}
+
+interface DiscordGuildMember {
+  roles?: string[];
+}
+
+const DISCORD_REDIRECT_URI =
+  "https://tik-tok-reader-membership-staging.rxxsk8.workers.dev/v1/auth/discord/callback";
+const DISCORD_AUTHORIZE_URL = "https://discord.com/oauth2/authorize";
+const DISCORD_TOKEN_URL = "https://discord.com/api/v10/oauth2/token";
+const DISCORD_API = "https://discord.com/api/v10";
+const OAUTH_COOKIE = "__Host-ttr_oauth_bind";
+const OAUTH_TTL_SECONDS = 600;
+
+function jsonResponse(body: unknown, status: number, requestId: string): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
@@ -34,6 +75,24 @@ function jsonResponse(
   });
 }
 
+function textResponse(message: string, status: number, clearCookie = false): Response {
+  const headers = new Headers({
+    "content-type": "text/plain; charset=utf-8",
+    "cache-control": "no-store",
+    "x-content-type-options": "nosniff",
+    "referrer-policy": "no-referrer",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+    "cross-origin-resource-policy": "same-origin",
+  });
+  if (clearCookie) {
+    headers.append(
+      "set-cookie",
+      `${OAUTH_COOKIE}=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0`,
+    );
+  }
+  return new Response(message, { status, headers });
+}
+
 function createRequestId(): string {
   return crypto.randomUUID();
 }
@@ -42,38 +101,274 @@ function errorBody(code: string, message: string): ApiErrorBody {
   return { error: { code, message } };
 }
 
+function randomBytes(length: number): Uint8Array {
+  return crypto.getRandomValues(new Uint8Array(length));
+}
+
+function base64Url(bytes: Uint8Array): string {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+async function sha256(value: string): Promise<Uint8Array> {
+  return new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
+}
+
+async function hashText(value: string): Promise<string> {
+  return base64Url(await sha256(value));
+}
+
+async function encryptVerifier(verifier: string, secret: string): Promise<string> {
+  const keyMaterial = await sha256(`TikTokReader Discord OAuth transaction v1:${secret}`);
+  const key = await crypto.subtle.importKey("raw", keyMaterial, "AES-GCM", false, ["encrypt"]);
+  const iv = randomBytes(12);
+  const ciphertext = new Uint8Array(
+    await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(verifier)),
+  );
+  return `${base64Url(iv)}.${base64Url(ciphertext)}`;
+}
+
+async function decryptVerifier(value: string, secret: string): Promise<string> {
+  const [ivPart, cipherPart] = value.split(".");
+  if (!ivPart || !cipherPart) throw new Error("Invalid OAuth transaction");
+  const decode = (part: string): Uint8Array => {
+    const normalized = part.replace(/-/g, "+").replace(/_/g, "/");
+    const binary = atob(normalized + "=".repeat((4 - (normalized.length % 4)) % 4));
+    return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  };
+  const keyMaterial = await sha256(`TikTokReader Discord OAuth transaction v1:${secret}`);
+  const key = await crypto.subtle.importKey("raw", keyMaterial, "AES-GCM", false, ["decrypt"]);
+  const plaintext = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: decode(ivPart) },
+    key,
+    decode(cipherPart),
+  );
+  return new TextDecoder().decode(plaintext);
+}
+
+function getCookie(request: Request, name: string): string | null {
+  const cookieHeader = request.headers.get("cookie") ?? "";
+  for (const part of cookieHeader.split(";")) {
+    const separator = part.indexOf("=");
+    if (separator < 0) continue;
+    if (part.slice(0, separator).trim() === name) {
+      return part.slice(separator + 1).trim() || null;
+    }
+  }
+  return null;
+}
+
+function oauthConfigured(env: Env): boolean {
+  return env.APP_ENV === "staging" &&
+    Boolean(env.DB && env.DISCORD_CLIENT_ID && env.DISCORD_CLIENT_SECRET &&
+      env.DISCORD_GUILD_ID && env.DISCORD_REQUIRED_ROLE_ID);
+}
+
+export function hasRequiredDiscordRole(roles: unknown, requiredRoleId: string): boolean {
+  return Array.isArray(roles) &&
+    roles.every((role) => typeof role === "string") &&
+    roles.includes(requiredRoleId);
+}
+
+export function isValidDiscordIssuer(issuer: string | null): boolean {
+  return issuer === "https://discord.com";
+}
+
+async function startDiscordOAuth(env: Env): Promise<Response> {
+  if (!oauthConfigured(env)) return textResponse("La autenticación no está disponible en este entorno.", 503);
+
+  const state = base64Url(randomBytes(32));
+  const browserBinding = base64Url(randomBytes(32));
+  const verifier = base64Url(randomBytes(32));
+  const challenge = base64Url(await sha256(verifier));
+  const now = Math.floor(Date.now() / 1000);
+  const stateHash = await hashText(state);
+  const bindingHash = await hashText(browserBinding);
+  const encryptedVerifier = await encryptVerifier(verifier, env.DISCORD_CLIENT_SECRET!);
+
+  await env.DB!.prepare(
+    `INSERT INTO oauth_transactions
+      (id, provider, state_hash, browser_binding_hash, code_verifier_ciphertext,
+       created_at, expires_at, consumed_at)
+     VALUES (?, 'DISCORD', ?, ?, ?, ?, ?, NULL)`,
+  ).bind(crypto.randomUUID(), stateHash, bindingHash, encryptedVerifier, now, now + OAUTH_TTL_SECONDS).run();
+
+  const authorize = new URL(DISCORD_AUTHORIZE_URL);
+  authorize.searchParams.set("response_type", "code");
+  authorize.searchParams.set("client_id", env.DISCORD_CLIENT_ID!);
+  authorize.searchParams.set("scope", "identify guilds.members.read");
+  authorize.searchParams.set("redirect_uri", DISCORD_REDIRECT_URI);
+  authorize.searchParams.set("state", state);
+  authorize.searchParams.set("code_challenge", challenge);
+  authorize.searchParams.set("code_challenge_method", "S256");
+
+  return new Response(null, {
+    status: 302,
+    headers: {
+      location: authorize.toString(),
+      "cache-control": "no-store",
+      "referrer-policy": "no-referrer",
+      "set-cookie": `${OAUTH_COOKIE}=${browserBinding}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${OAUTH_TTL_SECONDS}`,
+    },
+  });
+}
+
+async function exchangeDiscordCode(
+  code: string,
+  verifier: string,
+  env: Env,
+): Promise<DiscordTokenResponse> {
+  const body = new URLSearchParams({
+    grant_type: "authorization_code",
+    code,
+    redirect_uri: DISCORD_REDIRECT_URI,
+    code_verifier: verifier,
+  });
+  const credentials = btoa(`${env.DISCORD_CLIENT_ID}:${env.DISCORD_CLIENT_SECRET}`);
+  const response = await fetch(DISCORD_TOKEN_URL, {
+    method: "POST",
+    headers: {
+      authorization: `Basic ${credentials}`,
+      "content-type": "application/x-www-form-urlencoded",
+      accept: "application/json",
+    },
+    body,
+  });
+  if (!response.ok) throw new Error("Discord token exchange failed");
+  return await response.json() as DiscordTokenResponse;
+}
+
+async function fetchDiscordJson<T>(path: string, accessToken: string): Promise<T> {
+  const response = await fetch(`${DISCORD_API}${path}`, {
+    headers: { authorization: `Bearer ${accessToken}`, accept: "application/json" },
+  });
+  if (!response.ok) throw new Error("Discord identity verification failed");
+  return await response.json() as T;
+}
+
+async function revokeDiscordToken(accessToken: string, env: Env): Promise<void> {
+  const body = new URLSearchParams({ token: accessToken, token_type_hint: "access_token" });
+  const credentials = btoa(`${env.DISCORD_CLIENT_ID}:${env.DISCORD_CLIENT_SECRET}`);
+  try {
+    await fetch("https://discord.com/api/v10/oauth2/token/revoke", {
+      method: "POST",
+      headers: {
+        authorization: `Basic ${credentials}`,
+        "content-type": "application/x-www-form-urlencoded",
+      },
+      body,
+    });
+  } catch {
+    // Never log or return provider credentials. The token is short-lived if revocation fails.
+  }
+}
+
+async function discordOAuthCallback(request: Request, env: Env): Promise<Response> {
+  if (!oauthConfigured(env)) return textResponse("La autenticación no está disponible en este entorno.", 503, true);
+
+  const url = new URL(request.url);
+  const state = url.searchParams.get("state");
+  const code = url.searchParams.get("code");
+  const browserBinding = getCookie(request, OAUTH_COOKIE);
+  const issuer = url.searchParams.get("iss");
+
+  if (url.searchParams.has("error")) {
+    return textResponse("No se completó la autorización de Discord.", 400, true);
+  }
+  if (!code || !state || !browserBinding || !isValidDiscordIssuer(issuer)) {
+    return textResponse("Respuesta OAuth inválida.", 400, true);
+  }
+
+  const now = Math.floor(Date.now() / 1000);
+  const stateHash = await hashText(state);
+  const bindingHash = await hashText(browserBinding);
+  const transaction = await env.DB!.prepare(
+    `SELECT code_verifier_ciphertext FROM oauth_transactions
+     WHERE provider = 'DISCORD' AND state_hash = ? AND browser_binding_hash = ?
+       AND expires_at > ? AND consumed_at IS NULL`,
+  ).bind(stateHash, bindingHash, now).first<OAuthTransaction>();
+
+  if (!transaction) return textResponse("La sesión de autorización expiró o no es válida.", 400, true);
+
+  const consume = await env.DB!.prepare(
+    `UPDATE oauth_transactions SET consumed_at = ?
+     WHERE provider = 'DISCORD' AND state_hash = ? AND browser_binding_hash = ?
+       AND expires_at > ? AND consumed_at IS NULL`,
+  ).bind(now, stateHash, bindingHash, now).run();
+
+  if (!consume.success || consume.meta?.changes !== 1) {
+    return textResponse("La sesión de autorización ya fue utilizada o expiró.", 400, true);
+  }
+
+  let token: DiscordTokenResponse | null = null;
+  try {
+    const verifier = await decryptVerifier(
+      transaction.code_verifier_ciphertext,
+      env.DISCORD_CLIENT_SECRET!,
+    );
+    token = await exchangeDiscordCode(code, verifier, env);
+    if (!token.access_token || token.token_type?.toLowerCase() !== "bearer") {
+      throw new Error("Invalid Discord token response");
+    }
+
+    const grantedScopes = new Set((token.scope ?? "").split(" "));
+    if (!grantedScopes.has("identify") || !grantedScopes.has("guilds.members.read")) {
+      throw new Error("Required Discord scopes were not granted");
+    }
+
+    const user = await fetchDiscordJson<DiscordUser>("/users/@me", token.access_token);
+    if (!user.id || !/^\d{17,20}$/.test(user.id)) {
+      throw new Error("Invalid Discord user identity");
+    }
+
+    const member = await fetchDiscordJson<DiscordGuildMember>(
+      `/users/@me/guilds/${encodeURIComponent(env.DISCORD_GUILD_ID!)}\/member`,
+      token.access_token,
+    );
+    if (!hasRequiredDiscordRole(member.roles, env.DISCORD_REQUIRED_ROLE_ID!)) {
+      return textResponse("Tu cuenta de Discord no tiene el rol requerido.", 403, true);
+    }
+
+    return textResponse(
+      "Discord verificado correctamente. La vinculación de cuenta y la activación de membresía se habilitarán en una etapa posterior.",
+      200,
+      true,
+    );
+  } catch {
+    return textResponse("No fue posible verificar la autorización de Discord.", 502, true);
+  } finally {
+    if (token?.access_token) await revokeDiscordToken(token.access_token, env);
+  }
+}
+
 export default {
-  async fetch(request: Request): Promise<Response> {
+  async fetch(request: Request, env: Env): Promise<Response> {
     const requestId = createRequestId();
     const url = new URL(request.url);
 
     if (request.method === "GET" && url.pathname === "/health") {
       return jsonResponse(
-        {
-          service: "tik-tok-reader-membership-api",
-          status: "ok",
-          requestId,
-        },
+        { service: "tik-tok-reader-membership-api", status: "ok", requestId },
         200,
         requestId,
       );
     }
 
-    if (url.pathname.startsWith("/v1/")) {
-      return jsonResponse(
-        errorBody(
-          "NOT_IMPLEMENTED",
-          "Este endpoint aún no está habilitado.",
-        ),
-        501,
-        requestId,
-      );
+    if (url.hostname === "tik-tok-reader-membership-staging.rxxsk8.workers.dev" &&
+        request.method === "GET" && url.pathname === "/v1/auth/discord/start") {
+      return startDiscordOAuth(env);
     }
 
-    return jsonResponse(
-      errorBody("NOT_FOUND", "Ruta no encontrada."),
-      404,
-      requestId,
-    );
+    if (url.hostname === "tik-tok-reader-membership-staging.rxxsk8.workers.dev" &&
+        request.method === "GET" && url.pathname === "/v1/auth/discord/callback") {
+      return discordOAuthCallback(request, env);
+    }
+
+    if (url.pathname.startsWith("/v1/")) {
+      return jsonResponse(errorBody("NOT_IMPLEMENTED", "Este endpoint aún no está habilitado."), 501, requestId);
+    }
+
+    return jsonResponse(errorBody("NOT_FOUND", "Ruta no encontrada."), 404, requestId);
   },
 };
