@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify, createHash } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 function argument(name, fallback) {
@@ -32,6 +32,10 @@ async function main() {
       !Number.isSafeInteger(validDays) || validDays < 1 || validDays > 3650) {
     throw new Error("Usage: --root-private <offline-root.pem> --environment staging|production --kid <id> [--out-dir <dir>] [--valid-days 1..3650]");
   }
+  const rootInfo = await stat(rootPath);
+  if (process.platform !== "win32" && (rootInfo.mode & 0o077) !== 0) {
+    throw new Error("Root private key file permissions must be 0600 or stricter");
+  }
   const rootPem = await readFile(rootPath, "utf8");
   const rootPrivate = createPrivateKey(rootPem);
   if (rootPrivate.asymmetricKeyType !== "ec" ||
@@ -40,6 +44,7 @@ async function main() {
   }
   await mkdir(outputDir, { recursive: true, mode: 0o700 });
   const pair = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+  const rootPublicJwk = canonicalJwk(rootPrivate);
   const publicJwk = canonicalJwk(pair.publicKey);
   const publicJson = JSON.stringify(publicJwk);
   const now = Math.floor(Date.now() / 1000);
@@ -77,7 +82,7 @@ async function main() {
   await writeExclusive(path.join(outputDir, "lease-signing-registry.sql"), sqlText, 0o644);
   await writeExclusive(path.join(outputDir, "lease-signing-config.txt"),
     "LEASE_SIGNING_KEY_ID=" + kid + "\n" +
-    "LEASE_ROOT_PUBLIC_KEY_JWK=<copy the offline root public JWK here>\n" +
+    "LEASE_ROOT_PUBLIC_KEY_JWK=" + JSON.stringify(rootPublicJwk) + "\n" +
     "LEASE_ENVIRONMENT=" + environment + "\n", 0o644);
 
   process.stdout.write("Operational P-256 ES256 key generated for " + environment + ".\n");
