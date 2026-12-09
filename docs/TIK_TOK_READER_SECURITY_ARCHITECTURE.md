@@ -300,6 +300,7 @@ No devolver stack traces, SQL, nombres de secretos, hashes internos, tokens, có
 - La verificación de solicitudes firmadas obtiene la clave pública exclusivamente de `device_key_history` con estado `ACTIVE`, unida a un dispositivo y cuenta activos; nunca acepta una clave pública proporcionada por el cliente como autoridad.
 - La firma se valida sobre el método, ruta/query exactos, hash del cuerpo sin transformar, timestamp, nonce, Request ID y Device ID.
 - Solo después de validar la firma se reserva de forma atómica el nonce y Request ID en `used_nonces`; los índices únicos por dispositivo impiden la repetición entre instancias Worker.
+- La reserva de nonce comprueba en la misma sentencia D1 que el dispositivo, la cuenta y el thumbprint de la clave registrada siguen activos; esto reduce la ventana TOCTOU entre verificar la firma y consumir el nonce.
 - Si D1 no está disponible, la operación protegida falla cerrada; una verificación criptográfica válida sin reserva de nonce no autoriza la ejecución.
 - El helper `authenticateSignedDeviceRequest` implementa esta secuencia, pero aún no expone ni habilita rutas públicas.
 - La actualización de consumo y creación del sucesor debe ser atómica/condicional. No se acepta una secuencia donde dos renovaciones concurrentes creen dos sucesores válidos.
