@@ -1,0 +1,30 @@
+// PLANTILLA: no desplegar hasta completar los valores y revisar SECURE_SETUP.md.
+// Copiar a wrangler.jsonc solo cuando el Worker y el entorno Staging estén confirmados.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "tik-tok-reader-membership-staging",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-08",
+  "workers_dev": true,
+  "vars": {
+    "APP_ENV": "staging",
+    "LOG_LEVEL": "info"
+  }
+  // D1 y Durable Object bindings se añadirán después de crear la base Staging
+  // y de implementar/exportar las clases DO correspondientes.
+  //
+  // "d1_databases": [
+  //   {
+  //     "binding": "DB",
+  //     "database_name": "tik-tok-reader-membership-staging",
+  //     "database_id": "REEMPLAZAR_CON_ID_REAL",
+  //     "migrations_dir": "migrations"
+  //   }
+  // ],
+  //
+  // "durable_objects": {
+  //   "bindings": [
+  //     { "name": "SECURITY_COORDINATOR", "class_name": "SecurityCoordinator" }
+  //   ]
+  // }
+}
