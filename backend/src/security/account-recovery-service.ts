@@ -317,3 +317,109 @@ export async function cancelAccountRecovery(
   }
   return results[0]?.meta?.changes === 1;
 }
+
+
+export interface ApproveRecoveryInput {
+  recoveryId: string;
+  reviewerAccountId: string;
+  reasonCode: string;
+}
+
+/**
+ * Approves a recovery only after its immutable 24-hour floor has elapsed.
+ * The reviewer must be an active OWNER or SECURITY_ADMIN. FROZEN recoveries
+ * cannot be approved through this path and require a separate incident review.
+ * Approval, audit, outbox and security-inbox notification are one D1 batch.
+ */
+export async function approveAccountRecovery(
+  database: RecoveryLifecycleDatabase,
+  input: ApproveRecoveryInput,
+  nowSeconds = Math.floor(Date.now() / 1000),
+): Promise<boolean> {
+  if (!Number.isSafeInteger(nowSeconds) || nowSeconds <= 0 ||
+      typeof input.recoveryId !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.recoveryId) ||
+      typeof input.reviewerAccountId !== "string" ||
+      input.reviewerAccountId.length < 1 || input.reviewerAccountId.length > 128 ||
+      typeof input.reasonCode !== "string" ||
+      !/^[A-Z][A-Z0-9_]{2,63}$/.test(input.reasonCode)) {
+    throw new RecoveryLifecycleError("INVALID_INPUT");
+  }
+
+  const auditId = crypto.randomUUID();
+  const notificationId = crypto.randomUUID();
+  const outboxId = crypto.randomUUID();
+  const payloadDigest = await digestPayload(JSON.stringify({
+    event: "ACCOUNT_RECOVERY_APPROVED",
+    recoveryId: input.recoveryId,
+    reviewerAccountId: input.reviewerAccountId,
+    approvedAt: nowSeconds,
+  }));
+  const statements = [
+    database.prepare(
+      `UPDATE account_recoveries
+          SET status = 'APPROVED', reviewed_by_account_id = ?, reason_code = ?
+        WHERE recovery_id = ?
+          AND status IN ('PENDING_WAIT', 'MANUAL_REVIEW')
+          AND wait_until IS NOT NULL AND wait_until <= ?
+          AND EXISTS (SELECT 1 FROM accounts
+            WHERE id = account_recoveries.account_id AND status = 'ACTIVE')
+          AND EXISTS (SELECT 1 FROM accounts
+            WHERE id = ? AND status = 'ACTIVE')
+          AND EXISTS (SELECT 1 FROM admin_role_assignments
+            WHERE account_id = ? AND role IN ('OWNER', 'SECURITY_ADMIN')
+              AND revoked_at IS NULL)`,
+    ).bind(input.reviewerAccountId, input.reasonCode, input.recoveryId, nowSeconds,
+      input.reviewerAccountId, input.reviewerAccountId),
+    database.prepare(
+      `INSERT INTO audit_events
+        (id, actor_type, actor_id, target_account_id, action, result,
+         reason_code, correlation_id, created_at, metadata_json)
+       SELECT ?, 'ADMIN', ?, account_id, 'ACCOUNT_RECOVERY_APPROVED', 'SUCCESS',
+              ?, recovery_id, ?, ?
+         FROM account_recoveries
+        WHERE recovery_id = ? AND status = 'APPROVED'
+          AND reviewed_by_account_id = ? AND reason_code = ?
+          AND NOT EXISTS (SELECT 1 FROM audit_events
+            WHERE correlation_id = ? AND action = 'ACCOUNT_RECOVERY_APPROVED')`,
+    ).bind(auditId, input.reviewerAccountId, input.reasonCode, nowSeconds,
+      JSON.stringify({ approvedAt: nowSeconds }), input.recoveryId,
+      input.reviewerAccountId, input.reasonCode, input.recoveryId),
+    database.prepare(
+      `INSERT INTO security_event_outbox
+        (id, event_type, aggregate_id, payload_digest, created_at, published_at, attempts)
+       SELECT ?, 'ACCOUNT_RECOVERY_APPROVED', recovery_id, ?, ?, NULL, 0
+         FROM account_recoveries
+        WHERE recovery_id = ? AND status = 'APPROVED'
+          AND reviewed_by_account_id = ? AND reason_code = ?
+          AND NOT EXISTS (SELECT 1 FROM security_event_outbox
+            WHERE aggregate_id = ? AND event_type = 'ACCOUNT_RECOVERY_APPROVED')`,
+    ).bind(outboxId, payloadDigest, nowSeconds, input.recoveryId,
+      input.reviewerAccountId, input.reasonCode, input.recoveryId),
+    database.prepare(
+      `INSERT INTO recovery_notifications
+        (id, recovery_id, channel, notification_type, status, created_at, sent_at, provider_reference)
+       SELECT ?, recovery_id, 'SECURITY_INBOX', 'ACCOUNT_RECOVERY_APPROVED',
+              'PENDING', ?, NULL, NULL
+         FROM account_recoveries
+        WHERE recovery_id = ? AND status = 'APPROVED'
+          AND reviewed_by_account_id = ? AND reason_code = ?
+          AND NOT EXISTS (SELECT 1 FROM recovery_notifications
+            WHERE recovery_id = ? AND notification_type = 'ACCOUNT_RECOVERY_APPROVED')`,
+    ).bind(notificationId, nowSeconds, input.recoveryId,
+      input.reviewerAccountId, input.reasonCode, input.recoveryId),
+  ];
+
+  let results: { success?: boolean; meta?: { changes?: number } }[];
+  try {
+    results = await database.batch(statements);
+  } catch {
+    throw new RecoveryLifecycleError("RECOVERY_START_FAILED");
+  }
+  if (!Array.isArray(results) || results.length !== statements.length ||
+      results.some(result => result?.success === false)) {
+    throw new RecoveryLifecycleError("RECOVERY_START_FAILED");
+  }
+  return results[0]?.meta?.changes === 1 &&
+    results.slice(1).every(result => result?.meta?.changes === 1);
+}
