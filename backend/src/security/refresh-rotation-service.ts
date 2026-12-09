@@ -121,11 +121,11 @@ async function recordReplayAndRevoke(
         WHERE family_id = ?`,
     ).bind(now, row.family_id),
     database.prepare(
-      `INSERT INTO security_incidents
-        (id, severity, status, source, summary, opened_at)
-       VALUES (?, 'HIGH', 'OPEN', 'SESSION_REFRESH',
+      `INSERT OR IGNORE INTO security_incidents
+        (id, dedupe_key, severity, status, source, summary, opened_at)
+       VALUES (?, ?, 'HIGH', 'OPEN', 'SESSION_REFRESH',
          'Refresh token reuse detected; affected session family revoked.', ?)`,
-    ).bind(incidentId, now),
+    ).bind(incidentId, `SESSION_REFRESH_REPLAY:${row.family_id}`, now),
     database.prepare(
       `INSERT INTO audit_events
         (id, actor_type, actor_id, target_account_id, action, result,
