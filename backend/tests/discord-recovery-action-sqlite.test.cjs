@@ -109,3 +109,19 @@ test("repeated cancellation is idempotently reported without duplicate audit or 
   assert.equal(Number(sqlite.prepare("SELECT COUNT(*) AS n FROM audit_events WHERE correlation_id=? AND action='ACCOUNT_RECOVERY_CANCELLED'").get(recoveryId).n), 1);
   assert.equal(Number(sqlite.prepare("SELECT COUNT(*) AS n FROM recovery_notifications WHERE recovery_id=? AND notification_type='ACCOUNT_RECOVERY_CANCELLED'").get(recoveryId).n), 1);
 });
+
+test("Discord reauthentication issues a new-device challenge only after approval and the full wait", async t => {
+  const { db, sqlite, discordId, recoveryId, now } = await setup(t);
+  sqlite.prepare("UPDATE account_recoveries SET status='APPROVED',reason_code='TEST_APPROVED' WHERE recovery_id=?")
+    .run(recoveryId);
+  const result = await performDiscordRecoveryAction(db, recoveryId, "CHALLENGE", discordId, now + 86400);
+  assert.equal(result.action, "CHALLENGE");
+  assert.equal(result.status, "APPROVED");
+  assert.ok(result.challengeId);
+  assert.equal(result.challenge.length, 43);
+  assert.equal(result.expiresAt, now + 86400 + 120);
+  const stored = sqlite.prepare("SELECT purpose,recovery_id,consumed_at FROM device_challenges WHERE id=?").get(result.challengeId);
+  assert.equal(stored.purpose, "RECOVERY");
+  assert.equal(stored.recovery_id, recoveryId);
+  assert.equal(stored.consumed_at, null);
+});
