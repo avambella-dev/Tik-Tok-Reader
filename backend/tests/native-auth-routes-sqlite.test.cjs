@@ -197,6 +197,7 @@ test("native start rate limit fails closed after five attempts per IP per minute
     }, { ip: "198.51.100.10" }));
   }
   assert.deepEqual(results.map(result => result.status), [201, 201, 201, 201, 201, 429]);
+  assert.equal(results[5].headers.get("retry-after"), "60");
   assert.equal(Number(sqlite.prepare("SELECT COUNT(*) AS n FROM native_login_attempts").get().n), 5);
 });
 
