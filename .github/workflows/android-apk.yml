@@ -2,7 +2,7 @@ name: Android APK
 
 on:
   push:
-    branches: [ main, master, feature/in-app-updater-signing-release ]
+    branches: [ main, master, feature/in-app-updater-signing-release, login-acceso ]
     tags: [ 'v*' ]
   pull_request:
     branches: [ main, master ]
