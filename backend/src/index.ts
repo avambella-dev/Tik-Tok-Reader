@@ -1,3 +1,4 @@
+import { handleAccountRecoveryRoute } from "./security/account-recovery-routes";
 import { handleSessionRefresh } from "./security/session-refresh-route";
 import { handleNativeAuthRoute } from "./security/native-auth-routes";
 import { resolveOrCreateDiscordAccount } from "./identity/discord-account-service";
@@ -47,6 +48,12 @@ interface Env {
   DEVICE_REGISTRATION_ENDPOINT_ENABLED?: string;
   DEVICE_MANAGEMENT_ENDPOINT_ENABLED?: string;
   DEVICE_KEY_ROTATION_ENDPOINT_ENABLED?: string;
+  ACCOUNT_RECOVERY_ENDPOINT_ENABLED?: string;
+  RECOVERY_CODE_HMAC_CURRENT_VERSION?: string;
+  RECOVERY_CODE_HMAC_KEY_V1?: string;
+  RECOVERY_CODE_HMAC_KEY_V2?: string;
+  RECOVERY_CODE_HMAC_KEY_V3?: string;
+  RECOVERY_CODE_HMAC_KEY_V4?: string;
   MEMBERSHIP_LEASE_ENDPOINT_ENABLED?: string;
   LEASE_SIGNING_PRIVATE_KEY_PEM?: string;
   LEASE_SIGNING_KEY_ID?: string;
@@ -537,7 +544,15 @@ export default {
       }
     }
 
-    if (url.pathname.startsWith("/v1/devices/register/")) {
+    if (url.pathname.startsWith("/v1/account-recovery/")) {
+      try {
+        return await handleAccountRecoveryRoute(request, env, requestId);
+      } catch {
+        return jsonResponse(errorBody("SERVICE_UNAVAILABLE", "La recuperación no está disponible temporalmente."), 503, requestId);
+      }
+    }
+
+    if (url.pathname.startsWith("/v1/devices/register/"))
       try {
         return await handleDeviceRegistrationRoute(request, env, requestId);
       } catch {
