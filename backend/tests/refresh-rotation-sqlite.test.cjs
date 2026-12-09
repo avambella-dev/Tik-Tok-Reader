@@ -403,3 +403,79 @@ test("top-level Worker maps malformed JSON and database failures to safe HTTP er
   assert.equal((await failureResponse.json()).error.code, "SERVICE_UNAVAILABLE");
   assert.equal(failureResponse.headers.get("cache-control"), "no-store");
 });
+
+
+test("refresh rotation fails closed if the device key is revoked before the atomic commit", async t => {
+  const db = createD1Sqlite();
+  t.after(() => db.close());
+  const initial = await issueOpaqueSessionToken();
+  await seedSession(db, initial);
+
+  let batchCount = 0;
+  const racingDatabase = {
+    prepare: db.prepare,
+    async batch(statements) {
+      batchCount += 1;
+      // First batch reserves the idempotency key. Revoke the signing key
+      // immediately before the second (rotation) transaction begins.
+      if (batchCount === 2) {
+        db.raw.prepare(
+          "UPDATE device_key_history SET status = 'REVOKED', revoked_at = ? WHERE device_id = ? AND status = 'ACTIVE'"
+        ).run(NOW, "device-sqlite");
+      }
+      return db.batch(statements);
+    },
+  };
+
+  const result = await rotateRefreshToken(
+    racingDatabase, initial.token, idem(61), "device-sqlite",
+    KEY_THUMBPRINT, ENCRYPTION_KEY, NOW,
+  );
+  assert.deepEqual(result, { ok: false, reason: "EXPIRED" });
+
+  const old = db.raw.prepare(
+    "SELECT consumed_at, replaced_by_session_id FROM auth_sessions WHERE refresh_token_hash = ?"
+  ).get(initial.tokenHash);
+  assert.equal(old.consumed_at, null);
+  assert.equal(old.replaced_by_session_id, null);
+  assert.equal(db.raw.prepare("SELECT COUNT(*) AS count FROM auth_sessions WHERE family_id = ?")
+    .get("family-sqlite").count, 1);
+  assert.equal(db.raw.prepare("SELECT status FROM refresh_rotation_requests WHERE family_id = ?")
+    .get("family-sqlite").status, "FAILED");
+});
+
+test("refresh rotation fails closed if the account is suspended before the atomic commit", async t => {
+  const db = createD1Sqlite();
+  t.after(() => db.close());
+  const initial = await issueOpaqueSessionToken();
+  await seedSession(db, initial);
+
+  let batchCount = 0;
+  const racingDatabase = {
+    prepare: db.prepare,
+    async batch(statements) {
+      batchCount += 1;
+      if (batchCount === 2) {
+        db.raw.prepare("UPDATE accounts SET status = 'SUSPENDED' WHERE id = ?")
+          .run("account-sqlite");
+      }
+      return db.batch(statements);
+    },
+  };
+
+  const result = await rotateRefreshToken(
+    racingDatabase, initial.token, idem(62), "device-sqlite",
+    KEY_THUMBPRINT, ENCRYPTION_KEY, NOW,
+  );
+  assert.deepEqual(result, { ok: false, reason: "EXPIRED" });
+
+  const old = db.raw.prepare(
+    "SELECT consumed_at, replaced_by_session_id FROM auth_sessions WHERE refresh_token_hash = ?"
+  ).get(initial.tokenHash);
+  assert.equal(old.consumed_at, null);
+  assert.equal(old.replaced_by_session_id, null);
+  assert.equal(db.raw.prepare("SELECT COUNT(*) AS count FROM auth_sessions WHERE family_id = ?")
+    .get("family-sqlite").count, 1);
+  assert.equal(db.raw.prepare("SELECT status FROM refresh_rotation_requests WHERE family_id = ?")
+    .get("family-sqlite").status, "FAILED");
+});
