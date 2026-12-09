@@ -59,3 +59,13 @@ test("rejects invalid input and fails closed on D1 errors", async () => {
   const broken = { prepare() { return { bind() { return { run: async () => { throw new Error("D1 unavailable"); } }; } }; } };
   await assert.rejects(consumeDeviceRateLimit(broken, "device_1", pepper), /D1 unavailable/);
 });
+
+test("membership lease is limited to six requests per device per minute", async () => {
+  const db = mockDb();
+  for (let i = 0; i < 6; i++) {
+    const result = await consumeDeviceRateLimit(db, "device_lease", pepper, "membership-lease", 1_800_000_001);
+    assert.equal(result.allowed, true);
+  }
+  const blocked = await consumeDeviceRateLimit(db, "device_lease", pepper, "membership-lease", 1_800_000_002);
+  assert.deepEqual(blocked, { allowed: false, retryAfterSeconds: 58, resetAt: 1_800_000_060 });
+});
