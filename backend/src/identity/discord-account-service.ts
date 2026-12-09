@@ -13,9 +13,9 @@ export interface IdentityStatement {
 
 export interface IdentityDatabase {
   prepare(query: string): IdentityStatement;
-  batch<T = { success?: boolean; meta?: { changes?: number } }>(
+  batch(
     statements: IdentityStatement[],
-  ): Promise<T[]>;
+  ): Promise<{ success?: boolean; meta?: { changes?: number } }[]>;
 }
 
 export interface ResolvedDiscordAccount {
