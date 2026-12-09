@@ -77,6 +77,28 @@ async function seedDevice(db, accountId) {
   const session = await createSession(db, accountId, id, now);
   return { id, pair, jwk, thumbprint, session };
 }
+async function seedLease(db, accountId, device) {
+  const now = Math.floor(Date.now() / 1000);
+  const membershipId = crypto.randomUUID();
+  const signingKeyId = "rotation-test-signing-key";
+  db.raw.prepare(
+    "INSERT INTO memberships (id,account_id,provider,provider_subject,plan,status,valid_from,valid_until,last_verified_at,provider_event_version,created_at,updated_at) " +
+    "VALUES (?,?,'OWNER_GRANT',NULL,'FREE','ACTIVE',?,NULL,?,0,?,?)"
+  ).run(membershipId, accountId, now - 10, now, now - 10, now - 10);
+  const publicJwk = JSON.stringify({ kty: "EC", crv: "P-256", x: "A".repeat(43), y: "B".repeat(43) });
+  db.raw.prepare(
+    "INSERT INTO signing_key_registry (kid,environment,algorithm,public_jwk,status,valid_from,valid_until,revoked_at,root_signature,created_at) " +
+    "VALUES (?,'staging','ES256',?,'ACTIVE',?,?,NULL,'test-root-signature',?)"
+  ).run(signingKeyId, publicJwk, now - 10, now + 3600, now - 10);
+  const leaseId = crypto.randomUUID();
+  db.raw.prepare(
+    "INSERT INTO lease_issuance_records (lease_id,account_id,device_id,policy_version,signing_key_id,lease_digest,issued_at,expires_at,revoked_at,environment,session_id,membership_id,membership_type,device_key_thumbprint,revocation_reason) " +
+    "VALUES (?,?,?,?,?,?,?, ?,NULL,'staging',?,?,'FREE',?,NULL)"
+  ).run(leaseId, accountId, device.id, 1, signingKeyId,
+    b64url(crypto.getRandomValues(new Uint8Array(32))), now, now + 300,
+    device.session.sessionId, membershipId, device.thumbprint);
+  return leaseId;
+}
 async function signedRequest(device, pathName, bodyText, nonceByte) {
   const body = new TextEncoder().encode(bodyText);
   const timestamp = Math.floor(Date.now() / 1000);
@@ -138,10 +160,11 @@ async function prepareRotation(device, challenge) {
   return { nextPair, thumbprint, body };
 }
 
-test("key rotation atomically replaces K1 with K2 and revokes leases bound to K1", async t => {
+test("key rotation atomically replaces K1 with K2 and revokes its existing membership lease", async t => {
   const db = createDb(); t.after(() => db.close());
   const accountId = await seedAccount(db);
   const device = await seedDevice(db, accountId);
+  const leaseId = await seedLease(db, accountId, device);
   const challenge = await getChallenge(db, device);
   const next = await prepareRotation(device, challenge);
   const request = await signedRequest(device, "/v1/devices/key-rotation/complete", next.body, 2);
@@ -162,6 +185,9 @@ test("key rotation atomically replaces K1 with K2 and revokes leases bound to K1
   assert.equal(db.raw.prepare("SELECT status FROM device_key_rotation_requests WHERE device_id=?").get(device.id).status, "COMPLETED");
   assert.equal(db.raw.prepare("SELECT consumed_at FROM device_challenges WHERE id=?").get(challenge.challengeId).consumed_at !== null, true);
   assert.equal(db.raw.prepare("SELECT action FROM audit_events WHERE action='DEVICE_KEY_ROTATED'").get().action, "DEVICE_KEY_ROTATED");
+  const lease = db.raw.prepare("SELECT revoked_at,revocation_reason FROM lease_issuance_records WHERE lease_id=?").get(leaseId);
+  assert.notEqual(lease.revoked_at, null);
+  assert.equal(lease.revocation_reason, "DEVICE_KEY_ROTATED");
 });
 
 test("completed rotation is idempotent when the client retries with K2 and a fresh request nonce", async t => {
