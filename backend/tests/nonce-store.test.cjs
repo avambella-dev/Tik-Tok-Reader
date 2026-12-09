@@ -70,7 +70,7 @@ test("rejects reuse of a request ID with a different nonce", async () => {
   const second = await reserveDeviceRequestNonce(database, {
     ...verified,
     nonce: "AQECAwQFBgcICQoLDA0ODw",
-  }, 1_800_000_001);
+  }, KEY_THUMBPRINT, 1_800_000_001);
   assert.deepEqual(second, { reserved: false, reason: "REPLAY" });
 });
 
