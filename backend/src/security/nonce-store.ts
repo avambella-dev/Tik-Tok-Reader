@@ -8,12 +8,13 @@
  */
 import { sha256Base64Url, type VerifiedDeviceRequest } from "./device-request-signature";
 
-interface D1InsertResult<T> {
-  first<R = T>(): Promise<R | null>;
+interface D1BoundStatement {
+  first<R = Record<string, unknown>>(): Promise<R | null>;
+  run(): Promise<{ success?: boolean }>;
 }
 
 interface D1PreparedStatement {
-  bind(...values: unknown[]): D1InsertResult<unknown>;
+  bind(...values: unknown[]): D1BoundStatement;
 }
 
 export interface D1NonceDatabase {
@@ -44,6 +45,12 @@ export async function reserveDeviceRequestNonce(
 
   const nonceHash = await sha256Base64Url(new TextEncoder().encode(verified.nonce));
   const expiresAt = nowSeconds + 300;
+  // Bound nonce storage per active device. Expired entries cannot validate
+  // again because signature timestamps have a much shorter acceptance window.
+  const cleanup = await database.prepare(
+    "DELETE FROM used_nonces WHERE device_id = ? AND expires_at <= ?",
+  ).bind(verified.deviceId, nowSeconds).run();
+  if (cleanup.success === false) throw new Error("Nonce cleanup failed");
   const inserted = await database.prepare(
     `INSERT INTO used_nonces
       (id, device_id, nonce_hash, request_id, created_at, expires_at)
