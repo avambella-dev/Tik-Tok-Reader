@@ -294,6 +294,7 @@ test("Worker registration route rejects duplicate top-level and nested JWK keys"
   const db = createDb(); t.after(() => db.close());
   const env = {
     APP_ENV: "staging",
+    DEVICE_REGISTRATION_ENDPOINT_ENABLED: "true",
     DEVICE_RATE_LIMIT_PEPPER: "device-registration-json-rate-limit-pepper",
     SESSION_IDEMPOTENCY_ENCRYPTION_KEY: ENCRYPTION_KEY,
     DB: db,
