@@ -17,10 +17,7 @@ BEFORE INSERT ON oauth_transactions
 WHEN (NEW.recovery_id IS NULL) <> (NEW.recovery_action IS NULL)
   OR (NEW.recovery_id IS NOT NULL AND NEW.login_attempt_id IS NOT NULL)
   OR (NEW.recovery_id IS NOT NULL AND NOT EXISTS (
-    SELECT 1 FROM account_recoveries r
-     WHERE r.recovery_id = NEW.recovery_id
-       AND r.status IN ('REQUESTED','IDENTITY_VERIFICATION','PENDING_WAIT',
-                        'MANUAL_REVIEW','APPROVED','FROZEN')
+    SELECT 1 FROM account_recoveries r WHERE r.recovery_id = NEW.recovery_id
   ))
 BEGIN
   SELECT RAISE(ABORT, 'invalid_oauth_recovery_binding');
