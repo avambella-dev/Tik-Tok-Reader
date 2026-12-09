@@ -28,12 +28,15 @@ CREATE TABLE IF NOT EXISTS external_identities (
   provider_subject TEXT NOT NULL,
   linked_at INTEGER NOT NULL,
   verified_at INTEGER NOT NULL,
-  UNIQUE(provider, provider_subject),
-  UNIQUE(account_id, provider)
+  unlinked_at INTEGER,
+  UNIQUE(provider, provider_subject)
 );
 
+CREATE UNIQUE INDEX IF NOT EXISTS idx_one_active_identity_per_provider
+  ON external_identities(account_id, provider) WHERE unlinked_at IS NULL;
+
 CREATE INDEX IF NOT EXISTS idx_external_identities_account
-  ON external_identities(account_id);
+  ON external_identities(account_id, linked_at);
 
 CREATE TABLE IF NOT EXISTS memberships (
   id TEXT PRIMARY KEY NOT NULL,
@@ -192,3 +195,53 @@ CREATE INDEX IF NOT EXISTS idx_audit_action_created
 
 -- Durable Object state (replay nonces, distributed rate limits, invitation
 -- concurrency) intentionally does not live in these ordinary account tables.
+
+-- Administrative authorization is separate from ordinary membership plans.
+CREATE TABLE IF NOT EXISTS admin_role_assignments (
+  id TEXT PRIMARY KEY NOT NULL,
+  account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  role TEXT NOT NULL
+    CHECK (role IN ('OWNER', 'SECURITY_ADMIN', 'ADMIN', 'SUPPORT', 'AUDITOR')),
+  assigned_by_account_id TEXT REFERENCES accounts(id) ON DELETE SET NULL,
+  assigned_at INTEGER NOT NULL,
+  revoked_at INTEGER,
+  reason_code TEXT NOT NULL
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_one_active_admin_role
+  ON admin_role_assignments(account_id, role) WHERE revoked_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS admin_action_approvals (
+  id TEXT PRIMARY KEY NOT NULL,
+  action_digest TEXT NOT NULL,
+  requested_by_account_id TEXT NOT NULL REFERENCES accounts(id),
+  approved_by_account_id TEXT REFERENCES accounts(id),
+  action_type TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  status TEXT NOT NULL
+    CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED', 'EXPIRED', 'EXECUTED', 'CANCELLED')),
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  approved_at INTEGER,
+  executed_at INTEGER,
+  CHECK (approved_by_account_id IS NULL OR approved_by_account_id <> requested_by_account_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_admin_approvals_status_expiry
+  ON admin_action_approvals(status, expires_at);
+
+CREATE TABLE IF NOT EXISTS security_incidents (
+  id TEXT PRIMARY KEY NOT NULL,
+  severity TEXT NOT NULL CHECK (severity IN ('LOW', 'MEDIUM', 'HIGH', 'CRITICAL')),
+  status TEXT NOT NULL CHECK (status IN ('OPEN', 'CONTAINED', 'INVESTIGATING', 'RESOLVED', 'CLOSED')),
+  source TEXT NOT NULL,
+  summary TEXT NOT NULL,
+  opened_at INTEGER NOT NULL,
+  contained_at INTEGER,
+  resolved_at INTEGER,
+  closed_at INTEGER,
+  owner_account_id TEXT REFERENCES accounts(id) ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_security_incidents_status_severity
+  ON security_incidents(status, severity, opened_at);
