@@ -485,7 +485,7 @@ class TikTokLiveConnector(
                         }
                         3L -> if (isSessionActive(sessionId)) {
                             val event = LiveEvent(LiveEventType.SHARE, userName, userId = userId, isFollower = follower)
-                            recordStatsEventOnce(statsDeduplicationKey(deduplicationKey, type, rawPayload), event)
+                            recordStatsEventOnce(statsEventDeduplicationKey(deduplicationKey, type, rawPayload), event)
                             retryEvent = deliverEvent(event) == CommentHandlingResult.RETRY
                         }
                     }
@@ -514,7 +514,7 @@ class TikTokLiveConnector(
                             userId = user.long(1).takeIf { it != 0L }?.toString().orEmpty(),
                             likeCount = likesInEvent
                         )
-                        recordStatsEventOnce(statsDeduplicationKey(deduplicationKey, type, rawPayload), event)
+                        recordStatsEventOnce(statsEventDeduplicationKey(deduplicationKey, type, rawPayload), event)
                         retryEvent = deliverEvent(event) == CommentHandlingResult.RETRY
                     }
                 }
