@@ -375,6 +375,7 @@ test("Worker membership lease endpoint stays closed on non-Staging hosts and mal
   const db = createDb(); t.after(() => db.close());
   const env = {
     APP_ENV: "staging",
+    MEMBERSHIP_LEASE_ENDPOINT_ENABLED: "true",
     DEVICE_RATE_LIMIT_PEPPER: "membership-lease-route-device-rate-pepper-32bytes",
     LEASE_SIGNING_KEY_ID: "staging-lease-key-01",
     LEASE_SIGNING_PRIVATE_KEY_PEM: "not-a-real-private-key",
