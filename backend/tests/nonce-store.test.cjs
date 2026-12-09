@@ -8,11 +8,17 @@ const { reserveDeviceRequestNonce } = require("../.test-build/security/nonce-sto
 function mockDatabase() {
   const seenNonces = new Set();
   const seenRequests = new Set();
+  let cleanupCalls = 0;
   return {
+    get cleanupCalls() { return cleanupCalls; },
     prepare(sql) {
       return {
         bind(...values) {
           return {
+            async run() {
+              if (sql.startsWith("DELETE FROM used_nonces")) { cleanupCalls++; return { success: true }; }
+              return { success: true };
+            },
             async first() {
               if (sql.includes("INSERT INTO used_nonces")) {
                 const [id, nonceHash, requestId, createdAt, expiresAt, deviceId, thumbprint] = values;
@@ -49,8 +55,10 @@ const verified = {
 };
 
 test("reserves a nonce once with a five-minute expiry", async () => {
-  const result = await reserveDeviceRequestNonce(mockDatabase(), verified, KEY_THUMBPRINT, 1_800_000_000);
+  const database = mockDatabase();
+  const result = await reserveDeviceRequestNonce(database, verified, KEY_THUMBPRINT, 1_800_000_000);
   assert.deepEqual(result, { reserved: true, expiresAt: 1_800_000_300 });
+  assert.equal(database.cleanupCalls, 1);
 });
 
 test("rejects replay of the same device nonce", async () => {
@@ -77,7 +85,7 @@ test("rejects reuse of a request ID with a different nonce", async () => {
 test("propagates D1 errors so callers fail closed", async () => {
   const database = {
     prepare() {
-      return { bind() { return { async first() { throw new Error("D1 unavailable"); } }; } };
+      return { bind() { return { async run() { throw new Error("D1 unavailable"); }, async first() { throw new Error("D1 unavailable"); } }; } };
     },
   };
   await assert.rejects(
