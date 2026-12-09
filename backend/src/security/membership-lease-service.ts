@@ -304,16 +304,19 @@ export async function issueMembershipLease(
   }
   const leaseDigest = await sha256(token);
 
-  const inserted = await db.prepare(
-    "INSERT INTO lease_issuance_records " +
-    "(lease_id,account_id,device_id,policy_version,signing_key_id,lease_digest,issued_at,expires_at,revoked_at," +
-    "environment,session_id,membership_id,membership_type,device_key_thumbprint,revocation_reason) " +
-    "VALUES (?,?,?,?,?,?,?,?,NULL,?,?,?,?,?,NULL)"
-  ).bind(
-    leaseId, session.accountId, session.deviceId, policyVersion, signing.kid,
-    leaseDigest, now, expiresAt, env.APP_ENV, session.sessionId, membership.id,
-    membership.plan, session.keyThumbprint,
-  ).run();
+  let inserted: DbResult;
+  try {
+    inserted = await db.prepare(
+      "INSERT INTO lease_issuance_records " +
+      "(lease_id,account_id,device_id,policy_version,signing_key_id,lease_digest,issued_at,expires_at,revoked_at," +
+      "environment,session_id,membership_id,membership_type,device_key_thumbprint,revocation_reason) " +
+      "VALUES (?,?,?,?,?,?,?,?,NULL,?,?,?,?,?,NULL)"
+    ).bind(
+      leaseId, session.accountId, session.deviceId, policyVersion, signing.kid,
+      leaseDigest, now, expiresAt, env.APP_ENV, session.sessionId, membership.id,
+      membership.plan, session.keyThumbprint,
+    ).run();
+  } catch { throw new MembershipLeaseError("LEASE_ISSUANCE_FAILED"); }
   if (inserted.success === false || inserted.meta?.changes !== 1) {
     throw new MembershipLeaseError("LEASE_ISSUANCE_FAILED");
   }
