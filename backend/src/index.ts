@@ -459,7 +459,7 @@ export default {
     }
 
     if (url.hostname === "tik-tok-reader-membership-staging.rxxsk8.workers.dev" &&
-        request.method === "GET" && url.pathname === "/v1/auth/discord/start")
+        request.method === "GET" && url.pathname === "/v1/auth/discord/start") {
       try {
         return await startDiscordOAuth(request, env);
       } catch {
