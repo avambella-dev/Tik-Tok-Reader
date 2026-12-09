@@ -100,7 +100,7 @@ export async function authenticateSignedDeviceRequest(
     verified.value,
     nowSeconds,
   );
-  if (!reserved.reserved) {
+  if (reserved.reserved === false) {
     return {
       ok: false,
       reason: reserved.reason === "REPLAY" ? "NONCE_REPLAY" : "INVALID_REQUEST",
