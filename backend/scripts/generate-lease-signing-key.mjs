@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify, createHash } from "node:crypto";
-import { chmod, mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 function argument(name, fallback) {
@@ -43,7 +43,10 @@ async function main() {
     throw new Error("Root private key must be P-256");
   }
   await mkdir(outputDir, { recursive: true, mode: 0o700 });
-  if (process.platform !== "win32") await chmod(outputDir, 0o700);
+  const outputInfo = await stat(outputDir);
+  if (process.platform !== "win32" && (outputInfo.mode & 0o077) !== 0) {
+    throw new Error("Output directory permissions must be 0700 or stricter");
+  }
   const pair = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
   const rootPublicJwk = canonicalJwk(rootPrivate);
   const publicJwk = canonicalJwk(pair.publicKey);
