@@ -49,7 +49,7 @@ El Database ID es un identificador de recurso, no un secreto. Los tokens y clave
 
 ### 3. Migraciones D1
 
-El repositorio contiene actualmente las migraciones `0001_initial.sql` a `0007_device_registration_atomicity.sql`. La CI las valida en una base SQLite efímera, incluidas sus restricciones, índices, triggers y tablas de login nativo/registro de dispositivos. La última CI de esquema validó siete migraciones y 35 tablas requeridas. Esto no significa que estén aplicadas en D1 remoto.
+El repositorio contiene actualmente las migraciones `0001_initial.sql` a `0007_device_registration_atomicity.sql`. La CI las valida en una base SQLite efímera, incluidas sus restricciones, índices, triggers y tablas de login nativo/registro de dispositivos. La CI backend más reciente (run `48249496080`, commit `7cbf1f19a31aab8bccaf3e301421ca286fa0754b`) terminó SUCCESS: 114/114 pruebas, TypeScript strict y siete migraciones/35 tablas requeridas validadas. Esto no significa que estén aplicadas en D1 remoto.
 
 La migración inicial está en `migrations/0001_initial.sql`. Antes de aplicarla remotamente:
 1. Revisar el SQL y los cambios esperados.
