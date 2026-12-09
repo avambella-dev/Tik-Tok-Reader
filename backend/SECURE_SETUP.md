@@ -452,3 +452,19 @@ La tabla mantiene inmutables el tipo de evento, aggregate ID, digest e instante 
 **Límite importante:** esta etapa implementa y prueba el motor durable, no el envío externo. No hay todavía un proveedor privado configurado ni un manejador `scheduled` activo. No se debe habilitar una entrega real ni afirmar que un mensaje salió hasta integrar un adaptador concreto, verificar su destinatario desde datos del servidor y configurar sus credenciales. No se han creado secretos, no se ha desplegado el Worker ni se ha aplicado la migración a D1 remoto.
 
 Pruebas locales añadidas: confirmación de entrega, clave de idempotencia estable, retry transitorio y backoff, recuperación de lease expirado, dead-letter por error permanente, exclusión mutua de workers concurrentes e inmutabilidad del payload/estado terminal. La CI compila el servicio y ejecuta estas pruebas junto con el conjunto completo.
+
+
+### 18. Bandeja privada de notificaciones de seguridad (Staging, cerrada por defecto)
+
+Se añadió la migración `0014_security_notification_inbox.sql`, el servicio `src/security/security-notification-inbox-service.ts` y la ruta `src/security/security-notification-inbox-route.ts`.
+
+Endpoints previstos (mantener deshabilitados):
+
+- `GET /v1/security/notifications`: devuelve hasta 50 notificaciones de recuperación pertenecientes exclusivamente a la cuenta autenticada y el contador de no leídas.
+- `POST /v1/security/notifications/<UUID>/read` con cuerpo exacto `{}`: marca como leída una notificación propia. La operación es idempotente; no permite marcar registros de otra cuenta ni revertir el marcador.
+
+La ruta exige simultáneamente `APP_ENV=staging`, host exacto de Staging, `SECURITY_NOTIFICATION_INBOX_ENDPOINT_ENABLED=true`, `DEVICE_RATE_LIMIT_PEPPER`, firma ECDSA P-256 de un dispositivo activo, nonce/request ID anti-replay, límite por dispositivo y access token vigente de la misma sesión/dispositivo. El account ID se deriva exclusivamente de la sesión verificada; nunca del cuerpo, query string ni encabezados del cliente.
+
+La respuesta es `no-store` y solo expone tipo fijo, estado de entrega, fechas y marcador de lectura. No devuelve datos del proveedor, códigos de recuperación, tokens, payloads LIVE ni cuerpos arbitrarios. El cliente debe traducir `notificationType` mediante textos locales conocidos; no interpretar contenido del servidor como HTML.
+
+La variable `SECURITY_NOTIFICATION_INBOX_ENDPOINT_ENABLED` debe permanecer ausente o `false` hasta la integración y pruebas de Android. El marcador `read_at` es independiente del estado de entrega externa: que una notificación aparezca en la bandeja **no significa** que se haya enviado un mensaje por Discord o correo. No se ha desplegado el Worker ni aplicado las migraciones 0013/0014 a D1 remoto.
