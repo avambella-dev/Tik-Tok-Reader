@@ -250,3 +250,15 @@ test("does not return cached rotation credentials after the session family expir
   assert.deepEqual(retry, { ok: false, reason: "EXPIRED" });
   assert.equal(db.state.sessions.size, 2);
 });
+
+
+test("rejects refresh rotation when the presented device key thumbprint differs", async () => {
+  const initial = await issueOpaqueSessionToken();
+  const db = makeDb(initial);
+  const result = await rotateRefreshToken(
+    db, initial.token, Buffer.alloc(16, 28).toString("base64url"),
+    "device-1", "different-registered-key-thumbprint", encryptionKey, now,
+  );
+  assert.deepEqual(result, { ok: false, reason: "INVALID" });
+  assert.equal(db.state.sessions.size, 1);
+});
