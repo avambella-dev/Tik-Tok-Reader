@@ -62,7 +62,7 @@ async function importResponseKey(secret: string, usage: KeyUsage[]): Promise<Cry
 
 function additionalData(context: IdempotentResponseContext): Uint8Array {
   return new TextEncoder().encode(JSON.stringify([
-    "TikTokReader refresh idempotency v1",
+    "TikTokReader idempotent response v1",
     context.familyId,
     context.rotationRequestId,
     context.requestDigest,
