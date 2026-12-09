@@ -5,9 +5,13 @@ PRAGMA foreign_keys = ON;
 ALTER TABLE device_challenges
   ADD COLUMN recovery_id TEXT REFERENCES account_recoveries(recovery_id) ON DELETE CASCADE;
 
-CREATE UNIQUE INDEX IF NOT EXISTS idx_device_challenge_one_per_recovery
-  ON device_challenges(recovery_id)
+CREATE INDEX IF NOT EXISTS idx_device_challenges_recovery
+  ON device_challenges(recovery_id, consumed_at, expires_at)
   WHERE recovery_id IS NOT NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_device_one_unconsumed_recovery_challenge
+  ON device_challenges(recovery_id)
+  WHERE recovery_id IS NOT NULL AND consumed_at IS NULL;
 
 CREATE TRIGGER IF NOT EXISTS trg_recovery_challenge_binding
 BEFORE INSERT ON device_challenges
