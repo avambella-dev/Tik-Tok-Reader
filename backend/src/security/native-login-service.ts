@@ -8,6 +8,7 @@
 export interface NativeLoginStatement {
   bind(...values: unknown[]): NativeLoginStatement;
   first<T = Record<string, unknown>>(): Promise<T | null>;
+  run(): Promise<{ success?: boolean; meta?: { changes?: number } }>;
 }
 
 export interface NativeLoginDatabase {
