@@ -15,7 +15,7 @@ interface Statement {
   first<T = Record<string, unknown>>(): Promise<T | null>;
   run(): Promise<{ success?: boolean; meta?: { changes?: number } }>;
 }
-type Database = RecoveryDeviceDatabase & { prepare(query: string): Statement };
+type Database = Omit<RecoveryDeviceDatabase, "prepare"> & { prepare(query: string): Statement };
 export interface RecoveryDeviceRouteEnvironment {
   APP_ENV?: string;
   ACCOUNT_RECOVERY_DEVICE_ENDPOINT_ENABLED?: string;
