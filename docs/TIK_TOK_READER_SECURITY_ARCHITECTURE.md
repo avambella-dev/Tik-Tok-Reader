@@ -1565,3 +1565,35 @@ Esta sección **actualiza el estado operativo descrito en 26.13–26.15**: el se
 - No hay sesión TTR ni Membership Lease emitidos por este flujo todavía.
 - La migración `0006_native_login_handoff.sql` solo está versionada y validada por CI; **no se aplicó a D1 remoto**.
 - No se desplegó Worker, no se modificó Android, no se tocó `main` ni Producción.
+
+
+### 26.17 Preparación del esquema para el registro atómico de dispositivo
+
+Se añadió la migración aditiva `0007_device_registration_atomicity.sql` como preparación de la siguiente etapa. **No significa que el registro de dispositivos ya esté implementado ni que exista una ruta pública para consumir bootstrap.**
+
+**Esquema añadido**
+- `device_challenges.bootstrap_credential_id`: vincula cada desafío REGISTER a una credencial bootstrap concreta.
+- Índice único parcial: una credencial bootstrap no puede generar múltiples desafíos de registro.
+- `device_registration_requests`: reserva de idempotencia por cuenta/challenge, digest de solicitud, estado PROCESSING/COMPLETED/FAILED, referencias a dispositivo/familia y respuesta cifrada temporal.
+- Índice de expiración para limpieza de solicitudes.
+- Trigger de integridad: no permite marcar una solicitud COMPLETED si no existen el bootstrap consumido, challenge consumido, dispositivo ACTIVE, clave ACTIVE, familia de sesión y sesión inicial. Si la precondición falta, la transacción debe abortar.
+- Trigger de inmutabilidad de los datos de identidad/digest de la solicitud.
+
+**Contrato previsto para la siguiente implementación**
+1. La app presenta bootstrap credential y JWK público P-256 para obtener un challenge REGISTER de corta duración.
+2. La app firma un payload canónico que vincula challenge, thumbprint RFC 7638, plataforma, etiqueta, versión, timestamp e idempotency key.
+3. El Worker verifica la firma con la clave pública presentada y compara el challenge ligado a la credencial bootstrap.
+4. Una única transacción consumirá bootstrap y challenge, insertará dispositivo y clave ACTIVE, creará familia y primera sesión, y marcará la solicitud COMPLETED.
+5. La respuesta con access/refresh tokens se guardará cifrada durante una ventana idempotente de 120 segundos para permitir un retry exacto sin volver a crear dispositivos o sesiones.
+6. El límite de dos dispositivos activos y los controles de cuenta/dispositivo se mantienen; no se emite Membership Lease en este paso.
+
+**Estado actual**
+- Migración 0007 versionada y validada por CI con SQLite.
+- No existe todavía el servicio de proof-of-possession ni los endpoints HTTP de challenge/complete.
+- No se aplicó la migración 0007 a D1 remoto.
+- No se registró dispositivo, no se creó sesión nueva mediante bootstrap y no se modificó Android.
+
+**CI backend más reciente verificada**
+- Run `48249496080`, commit `7cbf1f19a31aab8bccaf3e301421ca286fa0754b`: TypeScript strict SUCCESS; **114/114 pruebas SUCCESS**; siete migraciones y 35 tablas requeridas validadas.
+- Se corrigió una prueba criptográfica que modificaba el último carácter Base64URL de forma no determinista y se reforzó el decodificador para rechazar representaciones Base64URL no canónicas.
+- También se añadió `Retry-After: 60` a las respuestas 429 de las rutas de autenticación nativa y su prueba correspondiente.
