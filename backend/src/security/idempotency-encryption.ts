@@ -1,5 +1,6 @@
 /**
- * Short-lived encrypted responses for refresh-rotation idempotency.
+ * Short-lived encrypted responses for security-sensitive idempotent operations
+ * such as session refresh rotation and initial device registration.
  *
  * The database stores only AES-256-GCM ciphertext. The independent key must
  * be a 32-byte Base64URL secret supplied through Worker Secrets; never reuse
