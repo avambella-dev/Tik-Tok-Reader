@@ -213,7 +213,7 @@ test("database failure rolls back bootstrap/challenge consumption and all device
   db.sqlite.exec("CREATE TRIGGER reject_first_auth_session BEFORE INSERT ON auth_sessions " +
     "WHEN NEW.generation=0 BEGIN SELECT RAISE(ABORT,'forced_initial_session_failure'); END");
   await assert.rejects(completeRegistration(db, ENCRYPTION_KEY, state.input, NOW + 3),
-    /forced_initial_session_failure/);
+    error => error instanceof RegistrationError && error.code === "REGISTRATION_FAILED");
   assert.equal(count(db, "devices", state.accountId), 0);
   assert.equal(count(db, "device_key_history"), 0);
   assert.equal(count(db, "session_families"), 0);
