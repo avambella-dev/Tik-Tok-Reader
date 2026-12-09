@@ -26,7 +26,10 @@ test("encrypts and decrypts a response only with the same context and key", asyn
 
 test("rejects ciphertext tampering, changed context and a different key", async () => {
   const ciphertext = await encryptIdempotentResponse({ refreshToken: "secret" }, secret, context);
-  await assert.rejects(decryptIdempotentResponse(ciphertext.slice(0, -1) + "A", secret, context));
+  const changedLastCharacter = ciphertext.endsWith("A") ? "B" : "A";
+  await assert.rejects(
+    decryptIdempotentResponse(ciphertext.slice(0, -1) + changedLastCharacter, secret, context),
+  );
   await assert.rejects(decryptIdempotentResponse(ciphertext, secret, { ...context, familyId: "other-family" }));
   await assert.rejects(decryptIdempotentResponse(ciphertext, Buffer.alloc(32, 8).toString("base64url"), context));
 });
