@@ -127,7 +127,9 @@ export async function issueRecoveryCodes(
   }
 
   const account = await database.prepare(
-    "SELECT id FROM accounts WHERE id = ? AND status = 'ACTIVE'",
+    "SELECT id FROM accounts WHERE id = ? AND status = 'ACTIVE' " +
+    "AND NOT EXISTS (SELECT 1 FROM account_recoveries WHERE account_id = accounts.id " +
+    "AND status IN ('REQUESTED','IDENTITY_VERIFICATION','PENDING_WAIT','MANUAL_REVIEW','APPROVED','FROZEN'))",
   ).bind(accountId).first<{ id: string }>();
   if (!account) throw new RecoveryCodeError("ACCOUNT_NOT_ACTIVE");
 
@@ -137,13 +139,17 @@ export async function issueRecoveryCodes(
   const invalidate = database.prepare(
     `UPDATE recovery_codes SET invalidated_at = ?
       WHERE account_id = ? AND used_at IS NULL AND invalidated_at IS NULL
-        AND EXISTS (SELECT 1 FROM accounts WHERE id = ? AND status = 'ACTIVE')`,
-  ).bind(nowSeconds, accountId, accountId);
+        AND EXISTS (SELECT 1 FROM accounts WHERE id = ? AND status = 'ACTIVE')
+        AND NOT EXISTS (SELECT 1 FROM account_recoveries WHERE account_id = ? 
+          AND status IN ('REQUESTED','IDENTITY_VERIFICATION','PENDING_WAIT','MANUAL_REVIEW','APPROVED','FROZEN'))`,
+  ).bind(nowSeconds, accountId, accountId, accountId);
   const inserts = hashes.map(hash => database.prepare(
     `INSERT INTO recovery_codes
       (id, account_id, code_hash, created_at, used_at, invalidated_at, verifier_key_version)
      SELECT ?, id, ?, ?, NULL, NULL, ?
-       FROM accounts WHERE id = ? AND status = 'ACTIVE'`,
+       FROM accounts WHERE id = ? AND status = 'ACTIVE'
+         AND NOT EXISTS (SELECT 1 FROM account_recoveries WHERE account_id = accounts.id
+           AND status IN ('REQUESTED','IDENTITY_VERIFICATION','PENDING_WAIT','MANUAL_REVIEW','APPROVED','FROZEN'))`,
   ).bind(crypto.randomUUID(), hash, nowSeconds, keyRing.currentVersion, accountId));
 
   let results: { success?: boolean; meta?: { changes?: number } }[];
