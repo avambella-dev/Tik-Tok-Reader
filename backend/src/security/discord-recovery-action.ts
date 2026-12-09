@@ -3,16 +3,14 @@
  * Provider subject is obtained only from the verified Discord callback.
  */
 import { cancelAccountRecovery } from "./account-recovery-service";
-import { createRecoveryDeviceChallenge } from "./recovery-device-registration-service";
+import { createRecoveryDeviceChallenge, type RecoveryDeviceDatabase } from "./recovery-device-registration-service";
+import type { RecoveryLifecycleDatabase } from "./account-recovery-service";
 
 interface Statement {
   bind(...values: unknown[]): Statement;
   first<T = Record<string, unknown>>(): Promise<T | null>;
 }
-export interface DiscordRecoveryDatabase {
-  prepare(query: string): Statement;
-  batch(statements: Statement[]): Promise<{ success?: boolean; meta?: { changes?: number } }[]>;
-}
+export interface DiscordRecoveryDatabase extends RecoveryDeviceDatabase {}
 export type DiscordRecoveryAction = "STATUS" | "CANCEL" | "CHALLENGE";
 export interface DiscordRecoveryResult {
   recoveryId: string;
@@ -73,7 +71,7 @@ export async function performDiscordRecoveryAction(
   }
 
   if (action === "CANCEL") {
-    const cancelled = await cancelAccountRecovery(db, recoveryId, owner.account_id, now);
+    const cancelled = await cancelAccountRecovery(db as unknown as RecoveryLifecycleDatabase, recoveryId, owner.account_id, now);
     if (!cancelled) {
       const existing = await db.prepare(
         "SELECT status,requested_at,wait_until,cancelled_at,completed_at,old_device_id " +
