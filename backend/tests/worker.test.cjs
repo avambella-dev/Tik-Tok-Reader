@@ -244,3 +244,50 @@ test("multiple OAuth tabs share a browser binding without replacing earlier tran
   const secondState = new URL(second.headers.get("location")).searchParams.get("state");
   assert.notEqual(firstState, secondState);
 });
+
+
+test("concurrent callbacks can consume one OAuth transaction only once", async () => {
+  const db = createD1Mock();
+  const env = createEnv(db);
+  const originalFetch = global.fetch;
+  let exchanges = 0;
+  global.fetch = async (url) => {
+    const target = String(url);
+    if (target === "https://discord.com/api/v10/oauth2/token") {
+      exchanges += 1;
+      await Promise.resolve();
+      return Response.json({ access_token: "temporary-access-token", token_type: "Bearer", scope: "identify guilds.members.read", expires_in: 600 });
+    }
+    if (target === "https://discord.com/api/v10/users/@me") {
+      return Response.json({ id: "42345678901234567" });
+    }
+    if (target.endsWith("/users/@me/guilds/22345678901234567/member")) {
+      return Response.json({ roles: ["32345678901234567"] });
+    }
+    if (target === "https://discord.com/api/v10/oauth2/token/revoke") {
+      return new Response(null, { status: 200 });
+    }
+    throw new Error("Unexpected Discord request");
+  };
+
+  try {
+    const start = await worker.fetch(
+      new Request("https://tik-tok-reader-membership-staging.rxxsk8.workers.dev/v1/auth/discord/start"),
+      env,
+    );
+    const state = new URL(start.headers.get("location")).searchParams.get("state");
+    const cookie = start.headers.get("set-cookie").split(";")[0];
+    const callbackUrl = new URL("https://tik-tok-reader-membership-staging.rxxsk8.workers.dev/v1/auth/discord/callback");
+    callbackUrl.searchParams.set("code", "concurrent-authorization-code");
+    callbackUrl.searchParams.set("state", state);
+    callbackUrl.searchParams.set("iss", "https://discord.com");
+    const makeRequest = () => worker.fetch(new Request(callbackUrl, { headers: { cookie } }), env);
+
+    const responses = await Promise.all([makeRequest(), makeRequest()]);
+    const statuses = responses.map((response) => response.status).sort();
+    assert.deepEqual(statuses, [200, 400]);
+    assert.equal(exchanges, 1);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
