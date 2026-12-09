@@ -1,4 +1,5 @@
 import { handleAccountRecoveryRoute } from "./security/account-recovery-routes";
+import { handleRecoveryCodeIssuanceRoute } from "./security/recovery-code-issuance-route";
 import { handleSessionRefresh } from "./security/session-refresh-route";
 import { handleNativeAuthRoute } from "./security/native-auth-routes";
 import { resolveOrCreateDiscordAccount } from "./identity/discord-account-service";
@@ -49,6 +50,7 @@ interface Env {
   DEVICE_MANAGEMENT_ENDPOINT_ENABLED?: string;
   DEVICE_KEY_ROTATION_ENDPOINT_ENABLED?: string;
   ACCOUNT_RECOVERY_ENDPOINT_ENABLED?: string;
+  RECOVERY_CODE_ISSUANCE_ENDPOINT_ENABLED?: string;
   RECOVERY_CODE_HMAC_CURRENT_VERSION?: string;
   RECOVERY_CODE_HMAC_KEY_V1?: string;
   RECOVERY_CODE_HMAC_KEY_V2?: string;
@@ -541,6 +543,14 @@ export default {
         return await discordOAuthCallback(request, env);
       } catch {
         return textResponse("No fue posible completar la verificación temporalmente.", 503, true);
+      }
+    }
+
+    if (url.pathname === "/v1/recovery-codes/issue") {
+      try {
+        return await handleRecoveryCodeIssuanceRoute(request, env, requestId);
+      } catch {
+        return jsonResponse(errorBody("SERVICE_UNAVAILABLE", "La emisión de códigos no está disponible temporalmente."), 503, requestId);
       }
     }
 
