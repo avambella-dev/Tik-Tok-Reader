@@ -36,12 +36,12 @@ export async function authenticateAndRateLimitDeviceRequest(
   nowSeconds = Math.floor(Date.now() / 1000),
 ): Promise<AuthenticatedDeviceRequestResult> {
   const authenticated = await authenticateSignedDeviceRequest(database, input, nowSeconds);
-  if (!authenticated.ok) return authenticated;
+  if (authenticated.ok === false) return { ok: false, reason: authenticated.reason };
 
   const limit = await consumeDeviceRateLimit(
     database, authenticated.value.deviceId, rateLimitPepper, operation, nowSeconds,
   );
-  if (!limit.allowed) {
+  if (limit.allowed === false) {
     return {
       ok: false,
       reason: "RATE_LIMITED",
