@@ -137,17 +137,30 @@ export async function createRecoveryDeviceChallenge(
   ).bind(recoveryId, verifiedAccountId, now).first<{ account_id: string; wait_until: number }>();
   if (!recovery) throw new RecoveryDeviceError("RECOVERY_NOT_APPROVED");
 
+  await db.prepare(
+    "UPDATE device_challenges SET consumed_at=? WHERE recovery_id=? AND purpose='RECOVERY' " +
+    "AND consumed_at IS NULL AND expires_at<=?"
+  ).bind(now, recoveryId, now).first();
+  const existing = await db.prepare(
+    "SELECT id FROM device_challenges WHERE recovery_id=? AND purpose='RECOVERY' " +
+    "AND consumed_at IS NULL AND expires_at>?"
+  ).bind(recoveryId, now).first<{ id: string }>();
+  if (existing) throw new RecoveryDeviceError("CHALLENGE_NOT_AVAILABLE");
+
   const challenge = encode(crypto.getRandomValues(new Uint8Array(32)));
   const challengeHash = await digest(challenge);
   const challengeId = crypto.randomUUID();
   const expiresAt = now + CHALLENGE_TTL;
-  const inserted = await db.prepare(
+  let inserted: { id: string } | null;
+  try {
+    inserted = await db.prepare(
     "INSERT INTO device_challenges (id,account_id,device_id,challenge_hash,purpose,created_at,expires_at,consumed_at,bootstrap_credential_id,recovery_id) " +
     "SELECT ?,?,NULL,?,'RECOVERY',?,?,NULL,NULL,? WHERE EXISTS (" +
     "SELECT 1 FROM account_recoveries r JOIN accounts a ON a.id=r.account_id " +
     "WHERE r.recovery_id=? AND r.account_id=? AND r.status='APPROVED' AND r.wait_until<=? AND a.status='ACTIVE') RETURNING id"
   ).bind(challengeId, verifiedAccountId, challengeHash, now, expiresAt,
     recoveryId, recoveryId, verifiedAccountId, now).first<{ id: string }>();
+  } catch { throw new RecoveryDeviceError("CHALLENGE_NOT_AVAILABLE"); }
   if (!inserted) throw new RecoveryDeviceError("CHALLENGE_NOT_AVAILABLE");
   return { recoveryId, challengeId, challenge, expiresAt };
 }
@@ -183,7 +196,10 @@ export async function completeRecoveryDeviceRegistration(
     if (prior.status !== "COMPLETED" || !prior.family_id || !prior.response_ciphertext || prior.expires_at <= now) {
       throw new RecoveryDeviceError("CHALLENGE_NOT_AVAILABLE");
     }
-    try { return await decryptContext<RecoveryDeviceResult>(prior as Required<typeof prior>, encryptionKey); }
+    try { return await decryptContext<RecoveryDeviceResult>({
+      id: prior.id, family_id: prior.family_id, request_digest: prior.request_digest,
+      response_ciphertext: prior.response_ciphertext, expires_at: prior.expires_at,
+    }, encryptionKey); }
     catch { throw new RecoveryDeviceError("RECOVERY_REGISTRATION_FAILED"); }
   }
 
@@ -326,7 +342,10 @@ export async function completeRecoveryDeviceRegistration(
     }>();
     if (raced && raced.request_digest !== requestDigest) throw new RecoveryDeviceError("IDEMPOTENCY_CONFLICT");
     if (raced?.status === "COMPLETED" && raced.family_id && raced.response_ciphertext && raced.expires_at > now) {
-      try { return await decryptContext<RecoveryDeviceResult>(raced as Required<typeof raced>, encryptionKey); }
+      try { return await decryptContext<RecoveryDeviceResult>({
+        id: raced.id, family_id: raced.family_id, request_digest: raced.request_digest,
+        response_ciphertext: raced.response_ciphertext, expires_at: raced.expires_at,
+      }, encryptionKey); }
       catch { throw new RecoveryDeviceError("RECOVERY_REGISTRATION_FAILED"); }
     }
     throw new RecoveryDeviceError("RECOVERY_REGISTRATION_FAILED");
