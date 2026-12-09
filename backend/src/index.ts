@@ -8,6 +8,7 @@ import { handleDeviceRegistrationRoute } from "./security/device-registration-ro
 import { handleMembershipLeaseRoute } from "./security/membership-lease-route";
 import { handleDeviceManagementRoute } from "./security/device-management-route";
 import { handleDeviceKeyRotationRoute } from "./security/device-key-rotation-route";
+import { performDiscordRecoveryAction } from "./security/discord-recovery-action";
 
 /**
  * Tik Tok Reader Membership API.
@@ -51,6 +52,7 @@ interface Env {
   DEVICE_KEY_ROTATION_ENDPOINT_ENABLED?: string;
   ACCOUNT_RECOVERY_ENDPOINT_ENABLED?: string;
   RECOVERY_CODE_ISSUANCE_ENDPOINT_ENABLED?: string;
+  ACCOUNT_RECOVERY_DISCORD_ENDPOINT_ENABLED?: string;
   RECOVERY_CODE_HMAC_CURRENT_VERSION?: string;
   RECOVERY_CODE_HMAC_KEY_V1?: string;
   RECOVERY_CODE_HMAC_KEY_V2?: string;
@@ -70,6 +72,8 @@ interface Env {
 interface OAuthTransaction {
   code_verifier_ciphertext: string;
   login_attempt_id: string | null;
+  recovery_id: string | null;
+  recovery_action: "STATUS" | "CANCEL" | null;
 }
 
 interface DiscordTokenResponse {
@@ -334,6 +338,63 @@ async function startDiscordOAuth(request: Request, env: Env): Promise<Response> 
   });
 }
 
+async function startDiscordRecoveryOAuth(request: Request, env: Env): Promise<Response> {
+  if (!oauthConfigured(env) || env.ACCOUNT_RECOVERY_DISCORD_ENDPOINT_ENABLED !== "true") {
+    return textResponse("La recuperación no está disponible en este entorno.", 404);
+  }
+  if (!await allowOAuthRequest(env, request, "discord-recovery-start", 5)) {
+    return textResponse("Demasiados intentos. Espera un minuto e inténtalo de nuevo.", 429);
+  }
+  const url = new URL(request.url);
+  const recoveryId = url.searchParams.get("recovery_id") ?? "";
+  const action = url.searchParams.get("action") ?? "";
+  if (url.searchParams.size !== 2 ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(recoveryId) ||
+      !["status", "cancel"].includes(action)) {
+    return textResponse("La solicitud de recuperación no es válida.", 400);
+  }
+  const now = Math.floor(Date.now() / 1000);
+  const recovery = await env.DB!.prepare(
+    "SELECT recovery_id FROM account_recoveries WHERE recovery_id=? " +
+    "AND status IN ('REQUESTED','IDENTITY_VERIFICATION','PENDING_WAIT','MANUAL_REVIEW','APPROVED','FROZEN')",
+  ).bind(recoveryId).first<{ recovery_id: string }>();
+  if (!recovery) return textResponse("La recuperación no está disponible.", 404);
+
+  await env.DB!.prepare(
+    "DELETE FROM oauth_transactions WHERE expires_at < ? OR (consumed_at IS NOT NULL AND consumed_at < ?)",
+  ).bind(now, now - 86400).run();
+  const state = base64Url(randomBytes(32));
+  const browserBinding = getOrCreateBrowserBinding(request);
+  const verifier = base64Url(randomBytes(32));
+  const challenge = base64Url(await sha256(verifier));
+  const encryptedVerifier = await encryptVerifier(verifier, env.DISCORD_CLIENT_SECRET!);
+  await env.DB!.prepare(
+    "INSERT INTO oauth_transactions (id,provider,state_hash,browser_binding_hash,code_verifier_ciphertext," +
+    "created_at,expires_at,consumed_at,login_attempt_id,recovery_id,recovery_action) " +
+    "VALUES (?,'DISCORD',?,?,?,?,?,NULL,NULL,?,?)",
+  ).bind(crypto.randomUUID(), await hashText(state), await hashText(browserBinding),
+    encryptedVerifier, now, now + OAUTH_TTL_SECONDS, recoveryId,
+    action.toUpperCase()).run();
+
+  const authorize = new URL(DISCORD_AUTHORIZE_URL);
+  authorize.searchParams.set("response_type", "code");
+  authorize.searchParams.set("client_id", env.DISCORD_CLIENT_ID!);
+  authorize.searchParams.set("scope", "identify");
+  authorize.searchParams.set("redirect_uri", DISCORD_REDIRECT_URI);
+  authorize.searchParams.set("state", state);
+  authorize.searchParams.set("code_challenge", challenge);
+  authorize.searchParams.set("code_challenge_method", "S256");
+  return new Response(null, {
+    status: 302,
+    headers: {
+      location: authorize.toString(),
+      "cache-control": "no-store",
+      "referrer-policy": "no-referrer",
+      "set-cookie": `${OAUTH_COOKIE}=${browserBinding}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${OAUTH_TTL_SECONDS}`,
+    },
+  });
+}
+
 async function exchangeDiscordCode(
   code: string,
   verifier: string,
@@ -416,7 +477,7 @@ async function discordOAuthCallback(request: Request, env: Env): Promise<Respons
   const stateHash = await hashText(state);
   const bindingHash = await hashText(browserBinding);
   const transaction = await env.DB!.prepare(
-    `SELECT code_verifier_ciphertext, login_attempt_id FROM oauth_transactions
+    `SELECT code_verifier_ciphertext, login_attempt_id, recovery_id, recovery_action FROM oauth_transactions
      WHERE provider = 'DISCORD' AND state_hash = ? AND browser_binding_hash = ?
        AND expires_at > ? AND consumed_at IS NULL`,
   ).bind(stateHash, bindingHash, now).first<OAuthTransaction>();
@@ -447,13 +508,28 @@ async function discordOAuthCallback(request: Request, env: Env): Promise<Respons
     accessToken = token.access_token!;
 
     const grantedScopes = new Set((token.scope ?? "").split(" "));
-    if (!grantedScopes.has("identify") || !grantedScopes.has("guilds.members.read")) {
+    if (!grantedScopes.has("identify") ||
+        (!transaction.recovery_id && !grantedScopes.has("guilds.members.read"))) {
       throw new Error("Required Discord scopes were not granted");
     }
 
     const user = await fetchDiscordJson<DiscordUser>("/users/@me", accessToken);
     if (!user.id || !/^\d{17,20}$/.test(user.id)) {
       throw new Error("Invalid Discord user identity");
+    }
+
+    if (transaction.recovery_id && transaction.recovery_action) {
+      const result = await performDiscordRecoveryAction(
+        env.DB!, transaction.recovery_id, transaction.recovery_action, user.id, now,
+      );
+      const headers = new Headers({
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "no-referrer",
+        "set-cookie": `${OAUTH_COOKIE}=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0`,
+      });
+      return new Response(JSON.stringify({ result: "verified", recovery: result }), { status: 200, headers });
     }
 
     const member = await fetchDiscordJson<DiscordGuildMember>(
@@ -525,6 +601,15 @@ export default {
         return await handleSessionRefresh(request, env, requestId);
       } catch {
         return jsonResponse(errorBody("SERVICE_UNAVAILABLE", "La renovación no está disponible temporalmente."), 503, requestId);
+      }
+    }
+
+    if (url.hostname === "tik-tok-reader-membership-staging.rxxsk8.workers.dev" &&
+        request.method === "GET" && url.pathname === "/v1/auth/discord/recovery/start") {
+      try {
+        return await startDiscordRecoveryOAuth(request, env);
+      } catch {
+        return textResponse("La recuperación no está disponible temporalmente.", 503);
       }
     }
 
