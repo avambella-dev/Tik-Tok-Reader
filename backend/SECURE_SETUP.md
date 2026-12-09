@@ -1,40 +1,64 @@
 # Preparación segura de Cloudflare y Discord
 
-Este documento prepara el alta de infraestructura. **No significa que Cloudflare o Discord ya estén conectados.** No hay IDs, dominios ni credenciales reales incorporados en el repositorio.
+Este documento registra la preparación de infraestructura. La existencia de recursos en Cloudflare no significa que el backend real esté conectado ni que Discord esté configurado.
 
 ## Estado actual
 
-- Worker: código base aislado y ruta de salud; sin despliegue confirmado.
-- D1: migración inicial lista; base de datos remota aún no identificada ni creada.
-- Durable Objects: arquitectura prevista; clases y bindings de producción aún no implementados.
+- Worker Staging creado en Cloudflare: `tik-tok-reader-membership-staging`, disponible en `https://tik-tok-reader-membership-staging.rxxsk8.workers.dev/`. En este momento sigue ejecutando el ejemplo inicial Hello World del panel.
+- D1 Staging creada: `tik-tok-reader-membership-staging`.
+- La configuración local del repositorio `wrangler.jsonc` registra el binding D1 `DB` con el ID confirmado de Staging.
+- Las migraciones todavía no se han aplicado a la base remota; no crear tablas manualmente desde el panel.
+- Durable Objects: arquitectura prevista; clases y bindings aún no implementados.
 - Discord OAuth: pendiente de crear/verificar la aplicación, el dominio y la URI de retorno.
 - Secretos: ninguno debe añadirse al repositorio, APK o historial de Git.
 
+## Recursos Staging confirmados
+
+| Recurso | Valor |
+| --- | --- |
+| Worker | `tik-tok-reader-membership-staging` |
+| Worker URL | `https://tik-tok-reader-membership-staging.rxxsk8.workers.dev/` |
+| D1 database | `tik-tok-reader-membership-staging` |
+| D1 Database ID | `55ee6e21-088d-4e6b-9c7d-0850bd3348a4` |
+| D1 binding | `DB` |
+
+El Database ID es un identificador de recurso, no un secreto. Los tokens y claves privadas nunca se registran aquí.
+
 ## Orden de preparación
 
-### 1. Identificar Cloudflare sin compartir credenciales
+### 1. Mantener Staging separado
 
-1. Entrar directamente en el panel oficial de Cloudflare: https://dash.cloudflare.com/
-2. Si ya existe una cuenta, revisar si tiene acceso a **Workers & Pages** y **D1 SQL Database**.
-3. Si no existe, crearla desde el sitio oficial.
-4. Instalar Node.js LTS en el equipo de desarrollo y, desde `backend/`, ejecutar:
-   ```sh
-   npx wrangler login
-   npx wrangler whoami
-   ```
-5. No copiar aquí tokens de API ni códigos de inicio de sesión. El inicio OAuth de Wrangler debe hacerse directamente en el navegador oficial.
+- Usar el Worker y D1 anteriores exclusivamente para pruebas.
+- No configurar recursos de producción en este archivo.
+- No conectar el pipeline LIVE ni almacenar cookies, comentarios, regalos, likes o contenido TTS en este backend.
 
-### 2. Crear primero un entorno Staging
+### 2. Configurar Wrangler
 
-- Usar un Worker separado de producción, por ejemplo `tik-tok-reader-membership-staging`.
-- Crear una base D1 separada para Staging; nunca probar migraciones sobre una base de producción.
-- Aplicar `migrations/0001_initial.sql` únicamente después de revisar el identificador y destino de la base.
-- Agregar Durable Objects cuando sus clases, migraciones de namespace y pruebas estén listas.
-- Mantener la API de negocio cerrada hasta que OAuth, autorización, firma, límites y auditoría se implementen juntos.
+- `wrangler.jsonc` es la configuración concreta de Staging para el backend.
+- `wrangler.example.jsonc` permanece como plantilla sin IDs reales.
+- Antes de desplegar el código del repositorio, verificar desde el equipo de desarrollo que Wrangler apunta al Worker y D1 de Staging:
+  ```sh
+  npx wrangler whoami
+  npx wrangler d1 list
+  npx wrangler deployments list
+  ```
+- No ejecutar todavía `wrangler deploy` ni aplicar migraciones hasta revisar el destino, el código Worker y las pruebas.
 
-La plantilla `wrangler.example.jsonc` es orientativa. No contiene IDs reales y no debe desplegarse tal cual. Cuando se conozcan el nombre del Worker y el ID de D1, se copiará a `wrangler.jsonc` y se completarán los bindings verificados.
+### 3. Migraciones D1
 
-### 3. Preparar Discord Developer Portal
+La migración inicial está en `migrations/0001_initial.sql`. Antes de aplicarla remotamente:
+1. Revisar el SQL y los cambios esperados.
+2. Confirmar que el destino es `tik-tok-reader-membership-staging`.
+3. Ejecutar primero una simulación/revisión cuando Wrangler lo permita.
+4. Aplicar la migración únicamente a Staging y verificar las tablas resultantes.
+
+No crear tablas manualmente desde el dashboard, porque se perdería la trazabilidad de migraciones.
+
+### 4. Durable Objects
+
+Agregar Durable Objects cuando sus clases, migraciones de namespace y pruebas estén implementadas. No crear bindings vacíos ni inventar IDs.
+
+### 5. Preparar Discord Developer Portal
 
 1. Entrar directamente en https://discord.com/developers/applications
 2. Comprobar si ya existe una aplicación para Tik Tok Reader; si no, crearla.
@@ -43,7 +67,7 @@ La plantilla `wrangler.example.jsonc` es orientativa. No contiene IDs reales y n
 5. Mantener Authorization Code + PKCE para el flujo Android. El Client Secret nunca se incluye en Android.
 6. Antes de habilitar el login, decidir y probar cómo se verificará el rol del usuario: lectura autorizada de membresía mediante OAuth o consulta desde el backend con un bot instalado en el servidor. No crear un bot ni solicitar permisos de servidor hasta tomar esa decisión.
 
-### 4. Inventario de configuración
+### 6. Inventario de configuración
 
 **Valores de configuración (no son contraseñas):**
 - `APP_ENV`: `staging` o `production`.
@@ -60,7 +84,7 @@ La plantilla `wrangler.example.jsonc` es orientativa. No contiene IDs reales y n
 
 Los nombres son un inventario previsto, no una orden para cargar secretos ahora. No declarar secretos como requeridos hasta que el código que los consume esté implementado y probado.
 
-### 5. Cargar secretos cuando el Worker y el código estén listos
+### 7. Cargar secretos cuando el Worker y el código estén listos
 
 Desde `backend/`, Wrangler permite cargar un secreto con:
 
@@ -77,7 +101,7 @@ npx wrangler secret put DISCORD_BOT_TOKEN
 
 **Advertencia:** `wrangler secret put` crea una nueva versión del Worker y puede desplegarla inmediatamente. Por eso no se ejecuta durante esta fase de preparación. Para desarrollo local, copiar el ejemplo a `.dev.vars`, reemplazar los valores en el equipo local y nunca compartir ni confirmar ese archivo.
 
-### 6. Controles antes de cualquier despliegue
+### 8. Controles antes de cualquier despliegue
 
 - Verificar que el entorno seleccionado sea Staging.
 - Revisar los IDs de cuenta, Worker, D1, Durable Objects, Guild y roles.
