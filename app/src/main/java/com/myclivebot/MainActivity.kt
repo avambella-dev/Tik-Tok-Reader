@@ -2371,14 +2371,14 @@ private fun BotApp(
                                 letterSpacing = .4.sp
                             )
                             Text(
-                                "TIK TOK READER  •  v0.13.22",
+                                "TIK TOK READER  •  v0.13.23",
                                 color = LocalAppThemeColors.current.muted.copy(alpha = .7f),
                                 style = MaterialTheme.typography.labelSmall,
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                 letterSpacing = 1.sp
                             )
                             var byNameVisibleChars by remember { mutableStateOf(0) }
-                            val byName = "BY A. VAMBELLA-DEV"
+                            val byName = "BY ROXI"
                             LaunchedEffect(Unit) {
                                 for (index in 1..byName.length) {
                                     byNameVisibleChars = index
