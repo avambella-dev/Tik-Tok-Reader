@@ -1520,3 +1520,48 @@ Se añadió la migración aditiva `0006_native_login_handoff.sql` y el servicio 
 - El registro del dispositivo con Android Keystore y proof-of-possession sigue siendo la siguiente fase.
 - La migración 0006 está versionada y validada localmente por CI; **no se ha aplicado a D1 remoto**.
 - No se desplegó Worker, no se modificó Android ni se tocó `main` o Producción.
+
+
+### 26.16 Integración del callback Discord y endpoints HTTP de login nativo (Staging, sin despliegue)
+
+Esta sección **actualiza el estado operativo descrito en 26.13–26.15**: el servicio de identidad y el servicio de intentos ya están conectados al Worker en el código de la rama, y existen rutas HTTP para el handoff. La implementación permanece sin desplegar.
+
+**Flujo integrado**
+1. La app envía `POST /v1/auth/native/start` con un polling secret de 256 bits y el PKCE challenge S256. El Worker crea el intento y devuelve su ID, expiración y URL de autorización del navegador. No devuelve el polling secret ni el verifier.
+2. La app abre la URL devuelta en el navegador del sistema. El endpoint Discord start valida que el intento siga PENDING y crea la transacción OAuth asociada al `login_attempt_id`; state y cookie de navegador continúan vinculados como en el OAuth existente.
+3. El callback consume la transacción OAuth una sola vez y verifica issuer, cookie, state, PKCE OAuth, scopes, Discord subject y rol requerido.
+4. Solo después de comprobar la identidad y el rol, el Worker llama `resolveOrCreateDiscordAccount` con el subject recibido directamente de Discord. La cuenta nueva recibe membresía FREE; una identidad existente resuelve la misma cuenta. El callback marca VERIFIED usando el ID de intento asociado a la transacción consumida, nunca un account ID ni provider subject enviado por Android.
+5. La app consulta `POST /v1/auth/native/status` con attempt ID y polling secret. La respuesta solo contiene el estado.
+6. La app puede cancelar mediante `POST /v1/auth/native/cancel`; el cambio de estado es terminal y el callback ya no puede verificar el intento.
+7. Para finalizar, la app envía `POST /v1/auth/native/finalize` con attempt ID, polling secret y PKCE verifier. El Worker valida S256, consume el intento atómicamente y entrega la credencial bootstrap de un solo uso, TTL 60 segundos, con `Cache-Control: no-store`.
+
+**Rutas y controles HTTP**
+- `POST /v1/auth/native/start`: 5 solicitudes/minuto/IP.
+- `POST /v1/auth/native/status`: 30 solicitudes/minuto/IP.
+- `POST /v1/auth/native/finalize`: 5 solicitudes/minuto/IP.
+- `POST /v1/auth/native/cancel`: 10 solicitudes/minuto/IP.
+- Las cuatro rutas exigen `APP_ENV=staging`, el hostname Staging exacto, DB y Discord client secret. No responden desde otros hostnames ni entornos.
+- Los cuerpos son JSON con máximo 4 KiB, UTF-8 estricto, claves exactas, sin claves duplicadas, sin escapes/backslashes y con tipos/formatos validados. No se aceptan parámetros de query en estas rutas.
+- Las respuestas HTTP incluyen `Cache-Control: no-store`, `nosniff`, `no-referrer`, `cross-origin-resource-policy: same-origin` y request ID.
+- Los rate limits usan buckets seudonimizados en `oauth_rate_limits`; si falla la comprobación o persistencia del límite, la ruta falla cerrada.
+- El callback nunca devuelve ni persiste tokens Discord. Revoca el access token al terminar cuando Discord permite la operación.
+- Los errores del callback y de las rutas no incluyen provider subject, account ID, polling secret, PKCE verifier ni credencial bootstrap en mensajes/logs.
+
+**Pruebas de integración Worker**
+- Se invocó el entrypoint real `worker.fetch(request, env)` con SQLite en memoria y las seis migraciones del repositorio.
+- Discord se simuló mediante respuestas controladas de token exchange, `/users/@me`, consulta del miembro/rol y revocación; esto prueba la integración del Worker y no sustituye una prueba real contra Discord.
+- El flujo exitoso cubre creación de intento, OAuth start, cookie de navegador, callback, rol válido, creación única de cuenta/identidad/membresía FREE, polling VERIFIED, finalización PKCE y emisión bootstrap.
+- La prueba negativa confirma que un rol incorrecto no crea cuenta ni verifica el intento.
+- Se comprueba que el callback OAuth consumido no se puede reproducir y que el access token Discord no aparece en D1 ni en la respuesta final.
+- Las pruebas de rutas cubren host/entorno incorrectos, validación estricta de JSON, rate limit, polling secret incorrecto, cancelación y consumo único.
+
+**CI backend verificada**
+- Run `48248526748`, commit `609ef59641f5da735fb739e46e9d90370150915c`: TypeScript strict SUCCESS; **114/114 pruebas SUCCESS**; validador SUCCESS con seis migraciones y 34 tablas requeridas.
+- Esta ejecución incluye pruebas de SQLite e integración del Worker con Discord simulado. No es una prueba contra Cloudflare D1 remoto, Discord real ni un Worker desplegado.
+
+**Pendiente antes de habilitar autenticación completa**
+- El endpoint de consumo bootstrap ligado al registro del dispositivo todavía no está implementado.
+- El registro de dispositivo debe exigir clave pública Android Keystore y proof-of-possession, consumir bootstrap atómicamente, crear la primera sesión y solo después permitir la emisión de Membership Lease.
+- No hay sesión TTR ni Membership Lease emitidos por este flujo todavía.
+- La migración `0006_native_login_handoff.sql` solo está versionada y validada por CI; **no se aplicó a D1 remoto**.
+- No se desplegó Worker, no se modificó Android, no se tocó `main` ni Producción.
