@@ -211,6 +211,11 @@ CREATE TABLE IF NOT EXISTS admin_role_assignments (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_one_active_admin_role
   ON admin_role_assignments(account_id, role) WHERE revoked_at IS NULL;
 
+-- Exactly one active OWNER identity is allowed at a time.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_single_active_owner
+  ON admin_role_assignments(role)
+  WHERE role = 'OWNER' AND revoked_at IS NULL;
+
 CREATE TABLE IF NOT EXISTS admin_action_approvals (
   id TEXT PRIMARY KEY NOT NULL,
   action_digest TEXT NOT NULL,
