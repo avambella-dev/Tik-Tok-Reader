@@ -166,3 +166,10 @@ La migración 0009_device_key_rotation_atomicity.sql registra la operación y pe
 **Mantener DEVICE_KEY_ROTATION_ENDPOINT_ENABLED desactivado.** No aplicar la migración 0009 a D1 remoto ni desplegar el Worker sin autorización expresa. Antes de habilitar el flujo, integrar Android Keystore para generar y persistir K2 antes de enviar la solicitud, y verificar reintentos y pérdida de conectividad en un cliente real.
 
 CI backend verificada: run 48256467405, commit 684c892af169351eeed21cd35eb6b3eb2b307f53; TypeScript strict SUCCESS, 144/144 pruebas SUCCESS, 9 migraciones y 35 tablas requeridas validadas. Esta validación utiliza SQLite efímero; no representa un despliegue ni una prueba contra D1 remoto.
+
+
+### 13. Integridad de recuperación de cuentas (solo esquema)
+
+La migración `0010_recovery_lifecycle_integrity.sql` añade historial append-only de estados de recuperación, transiciones permitidas, protección de la espera mínima de 24 horas y versión del verificador HMAC de códigos. Es una modificación de esquema local al repositorio: **no aplicar 0010 a D1 remoto sin autorización expresa**.
+
+La migración no implementa endpoints ni notificaciones. Mantener cualquier futura ruta de recuperación cerrada hasta que el servicio compruebe identidad Discord ya vinculada/código TTR, aplique la espera con reloj del servidor, suspenda el dispositivo perdido y revoque sesiones/leases de forma atómica, y pase pruebas de cancelación/finalización concurrentes. Los 10 códigos de recuperación se mostrarán una sola vez y nunca se registrarán en claro.
