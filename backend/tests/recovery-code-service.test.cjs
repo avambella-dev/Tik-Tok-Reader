@@ -85,7 +85,7 @@ test("issues exactly ten 128-bit codes and stores only versioned HMAC verifiers"
   assert.equal(issued.issuedAt, 200);
   assert.equal(new Set(issued.codes).size, 10);
   for (const code of issued.codes) {
-    assert.match(code, /^TTR-(?:[0-9A-HJKMNP-TV-Z]{5}-){4}[0-9A-HJKMNP-TV-Z]$/);
+    assert.match(code, /^TTR-(?:[0-9A-HJKMNP-TV-Z]{5}-){5}[0-9A-HJKMNP-TV-Z]$/);
   }
 
   const rows = sqlite.prepare(
