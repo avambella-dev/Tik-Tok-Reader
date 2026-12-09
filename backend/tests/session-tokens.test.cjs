@@ -45,6 +45,14 @@ test("never extends idle expiry beyond the absolute session deadline", () => {
   assert.equal(expiry.absoluteExpiresAt, absolute);
 });
 
+test("rejects an absolute deadline beyond 90 days", () => {
+  const now = 1_800_000_000;
+  assert.throws(
+    () => calculateSessionExpiry(now, now + SESSION_ABSOLUTE_TTL_SECONDS + 1),
+    /90-day policy/,
+  );
+});
+
 test("rejects malformed presented token formats", async () => {
   await assert.rejects(hashPresentedSessionToken("not-a-session-token"));
   await assert.rejects(hashPresentedSessionToken("A".repeat(42)));
