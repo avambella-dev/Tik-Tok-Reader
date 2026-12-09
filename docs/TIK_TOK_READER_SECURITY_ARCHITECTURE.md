@@ -410,7 +410,7 @@ La tabla de recuperación objetivo incluye `recovery_id`, `account_id`, `request
 **Implementado y validado localmente por CI:**
 - Migración 0010: eventos de recuperación append-only, transiciones permitidas, inmutabilidad del dispositivo perdido y de la fecha de espera, y versión del verificador HMAC.
 - Servicio interno de códigos: genera diez códigos de 128 bits, guarda solo HMAC-SHA-256 versionado, consume cada código una vez y la regeneración invalida los anteriores no usados.
-- Servicio interno de inicio: requiere cuenta y dispositivo activos e identidad ya verificada por el llamador; suspende el dispositivo perdido, revoca su clave, sesiones y leases, registra auditoría y encola notificaciones.
+- Servicios internos de inicio y cancelación: iniciar requiere cuenta y dispositivo activos e identidad ya verificada por el llamador; suspende el dispositivo perdido, revoca su clave, sesiones y leases, registra auditoría y encola notificaciones. Cancelar requiere la cuenta reautenticada, deja evidencia y nunca reactiva el dispositivo perdido ni sus credenciales.
 - Riesgo LOW/MEDIUM entra en espera; HIGH pasa a revisión manual; CRITICAL se congela. Todos conservan el mínimo de 24 horas.
 
 **Pendiente antes de considerar funcional la recuperación:**
@@ -418,7 +418,7 @@ La tabla de recuperación objetivo incluye `recovery_id`, `account_id`, `request
 - Rate limit de intentos fallidos por cuenta/IP/dispositivo.
 - Rutas autenticadas para iniciar, consultar y cancelar; todavía no hay endpoints públicos de recuperación.
 - Entrega real de notificaciones; por ahora solo se crea la cola interna.
-- Integrar registro del nuevo dispositivo como `PENDING_RECOVERY`, cancelación segura y finalización atómica después de la espera.
+- Integrar el registro del nuevo dispositivo como `PENDING_RECOVERY` y la finalización atómica después de la espera.
 - Pruebas de concurrencia entre cancelación/finalización, expiración del plazo, rollback y recuperación con Discord/código.
 
 **Límite operativo:** CI usa SQLite efímero. No se ha aplicado la migración 0010 a D1 remoto, no se ha desplegado el Worker, no se han habilitado endpoints y no se han modificado `main` ni Android.
