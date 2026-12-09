@@ -297,6 +297,11 @@ No devolver stack traces, SQL, nombres de secretos, hashes internos, tokens, có
 - El reintento idéntico dentro de 2 minutos recupera exactamente la respuesta cifrada original, pero solo mientras cuenta, dispositivo y familia continúen activos.
 - Reutilizar un refresh consumido con otra clave idempotente revoca exclusivamente la familia y registra un incidente HIGH y un evento de auditoría.
 - El módulo de rotación se mantiene separado de las rutas públicas hasta integrar la firma del dispositivo, nonce de un solo uso, validación central de sesión y contrato HTTP; no debe habilitarse antes de esa integración.
+- La verificación de solicitudes firmadas obtiene la clave pública exclusivamente de `device_key_history` con estado `ACTIVE`, unida a un dispositivo y cuenta activos; nunca acepta una clave pública proporcionada por el cliente como autoridad.
+- La firma se valida sobre el método, ruta/query exactos, hash del cuerpo sin transformar, timestamp, nonce, Request ID y Device ID.
+- Solo después de validar la firma se reserva de forma atómica el nonce y Request ID en `used_nonces`; los índices únicos por dispositivo impiden la repetición entre instancias Worker.
+- Si D1 no está disponible, la operación protegida falla cerrada; una verificación criptográfica válida sin reserva de nonce no autoriza la ejecución.
+- El helper `authenticateSignedDeviceRequest` implementa esta secuencia, pero aún no expone ni habilita rutas públicas.
 - La actualización de consumo y creación del sucesor debe ser atómica/condicional. No se acepta una secuencia donde dos renovaciones concurrentes creen dos sucesores válidos.
 
 ### 7.4 Cierre y revocación
