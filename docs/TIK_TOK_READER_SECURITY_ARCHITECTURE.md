@@ -1638,3 +1638,50 @@ Esta etapa implementa el consumo de la credencial bootstrap y el registro inicia
 - No se ha integrado Android Keystore ni generado allí la clave privada no exportable; tampoco se ha probado Play Integrity ni atestación hardware.
 - No existe todavía emisión/renovación/verificación de Membership Lease conectada a esta primera sesión.
 - Por tanto, el flujo está implementado y validado en CI local, pero **no está listo para pruebas de usuarios ni habilitado en Staging remoto** hasta revisar la configuración real, aplicar migración y desplegar con autorización, e integrar el cliente Android.
+
+
+### 26.19 Emisión de Membership Lease ES256 (implementación en código, sin claves operativas)
+
+Se implementó el contrato de emisión de leases y la ruta HTTP de Staging. **La ruta no está desplegada y todavía no puede emitir leases en el Worker remoto**, porque no se han generado/configurado las claves operativas ni se ha aplicado la migración 0008 a D1 remoto.
+
+**Endpoint y autenticación**
+- `POST /v1/membership/lease`, solo en el hostname exacto Staging y `APP_ENV=staging`.
+- Body exacto `{}`; requiere `Authorization: Bearer <access token>` más encabezados de solicitud firmada del dispositivo.
+- Verifica ECDSA P-256 con la clave activa registrada en D1, timestamp ±120 s, nonce/request ID de un solo uso y rate limit de **6 solicitudes por minuto y dispositivo**.
+- El access token debe ser válido y pertenecer al mismo dispositivo que firmó la solicitud. Si la cuenta, dispositivo, clave o familia de sesión están revocados, no emite lease.
+
+**Resolución de membresía y permisos**
+- La fuente de verdad es D1; el cliente no envía ni elige el plan.
+- Solo se consideran membresías ACTIVE dentro de su ventana de validez. Precedencia cuando existen varias: FULL, GUEST, CUSTOM y FREE.
+- GUEST requiere relación ACTIVE con un anfitrión que conserve membresía FULL ACTIVE. La expiración del lease queda limitada también por la vigencia FULL del anfitrión.
+- CUSTOM parte de los permisos FREE y aplica únicamente los valores booleanos explícitos de `membership_permissions` para la versión de política activa. Los permisos desconocidos se ignoran.
+- ADMIN no se convierte en membresía ni se incluye como privilegio offline en el lease.
+- El catálogo canónico tiene digest `_b9H68pVqQq5C83Y0NYlpv-vkfOqBI4ep9-goGja8U8`; la migración 0008 siembra policy version 1. El servicio falla cerrado si el digest de D1 no coincide con el catálogo del código.
+
+**Contrato firmado**
+- JWS compacto con header `alg=ES256`, `typ=JWT` y `kid`; ECDSA P-256/SHA-256, firma Base64URL IEEE-P1363 de 64 bytes.
+- Claims: issuer, subject TTR, device ID, thumbprint de la clave del dispositivo, plan, permisos, issuedAt, expiresAt, absoluteSessionExpiresAt, policyVersion, leaseId y signingKeyId.
+- Duración máxima 24 horas, adicionalmente limitada por expiración idle y absoluta de la sesión, vigencia de membresía, vigencia FULL del anfitrión GUEST y vigencia del signing key.
+- Antes de emitir, el backend verifica que la clave privada Worker corresponde a la clave pública del registro: firma el JWS y verifica la firma resultante con esa clave pública.
+- Se persiste únicamente el digest del JWS en `lease_issuance_records`, ligado a cuenta, dispositivo, sesión, membresía, policy version, signing key y thumbprint. No se guarda el lease en claro.
+
+**Confianza y rotación de claves**
+- Root signing key P-256 permanece offline. Su clave pública se configura como `LEASE_ROOT_PUBLIC_KEY_JWK` y se incorporará como raíz de confianza en Android.
+- El Worker utiliza `LEASE_SIGNING_PRIVATE_KEY_PEM` (PKCS#8 PEM) y `LEASE_SIGNING_KEY_ID`. La clave privada raíz no se carga en Worker, GitHub Actions ni APK.
+- El registro `signing_key_registry` contiene solo clave pública, environment, kid, algoritmo ES256, estado, vigencia y root signature.
+- Root signature cubre el array JSON canónico `["TikTokReader signing key registry v1", environment, kid, "ES256", canonicalPublicJwkJson, valid_from, valid_until]`; se verifica como ECDSA P-256/SHA-256 P1363.
+- Solo una clave ACTIVE por environment. Metadatos públicos son inmutables; estados solo avanzan ACTIVE → RETIRING → REVOKED (ACTIVE también puede pasar directamente a REVOKED). No se permite reactivar una clave retirada/revocada.
+- Los permisos CUSTOM solo se pueden insertar con policy version ACTIVE y actualizar al crear una versión superior ACTIVE; no se permite borrar el historial de permisos.
+- La migración 0008 incorpora triggers que verifican en el momento de insertar el lease: cuenta/dispositivo/clave/sesión activos, expiraciones, membresía vigente, relación FULL del anfitrión GUEST, policy version activa y signing key activa del environment correcto. Los registros de emisión son inmutables y no se borran.
+
+**Pruebas y CI**
+- Pruebas SQLite cubren digest canónico, JWS ES256 verificable, binding cuenta/dispositivo/clave/sesión, permisos FREE/FULL/GUEST/CUSTOM, expiración de membresía y anfitrión, límites idle/absoluto, root signature inválida, private/public mismatch, thumbprint incorrecto, endpoint Worker autenticado y restricciones de inmutabilidad/rotación.
+- **CI backend verificada:** run `48252906736`, commit `7ecab2f3b1bb6e260c777fca9f674f1b799a33de`: TypeScript strict SUCCESS; **134/134 pruebas SUCCESS**; validador SQLite SUCCESS con **8 migraciones y 35 tablas requeridas**.
+- Las pruebas usan SQLite efímero y claves P-256 generadas solo para tests. No son pruebas con claves operativas, Cloudflare D1 remoto ni Worker desplegado.
+
+**Pendientes antes de pruebas con usuarios**
+- Generar offline la raíz de confianza y la clave operativa de Staging; insertar en D1 remoto el registro público firmado por la raíz; cargar solo la clave privada operativa en Cloudflare Worker Secrets y configurar los valores públicos correspondientes.
+- Aplicar la migración 0008 a D1 Staging y desplegar el Worker únicamente con autorización expresa.
+- Implementar distribución/actualización del registro público de claves y verificación ES256 en Android, incluyendo binding del thumbprint y anti-rollback de policy version.
+- Integrar Android Keystore no exportable, almacenamiento seguro del lease y comportamiento online/offline. No se modificó Android en esta fase.
+- No se ha emitido un lease real ni se ha habilitado el endpoint remoto. Membership Lease sigue siendo código validado por CI, no una función operativa disponible para usuarios.
