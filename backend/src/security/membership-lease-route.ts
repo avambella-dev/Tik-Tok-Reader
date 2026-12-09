@@ -142,8 +142,7 @@ export async function handleMembershipLeaseRoute(
     if (!bearer) return fail("INVALID_SESSION", "La sesión no es válida.", 401, requestId);
     const authenticated = await authenticateAccessToken(env.DB, bearer[1]);
     if (authenticated.authenticated === false ||
-        authenticated.deviceId !== deviceAuth.value.deviceId ||
-        authenticated.accountId !== deviceAuth.value.accountId) {
+        authenticated.deviceId !== deviceAuth.value.deviceId) {
       return fail("INVALID_SESSION", "La sesión no corresponde a este dispositivo.", 401, requestId);
     }
 
