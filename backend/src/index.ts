@@ -355,8 +355,7 @@ async function startDiscordRecoveryOAuth(request: Request, env: Env): Promise<Re
   }
   const now = Math.floor(Date.now() / 1000);
   const recovery = await env.DB!.prepare(
-    "SELECT recovery_id FROM account_recoveries WHERE recovery_id=? " +
-    "AND status IN ('REQUESTED','IDENTITY_VERIFICATION','PENDING_WAIT','MANUAL_REVIEW','APPROVED','FROZEN')",
+    "SELECT recovery_id FROM account_recoveries WHERE recovery_id=?",
   ).bind(recoveryId).first<{ recovery_id: string }>();
   if (!recovery) return textResponse("La recuperación no está disponible.", 404);
 
