@@ -21,6 +21,7 @@ function makeDb(initialRefresh) {
     sessions: new Map(),
     requests: new Map(),
     incidents: [],
+    incidentDedupeKeys: new Set(),
     audits: [],
   };
   state.sessions.set("session-0", {
@@ -119,7 +120,8 @@ function makeDb(initialRefresh) {
         } else if (q.includes("UPDATE auth_sessions") && q.includes("COALESCE(revoked_at")) {
           for (const s of state.sessions.values()) if (s.family_id === v[1]) s.revoked_at ??= v[0];
         } else if (q.includes("INSERT INTO security_incidents")) {
-          state.incidents.push(v[0]);
+          if (state.incidentDedupeKeys.has(v[1])) changes = 0;
+          else { state.incidentDedupeKeys.add(v[1]); state.incidents.push(v[0]); }
         } else if (q.includes("INSERT INTO audit_events")) {
           state.audits.push(v[0]);
         } else if (q.includes("SET status = 'FAILED'")) {
@@ -187,6 +189,7 @@ test("concurrent use of one refresh token with different keys cannot create two 
   assert.ok([left, right].some(result => !result.ok && result.reason === "REPLAY_DETECTED"));
   assert.equal(db.state.family.revoked_at, now);
   assert.ok([...db.state.sessions.values()].every(session => session.revoked_at === now));
+  assert.equal(db.state.incidents.length, 1);
 });
 
 test("rejects refresh when the account or device is no longer active", async () => {
