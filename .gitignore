@@ -6,3 +6,10 @@ local.properties
 *.iml
 piper-kotlin/
 app/src/main/assets/espeak-ng-data/
+
+# Local signing material and generated key registry artifacts
+backend/secure-output/
+backend/**/secure-output/
+**/*private*.pem
+**/*root-private*.pem
+**/*signing-private*.pem
