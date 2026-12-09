@@ -25,6 +25,51 @@ export const PERMISSIONS = [
 export type Permission = (typeof PERMISSIONS)[number];
 export type PermissionSet = Readonly<Record<Permission, boolean>>;
 
+/** Canonical catalog hashed into membership_policy_versions.policy_digest. */
+export const ACCESS_POLICY_CANONICAL_JSON = JSON.stringify({
+  schema: "ttr-access-policy-v1",
+  plans: {
+    FREE: {
+      "live.connect": true,
+      "live.read_comments": true,
+      "tts.piper": true,
+      "tts.edge": true,
+      "tts.external": false,
+      "panel.statistics": true,
+      "history.view": false,
+      "dj_music.use": false,
+      "automations.use": false,
+      "invitations.manage": false,
+    },
+    FULL: {
+      "live.connect": true,
+      "live.read_comments": true,
+      "tts.piper": true,
+      "tts.edge": true,
+      "tts.external": true,
+      "panel.statistics": true,
+      "history.view": true,
+      "dj_music.use": true,
+      "automations.use": true,
+      "invitations.manage": true,
+    },
+    GUEST: {
+      "live.connect": true,
+      "live.read_comments": true,
+      "tts.piper": true,
+      "tts.edge": true,
+      "tts.external": true,
+      "panel.statistics": true,
+      "history.view": true,
+      "dj_music.use": true,
+      "automations.use": true,
+      "invitations.manage": false,
+    },
+  },
+  CUSTOM: { base: "FREE", permissions_source: "membership_permissions" },
+});
+export const ACCESS_POLICY_DIGEST = "_b9H68pVqQq5C83Y0NYlpv-vkfOqBI4ep9-goGja8U8";
+
 const FREE_PERMISSIONS: PermissionSet = Object.freeze({
   "live.connect": true,
   "live.read_comments": true,
