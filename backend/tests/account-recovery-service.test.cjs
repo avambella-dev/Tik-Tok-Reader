@@ -291,15 +291,15 @@ test("recovery approval requires active OWNER/SECURITY_ADMIN and the full 24-hou
   const { sqlite, database } = createDatabase();
   seedAccountAndDevice(sqlite);
   sqlite.prepare(
-    `INSERT INTO admin_role_assignments
-      (id, account_id, role, assigned_by_account_id, assigned_at, revoked_at, reason_code)
-     VALUES ('admin-role-1', ?, 'SECURITY_ADMIN', NULL, 100, NULL, 'TEST_SETUP')`,
-  ).run("security-reviewer");
-  sqlite.prepare(
     `INSERT INTO accounts
       (id, ttr_id, public_alias, searchable, status, created_at, updated_at)
      VALUES ('security-reviewer', 'TTRADMIN001', 'Security Reviewer', 0, 'ACTIVE', 100, 100)`,
   ).run();
+  sqlite.prepare(
+    `INSERT INTO admin_role_assignments
+      (id, account_id, role, assigned_by_account_id, assigned_at, revoked_at, reason_code)
+     VALUES ('admin-role-1', ?, 'SECURITY_ADMIN', NULL, 100, NULL, 'TEST_SETUP')`,
+  ).run("security-reviewer");
 
   const requestedAt = 1_800_000_600;
   const started = await startAccountRecovery(database, input({ riskLevel: "HIGH" }), requestedAt);
