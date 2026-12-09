@@ -390,3 +390,54 @@ test("Worker membership lease endpoint stays closed on non-Staging hosts and mal
   ), env);
   assert.equal(malformed.status, 400);
 });
+
+
+test("policy and signing registry metadata are immutable with monotonic key retirement", async t => {
+  const db = createDb(); t.after(() => db.close());
+  const accountId = await seedAccount(db, "immut");
+  const membershipId = await seedMembership(db, accountId, "CUSTOM");
+  db.sqlite.prepare(
+    "INSERT INTO membership_permissions (membership_id,permission_key,enabled,policy_version,updated_at) VALUES (?,?,?,?,?)"
+  ).run(membershipId, "history.view", 1, 1, NOW);
+  const signing = await seedSigningKeys(db);
+
+  assert.throws(
+    () => db.sqlite.prepare("UPDATE membership_policy_versions SET policy_digest=? WHERE policy_version=1")
+      .run("tampered-policy-digest"),
+    /membership_policy_immutable/,
+  );
+  assert.throws(
+    () => db.sqlite.prepare("UPDATE signing_key_registry SET public_jwk=? WHERE kid=?")
+      .run("{}", signing.kid),
+    /signing_key_immutable/,
+  );
+  assert.throws(
+    () => db.sqlite.prepare("UPDATE membership_permissions SET enabled=0 WHERE membership_id=?")
+      .run(membershipId),
+    /membership_permission_requires_new_policy_version/,
+  );
+  assert.throws(
+    () => db.sqlite.prepare("DELETE FROM membership_permissions WHERE membership_id=?")
+      .run(membershipId),
+    /membership_permission_history_immutable/,
+  );
+
+  db.sqlite.prepare("UPDATE membership_policy_versions SET status='RETIRED' WHERE policy_version=1").run();
+  db.sqlite.prepare(
+    "INSERT INTO membership_policy_versions (policy_version,policy_digest,status,created_at,activated_at,retired_at) " +
+    "VALUES (2,'policy-version-two-digest','ACTIVE',?, ?,NULL)"
+  ).run(NOW, NOW);
+  db.sqlite.prepare(
+    "UPDATE membership_permissions SET enabled=0,policy_version=2,updated_at=? WHERE membership_id=? AND permission_key='history.view'"
+  ).run(NOW + 1, membershipId);
+  assert.equal(db.sqlite.prepare(
+    "SELECT policy_version,enabled FROM membership_permissions WHERE membership_id=? AND permission_key='history.view'"
+  ).get(membershipId).policy_version, 2);
+
+  db.sqlite.prepare("UPDATE signing_key_registry SET status='RETIRING' WHERE kid=?").run(signing.kid);
+  assert.throws(
+    () => db.sqlite.prepare("UPDATE signing_key_registry SET status='ACTIVE' WHERE kid=?").run(signing.kid),
+    /invalid_signing_key_transition/,
+  );
+  db.sqlite.prepare("UPDATE signing_key_registry SET status='REVOKED',revoked_at=? WHERE kid=?").run(NOW + 1, signing.kid);
+});
