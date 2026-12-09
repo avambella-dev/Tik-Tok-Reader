@@ -480,7 +480,7 @@ class TikTokLiveConnector(
                     when (payloadMessage.long(4)) {
                         1L -> if (isSessionActive(sessionId)) {
                             val event = LiveEvent(LiveEventType.FOLLOW, userName, userId = userId, isFollower = follower)
-                            recordStatsEventOnce(statsDeduplicationKey(deduplicationKey, type, rawPayload), event)
+                            recordStatsEventOnce(statsEventDeduplicationKey(deduplicationKey, type, rawPayload), event)
                             retryEvent = deliverEvent(event) == CommentHandlingResult.RETRY
                         }
                         3L -> if (isSessionActive(sessionId)) {
@@ -533,7 +533,7 @@ class TikTokLiveConnector(
                         giftDiamondValue = gift?.long(12)?.coerceAtLeast(0L) ?: 0L
                     )
                     if (isSessionActive(sessionId)) {
-                        recordStatsEventOnce(deduplicationKey, event)
+                        recordStatsEventOnce(statsEventDeduplicationKey(deduplicationKey, type, rawPayload), event)
                         retryEvent = deliverEvent(event) == CommentHandlingResult.RETRY
                     }
                 }
@@ -545,13 +545,6 @@ class TikTokLiveConnector(
             else if (deduplicationKey.isNotBlank()) rememberMessage(deduplicationKey)
         }
         return shouldAcknowledge
-    }
-
-    private fun statsDeduplicationKey(messageKey: String, type: String, payload: ByteArray): String {
-        if (messageKey.isNotBlank()) return messageKey
-        val digest = MessageDigest.getInstance("SHA-256").digest(payload)
-            .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
-        return "$type:$digest"
     }
 
     private fun recordStatsEventOnce(messageKey: String, event: LiveEvent) {
@@ -802,6 +795,15 @@ private fun readProtoVarint(bytes: ByteArray, start: Int): Pair<Long, Int> {
     throw IOException("Invalid or truncated protobuf varint")
 }
 
+
+
+/** Stable fallback for stats events when TikTok omits its transport message ID. */
+internal fun statsEventDeduplicationKey(messageKey: String, type: String, payload: ByteArray): String {
+    if (messageKey.isNotBlank()) return messageKey
+    val digest = MessageDigest.getInstance("SHA-256").digest(payload)
+        .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+    return "$type:$digest"
+}
 
 /** Stable per-message identity: the transport ID alone can collide across distinct payloads. */
 internal fun webcastMessageDeduplicationKey(messageId: Long, type: String, payload: ByteArray): String {
