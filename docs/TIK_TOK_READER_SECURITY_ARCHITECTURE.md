@@ -1298,3 +1298,20 @@ Se añadió `backend/tests/refresh-rotation-sqlite.test.cjs`. Esta prueba aplica
 **CI del commit `d95977a3d448bd1c1f5481a1d13aa939e9622d08`:** TypeScript strict SUCCESS; 75/75 pruebas SUCCESS; las cinco migraciones y 32 tablas requeridas validadas. Las cuatro pruebas SQLite nuevas aparecen aprobadas en el log de CI.
 
 **Límite de esta verificación:** es una prueba de integración contra SQLite local usando el esquema real y el adaptador transaccional de prueba; no equivale a una prueba contra Cloudflare D1 remoto ni contra un Worker desplegado. No se ejecutó ninguna migración remota ni despliegue.
+
+
+### 26.10 Prueba end-to-end del endpoint firmado
+
+Se amplió `refresh-rotation-sqlite.test.cjs` para ejecutar `handleSessionRefresh` contra SQLite migrado, generando una identidad ECDSA P-256 real para el dispositivo de prueba.
+
+La prueba recorre el contrato completo:
+- Firma del cuerpo raw, método, ruta, timestamp, nonce, request ID y device ID.
+- Recuperación de la clave pública registrada desde D1/SQLite; el cliente no proporciona la clave de verificación.
+- Reserva del nonce y request ID; rate limit por dispositivo.
+- Rotación real de la sesión y respuesta HTTP 200 con `Cache-Control: no-store`.
+- Reintento con el mismo cuerpo y clave de idempotencia, pero nueva firma/nonce/request ID: respuesta idéntica marcada como replay idempotente.
+- Reutilización del refresh anterior con clave idempotente diferente: HTTP 401, revocación de familia e incidente único.
+
+**CI del commit `fc3ffa9d8d0db4f890d5670894ee4729210c4af9`:** TypeScript strict SUCCESS, 76/76 pruebas SUCCESS y validación de las cinco migraciones/32 tablas SUCCESS.
+
+La prueba demuestra el flujo de handler + servicios + SQLite, pero no ejecuta el Worker en Cloudflare ni sustituye una prueba de integración en D1 remoto. El feature flag sigue desactivado y no se ha desplegado el endpoint.
