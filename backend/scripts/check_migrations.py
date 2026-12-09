@@ -54,6 +54,8 @@ required = {
     "provider_events",
     "oauth_transactions",
     "oauth_rate_limits",
+    "native_login_attempts",
+    "native_bootstrap_credentials",
     "audit_events",
     "admin_role_assignments",
     "admin_action_approvals",
