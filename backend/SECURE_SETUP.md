@@ -393,9 +393,10 @@ Controles obligatorios de la ruta:
 
 - Firma ECDSA P-256 sobre método, ruta, cuerpo vacío, timestamp, nonce, request ID y device ID; la clave pública se obtiene del registro activo en D1.
 - Reserva anti-replay de nonce/request ID antes de ejecutar la operación.
-- Access token vigente y no revocado; su sesión debe pertenecer al mismo dispositivo autenticado por firma.
+- Access token vigente y no revocado; su sesión debe pertenecer al mismo dispositivo autenticado por firma y haber sido creada en los últimos cinco minutos (reautenticación reciente mediante el flujo de inicio de sesión).
 - Rate limit por dispositivo (3/minuto), cuenta (2/24 horas) e IP (5/minuto). Los identificadores de buckets se derivan mediante HMAC con `DEVICE_RATE_LIMIT_PEPPER`.
 - Key ring HMAC versionado de 32 bytes. D1 conserva únicamente verificadores HMAC; el lote anterior de códigos no usados se invalida atómicamente al regenerar.
+- La emisión se bloquea si la cuenta tiene una recuperación activa. La regeneración invalida el lote anterior y no permite dos lotes válidos simultáneos.
 - La respuesta contiene exactamente diez códigos y utiliza `Cache-Control: no-store` y `Pragma: no-cache`. El servidor no ofrece una ruta para volver a consultar el texto claro. La aplicación debe mostrarlos una sola vez y pedir al titular que los guarde de forma segura.
 - El cuerpo HTTP debe estar vacío. La autenticación usa `Authorization: Bearer` y los encabezados firmados `x-ttr-device-id`, `x-ttr-timestamp`, `x-ttr-nonce`, `x-ttr-request-id` y `x-ttr-signature`.
 
