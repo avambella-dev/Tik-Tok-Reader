@@ -111,8 +111,13 @@ function base64Url(bytes: Uint8Array): string {
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 }
 
+function asArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+}
+
 async function sha256(value: string): Promise<Uint8Array> {
-  return new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
+  const encoded = new TextEncoder().encode(value);
+  return new Uint8Array(await crypto.subtle.digest("SHA-256", asArrayBuffer(encoded)));
 }
 
 async function hashText(value: string): Promise<string> {
@@ -121,10 +126,10 @@ async function hashText(value: string): Promise<string> {
 
 async function encryptVerifier(verifier: string, secret: string): Promise<string> {
   const keyMaterial = await sha256(`TikTokReader Discord OAuth transaction v1:${secret}`);
-  const key = await crypto.subtle.importKey("raw", keyMaterial, "AES-GCM", false, ["encrypt"]);
+  const key = await crypto.subtle.importKey("raw", asArrayBuffer(keyMaterial), "AES-GCM", false, ["encrypt"]);
   const iv = randomBytes(12);
   const ciphertext = new Uint8Array(
-    await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(verifier)),
+    await crypto.subtle.encrypt({ name: "AES-GCM", iv: asArrayBuffer(iv) }, key, asArrayBuffer(new TextEncoder().encode(verifier))),
   );
   return `${base64Url(iv)}.${base64Url(ciphertext)}`;
 }
@@ -138,11 +143,11 @@ async function decryptVerifier(value: string, secret: string): Promise<string> {
     return Uint8Array.from(binary, (char) => char.charCodeAt(0));
   };
   const keyMaterial = await sha256(`TikTokReader Discord OAuth transaction v1:${secret}`);
-  const key = await crypto.subtle.importKey("raw", keyMaterial, "AES-GCM", false, ["decrypt"]);
+  const key = await crypto.subtle.importKey("raw", asArrayBuffer(keyMaterial), "AES-GCM", false, ["decrypt"]);
   const plaintext = await crypto.subtle.decrypt(
-    { name: "AES-GCM", iv: decode(ivPart) },
+    { name: "AES-GCM", iv: asArrayBuffer(decode(ivPart)) },
     key,
-    decode(cipherPart),
+    asArrayBuffer(decode(cipherPart)),
   );
   return new TextDecoder().decode(plaintext);
 }
