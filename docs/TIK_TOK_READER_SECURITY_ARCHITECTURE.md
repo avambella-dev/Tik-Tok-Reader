@@ -291,6 +291,12 @@ No devolver stack traces, SQL, nombres de secretos, hashes internos, tokens, có
 - Mismo token anterior + misma clave idempotente en ventana válida: devolver el resultado original, sin crear una generación nueva.
 - Token anterior ya consumido + clave idempotente distinta: tratar como replay confirmado/probable y revocar solo la familia afectada; registrar incidente.
 - No revocar automáticamente todas las sesiones de la cuenta salvo que la investigación indique compromiso más amplio.
+- La respuesta idempotente de rotación se cifra en reposo con AES-256-GCM; D1 almacena únicamente el ciphertext, nunca access/refresh tokens en claro.
+- La clave `SESSION_IDEMPOTENCY_ENCRYPTION_KEY` es independiente de OAuth y de las claves de firma Lease; se suministra como Worker Secret, con 32 bytes aleatorios codificados Base64URL.
+- El contexto autenticado adicional del cifrado vincula familia, solicitud de rotación, digest de solicitud y vencimiento; cada cifrado usa un IV aleatorio de 96 bits.
+- El reintento idéntico dentro de 2 minutos recupera exactamente la respuesta cifrada original, pero solo mientras cuenta, dispositivo y familia continúen activos.
+- Reutilizar un refresh consumido con otra clave idempotente revoca exclusivamente la familia y registra un incidente HIGH y un evento de auditoría.
+- El módulo de rotación se mantiene separado de las rutas públicas hasta integrar la firma del dispositivo, nonce de un solo uso, validación central de sesión y contrato HTTP; no debe habilitarse antes de esa integración.
 - La actualización de consumo y creación del sucesor debe ser atómica/condicional. No se acepta una secuencia donde dos renovaciones concurrentes creen dos sucesores válidos.
 
 ### 7.4 Cierre y revocación
