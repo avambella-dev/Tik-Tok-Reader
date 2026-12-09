@@ -1,0 +1,9 @@
+# EJEMPLO LOCAL. Copiar a .dev.vars y reemplazar solo en el equipo local.
+# Nunca introducir valores reales aquí en Git.
+# No usar valores ficticios como si fueran credenciales válidas.
+
+DISCORD_CLIENT_ID="REEMPLAZAR_LOCALMENTE"
+DISCORD_CLIENT_SECRET="REEMPLAZAR_LOCALMENTE"
+LEASE_SIGNING_PRIVATE_KEY_PEM="REEMPLAZAR_LOCALMENTE"
+# Solo si se elige verificación de roles mediante bot:
+# DISCORD_BOT_TOKEN="REEMPLAZAR_LOCALMENTE"
