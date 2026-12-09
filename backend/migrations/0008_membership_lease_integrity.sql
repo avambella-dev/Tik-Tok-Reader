@@ -27,6 +27,10 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_one_active_membership_policy_version
   ON membership_policy_versions(status)
   WHERE status = 'ACTIVE';
 
+CREATE UNIQUE INDEX IF NOT EXISTS idx_one_active_signing_key_per_environment
+  ON signing_key_registry(environment)
+  WHERE status = 'ACTIVE';
+
 INSERT OR IGNORE INTO membership_policy_versions
   (policy_version, policy_digest, status, created_at, activated_at, retired_at)
 VALUES
@@ -102,6 +106,7 @@ WHEN
        AND s.absolute_expires_at >= NEW.expires_at
        AND f.revoked_at IS NULL AND f.idle_expires_at > NEW.issued_at
        AND f.absolute_expires_at >= NEW.expires_at
+       AND f.idle_expires_at >= NEW.expires_at
   ) OR
   NOT EXISTS (
     SELECT 1 FROM membership_policy_versions p
