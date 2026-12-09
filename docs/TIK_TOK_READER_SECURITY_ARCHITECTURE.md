@@ -1629,7 +1629,7 @@ Esta etapa implementa el consumo de la credencial bootstrap y el registro inicia
 **Pruebas y CI**
 - Se añadieron pruebas SQLite usando las siete migraciones reales y claves ECDSA P-256 generadas para los tests.
 - Casos cubiertos: registro correcto y primera sesión, hash de credenciales, idempotencia exacta, firma inválida, challenge alterado, timestamp obsoleto, sustitución de JWK, límite de dos dispositivos, rollback completo ante fallo de inserción de sesión, ciphertext alterado, flujo HTTP Worker completo, host incorrecto y claves JSON duplicadas en raíz/JWK.
-- **CI backend verificada:** run `48251405617`, commit `75e4e7c3289484eef2fc8a76148da3da4248c4bd`: TypeScript strict SUCCESS; **123/123 pruebas SUCCESS**; validador SQLite SUCCESS con **7 migraciones y 35 tablas requeridas**.
+- **CI backend verificada:** run `48251579952`, commit `91357c3651ccf89e2a4d1517e2d0d8b370b10ba9`: TypeScript strict SUCCESS; **123/123 pruebas SUCCESS**; validador SQLite SUCCESS con **7 migraciones y 35 tablas requeridas**.
 - Las pruebas HTTP llaman al entrypoint `worker.fetch()` con SQLite y claves locales de test. No son pruebas contra Cloudflare D1 remoto, Discord real ni Worker desplegado.
 
 **Estado y pendientes**
