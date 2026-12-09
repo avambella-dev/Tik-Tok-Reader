@@ -8,6 +8,7 @@ globalThis.crypto = webcrypto;
 
 const {
   startAccountRecovery,
+  cancelAccountRecovery,
   RecoveryLifecycleError,
 } = require("../.test-build/security/account-recovery-service.js");
 
@@ -229,4 +230,57 @@ test("only one active recovery can exist per account under concurrent requests",
   assert.equal(Number(sqlite.prepare(
     "SELECT COUNT(*) AS n FROM account_recoveries WHERE account_id = ? AND status IN ('REQUESTED','IDENTITY_VERIFICATION','PENDING_WAIT','MANUAL_REVIEW','APPROVED','FROZEN')",
   ).get(ACCOUNT_ID).n), 1);
+});
+
+
+test("only the reauthenticated owner can cancel recovery and the lost device stays restricted", async () => {
+  const { sqlite, database } = createDatabase();
+  seedAccountAndDevice(sqlite);
+  const requestedAt = 1_800_000_500;
+  const started = await startAccountRecovery(database, input(), requestedAt);
+
+  assert.equal(await cancelAccountRecovery(
+    database, started.recoveryId, "another-account", requestedAt + 10,
+  ), false);
+  assert.equal(sqlite.prepare(
+    "SELECT status FROM account_recoveries WHERE recovery_id = ?",
+  ).get(started.recoveryId).status, "PENDING_WAIT");
+
+  const cancelledAt = requestedAt + 20;
+  assert.equal(await cancelAccountRecovery(
+    database, started.recoveryId, ACCOUNT_ID, cancelledAt,
+  ), true);
+  const recovery = sqlite.prepare(
+    "SELECT status, cancelled_at, wait_until, reason_code FROM account_recoveries WHERE recovery_id = ?",
+  ).get(started.recoveryId);
+  assert.equal(recovery.status, "CANCELLED");
+  assert.equal(recovery.cancelled_at, cancelledAt);
+  assert.equal(recovery.wait_until, requestedAt + 86_400);
+  assert.equal(recovery.reason_code, "USER_CANCELLED_RECOVERY");
+
+  const device = sqlite.prepare("SELECT status FROM devices WHERE id = ?").get(DEVICE_ID);
+  assert.equal(device.status, "PENDING_RECOVERY");
+  assert.equal(sqlite.prepare(
+    "SELECT status FROM device_key_history WHERE device_id = ?",
+  ).get(DEVICE_ID).status, "REVOKED");
+
+  const event = sqlite.prepare(
+    "SELECT actor_type, actor_account_id, from_status, to_status FROM account_recovery_events WHERE recovery_id = ? AND to_status = 'CANCELLED'",
+  ).get(started.recoveryId);
+  assert.equal(event.actor_type, "ACCOUNT");
+  assert.equal(event.actor_account_id, null);
+  assert.equal(event.from_status, "PENDING_WAIT");
+
+  const audit = sqlite.prepare(
+    "SELECT actor_type, actor_id, action FROM audit_events WHERE correlation_id = ? AND action = 'ACCOUNT_RECOVERY_CANCELLED'",
+  ).get(started.recoveryId);
+  assert.equal(audit.actor_type, "USER");
+  assert.equal(audit.actor_id, ACCOUNT_ID);
+  assert.equal(audit.action, "ACCOUNT_RECOVERY_CANCELLED");
+  assert.equal(Number(sqlite.prepare(
+    "SELECT COUNT(*) AS n FROM recovery_notifications WHERE recovery_id = ? AND notification_type = 'ACCOUNT_RECOVERY_CANCELLED'",
+  ).get(started.recoveryId).n), 1);
+  assert.equal(await cancelAccountRecovery(
+    database, started.recoveryId, ACCOUNT_ID, cancelledAt + 1,
+  ), false);
 });
