@@ -432,3 +432,23 @@ Las pruebas SQLite verifican identidad Discord vinculada, identidad incorrecta/d
 La finalización usa `SESSION_IDEMPOTENCY_ENCRYPTION_KEY` (Worker Secret independiente de 32 bytes Base64URL) y `DEVICE_RATE_LIMIT_PEPPER`. Variable adicional: `ACCOUNT_RECOVERY_DEVICE_ENDPOINT_ENABLED` (mantener ausente o `false`). No generar ni cargar secretos durante esta fase.
 
 La migración y el código siguen siendo locales a `login-acceso`; no se ha aplicado la migración a D1 remoto, ni desplegado el Worker, ni habilitado las variables.
+
+
+### 17. Outbox durable de eventos de seguridad (motor interno, proveedor aún no configurado)
+
+Se añadió `0013_security_outbox_delivery.sql` y el motor interno `src/security/security-event-outbox.ts`.
+
+La migración conserva `published_at` por compatibilidad y añade un estado explícito de entrega:
+
+- `PENDING`: listo para un intento cuando venza `next_attempt_at`.
+- `PROCESSING`: reclamado por un worker con `lock_token` y lease `locked_until`.
+- `DELIVERED`: el adaptador confirmó la operación y se registró `delivered_at` / `published_at`.
+- `DEAD_LETTER`: error permanente o máximo de intentos alcanzado.
+
+El motor reclama lotes limitados mediante un único UPDATE condicionado; solo procesa leases vencidos o filas pendientes. Tras un cierre inesperado, otro worker puede recuperar el registro cuando expire el lease. Los intentos fallidos transitorios usan backoff exponencial con jitter y un máximo de seis horas; errores permanentes van a dead-letter. El ID inmutable del evento es la clave de idempotencia que el adaptador debe respetar para evitar duplicados cuando el proveedor haya aceptado un mensaje pero el Worker pierda la confirmación.
+
+La tabla mantiene inmutables el tipo de evento, aggregate ID, digest e instante de creación. No se incorporan cuerpos de mensajes, códigos de recuperación, tokens, comentarios LIVE ni datos de contacto. Los errores persistidos son códigos internos permitidos; no se guarda el texto arbitrario devuelto por un proveedor.
+
+**Límite importante:** esta etapa implementa y prueba el motor durable, no el envío externo. No hay todavía un proveedor privado configurado ni un manejador `scheduled` activo. No se debe habilitar una entrega real ni afirmar que un mensaje salió hasta integrar un adaptador concreto, verificar su destinatario desde datos del servidor y configurar sus credenciales. No se han creado secretos, no se ha desplegado el Worker ni se ha aplicado la migración a D1 remoto.
+
+Pruebas locales añadidas: confirmación de entrega, clave de idempotencia estable, retry transitorio y backoff, recuperación de lease expirado, dead-letter por error permanente, exclusión mutua de workers concurrentes e inmutabilidad del payload/estado terminal. La CI compila el servicio y ejecuta estas pruebas junto con el conjunto completo.
