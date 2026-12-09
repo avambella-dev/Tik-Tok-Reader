@@ -2,7 +2,7 @@
 
 ## Estado actual
 
-Rutas habilitadas en Staging:
+Implementación preparada en la rama `login-acceso` (todavía no desplegada):
 
 - `GET /health`: comprobación técnica sin datos de usuario ni credenciales.
 - `GET /v1/auth/discord/start`: inicia OAuth2 Authorization Code + PKCE S256.
