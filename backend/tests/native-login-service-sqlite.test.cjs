@@ -9,6 +9,7 @@ globalThis.crypto = webcrypto;
 const {
   createNativeLoginAttempt,
   verifyNativeLoginAttempt,
+  verifyNativeLoginAttemptFromOAuth,
   cancelNativeLoginAttempt,
   getNativeLoginAttemptStatus,
   finalizeNativeLoginAttempt,
@@ -258,6 +259,49 @@ test("concurrent finalization can issue at most one bootstrap credential", async
   ).get(attempt.attemptId).status, "CONSUMED");
 });
 
+
+test("only the server-side consumed OAuth handoff can verify by attempt ID", async () => {
+  const { sqlite, database } = createD1Sqlite();
+  const accountId = insertActiveAccount(sqlite);
+  const pollingSecret = randomSecret();
+  const verifier = randomSecret();
+  const attempt = await createNativeLoginAttempt(
+    database, pollingSecret, await challengeFor(verifier), NOW,
+  );
+
+  assert.equal(await verifyNativeLoginAttemptFromOAuth(
+    database, attempt.attemptId, accountId, NOW + 1,
+  ), true);
+  assert.equal(await getNativeLoginAttemptStatus(
+    database, attempt.attemptId, pollingSecret, NOW + 2,
+  ), "VERIFIED");
+  assert.equal(await verifyNativeLoginAttemptFromOAuth(
+    database, attempt.attemptId, accountId, NOW + 3,
+  ), false);
+});
+
+test("OAuth callback cannot verify a cancelled or expired native attempt", async () => {
+  const { sqlite, database } = createD1Sqlite();
+  const accountId = insertActiveAccount(sqlite);
+  const pollingSecret = randomSecret();
+  const verifier = randomSecret();
+  const attempt = await createNativeLoginAttempt(
+    database, pollingSecret, await challengeFor(verifier), NOW,
+  );
+  assert.equal(await cancelNativeLoginAttempt(
+    database, attempt.attemptId, pollingSecret, NOW + 1,
+  ), true);
+  assert.equal(await verifyNativeLoginAttemptFromOAuth(
+    database, attempt.attemptId, accountId, NOW + 2,
+  ), false);
+
+  const expired = await createNativeLoginAttempt(
+    database, randomSecret(), await challengeFor(randomSecret()), NOW,
+  );
+  assert.equal(await verifyNativeLoginAttemptFromOAuth(
+    database, expired.attemptId, accountId, NOW + 601,
+  ), false);
+});
 
 test("holder can cancel a pending attempt and it cannot be revived", async () => {
   const { sqlite, database } = createD1Sqlite();
