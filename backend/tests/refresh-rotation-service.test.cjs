@@ -224,3 +224,15 @@ test("rejects malformed idempotency keys before touching session state", async (
   assert.deepEqual(result, { ok: false, reason: "INVALID" });
   assert.equal(db.state.sessions.size, 1);
 });
+
+
+test("a refresh token cannot be rotated using a different device identity", async () => {
+  const initial = await issueOpaqueSessionToken();
+  const db = makeDb(initial);
+  const result = await rotateRefreshToken(
+    db, initial.token, Buffer.alloc(16, 26).toString("base64url"),
+    "another-device", encryptionKey, now,
+  );
+  assert.deepEqual(result, { ok: false, reason: "INVALID" });
+  assert.equal(db.state.sessions.size, 1);
+});
