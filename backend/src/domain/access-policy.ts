@@ -71,11 +71,12 @@ export function resolvePermissions(
       if (!customPermissions) {
         throw new Error("CUSTOM permissions must be loaded from verified backend policy.");
       }
-      return Object.freeze({
-        ...FREE_PERMISSIONS,
-        ...customPermissions,
-        // Custom profiles cannot bypass the explicit guest/invitation policy.
-      });
+      const merged = { ...FREE_PERMISSIONS, ...customPermissions };
+      return Object.freeze(
+        Object.fromEntries(
+          PERMISSIONS.map((permission) => [permission, merged[permission] === true]),
+        ) as Record<Permission, boolean>,
+      );
     default: {
       const unreachable: never = verifiedPlan;
       throw new Error(`Unsupported access plan: ${String(unreachable)}`);
