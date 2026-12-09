@@ -27,11 +27,11 @@ interface D1DatabaseBatch {
   batch<T = D1RunResult>(statements: D1Statement[]): Promise<T[]>;
 }
 
-interface D1Database {
+interface D1Database extends D1DatabaseBatch {
   prepare(query: string): D1Statement;
 }
 
-interface Env extends D1DatabaseBatch {
+interface Env {
   APP_ENV?: string;
   SESSION_REFRESH_ENDPOINT_ENABLED?: string;
   SESSION_IDEMPOTENCY_ENCRYPTION_KEY?: string;
