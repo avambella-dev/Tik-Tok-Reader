@@ -409,3 +409,20 @@ Nueva configuración de Worker Staging:
 La prueba SQLite de la ruta cubre emisión de diez códigos, regeneración e invalidación de los diez anteriores, almacenamiento exclusivo de verificadores, sesión inválida, firma no registrada y cierre por feature flag. Es una prueba local; no equivale a habilitar el endpoint ni probar D1/Worker remoto.
 
 No habilitar el flag, cargar secretos, desplegar el Worker ni aplicar migraciones remotas sin autorización expresa.
+
+### 16. Consulta y cancelación mediante reautenticación Discord
+
+Se añadió la migración `0012_discord_recovery_reauthentication.sql` y el adaptador `src/security/discord-recovery-action.ts`. Permiten consultar el estado de una recuperación y solicitar su cancelación después de una nueva autenticación OAuth de Discord.
+
+Flujo Staging previsto (mantener cerrado):
+
+- Iniciar consulta: `GET /v1/auth/discord/recovery/start?recovery_id=<UUID>&action=status`
+- Iniciar cancelación: `GET /v1/auth/discord/recovery/start?recovery_id=<UUID>&action=cancel`
+- Variable de control adicional: `ACCOUNT_RECOVERY_DISCORD_ENDPOINT_ENABLED` (mantener ausente o `false`).
+- OAuth solicita únicamente el scope `identify` para esta operación. Se conserva Authorization Code + PKCE, state aleatorio, cookie de vinculación HttpOnly/Secure/SameSite=Lax, expiración de 10 minutos, consumo único y rate limit por IP.
+- El callback obtiene el ID Discord directamente de `/users/@me` y exige una identidad DISCORD previamente vinculada y no desvinculada a una cuenta activa. No acepta accountId ni subject desde el cliente, no crea cuentas y no depende del rol de servidor para demostrar titularidad de la cuenta.
+- La transacción OAuth queda ligada en D1 al recovery ID y a la acción inmutable (`STATUS` o `CANCEL`). El callback devuelve JSON `no-store` con estado, marcas de tiempo y confirmación de que el dispositivo anterior sigue restringido.
+- Cancelar crea auditoría, outbox y notificación de seguridad dentro de la misma operación D1. Si ya fue cancelada, la acción se informa de forma idempotente; una recuperación completada u otro estado no cancelable no se revierte.
+- La cancelación nunca restaura el dispositivo perdido, sus claves, sesiones ni leases.
+
+Las pruebas SQLite verifican identidad Discord vinculada, identidad incorrecta/desvinculada, consulta de estado, cancelación, restricción permanente del dispositivo perdido e idempotencia de auditoría/notificación. La migración y el código siguen siendo locales a `login-acceso`; no se ha aplicado la migración a D1 remoto, ni desplegado el Worker, ni habilitado la variable.
