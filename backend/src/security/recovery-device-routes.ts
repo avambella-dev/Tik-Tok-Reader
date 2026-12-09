@@ -78,7 +78,7 @@ function parseInput(source: string | null): RecoveryDeviceInput | null {
     if (!key || typeof key !== "object" || Array.isArray(key)) return null;
     const jwk = key as Record<string, unknown>;
     if (["crv", "kty", "x", "y"].some(field =>
-          (source.match(new RegExp('"'+field+'"\\\\s*:', "g")) ?? []).length !== 1) ||
+          (source.match(new RegExp('"'+field+'"\\s*:', "g")) ?? []).length !== 1) ||
         Object.keys(jwk).sort().join(",") !== "crv,kty,x,y" ||
         jwk.kty !== "EC" || jwk.crv !== "P-256" ||
         typeof jwk.x !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(jwk.x) ||
