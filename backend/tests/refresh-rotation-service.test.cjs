@@ -173,3 +173,54 @@ test("rejects idempotency-key reuse with a different refresh generation", async 
   const conflict = await rotateRefreshToken(db, first.session.refreshToken, key, encryptionKey, now + 1);
   assert.deepEqual(conflict, { ok: false, reason: "IDEMPOTENCY_CONFLICT" });
 });
+
+
+test("concurrent use of one refresh token with different keys cannot create two active generations", async () => {
+  const initial = await issueOpaqueSessionToken();
+  const db = makeDb(initial);
+  const [left, right] = await Promise.all([
+    rotateRefreshToken(db, initial.token, Buffer.alloc(16, 21).toString("base64url"), encryptionKey, now),
+    rotateRefreshToken(db, initial.token, Buffer.alloc(16, 22).toString("base64url"), encryptionKey, now),
+  ]);
+  assert.equal(db.state.sessions.size, 2);
+  assert.ok([left, right].some(result => !result.ok && result.reason === "REPLAY_DETECTED"));
+  assert.equal(db.state.family.revoked_at, now);
+  assert.ok([...db.state.sessions.values()].every(session => session.revoked_at === now));
+});
+
+test("rejects refresh when the account or device is no longer active", async () => {
+  const inactiveAccountToken = await issueOpaqueSessionToken();
+  const inactiveAccountDb = makeDb(inactiveAccountToken);
+  inactiveAccountDb.state.account.status = "SUSPENDED";
+  assert.deepEqual(
+    await rotateRefreshToken(inactiveAccountDb, inactiveAccountToken.token, Buffer.alloc(16, 23).toString("base64url"), encryptionKey, now),
+    { ok: false, reason: "REVOKED" },
+  );
+
+  const inactiveDeviceToken = await issueOpaqueSessionToken();
+  const inactiveDeviceDb = makeDb(inactiveDeviceToken);
+  inactiveDeviceDb.state.device.status = "SUSPENDED";
+  assert.deepEqual(
+    await rotateRefreshToken(inactiveDeviceDb, inactiveDeviceToken.token, Buffer.alloc(16, 24).toString("base64url"), encryptionKey, now),
+    { ok: false, reason: "REVOKED" },
+  );
+});
+
+test("rejects an expired refresh family without creating a generation", async () => {
+  const initial = await issueOpaqueSessionToken();
+  const db = makeDb(initial);
+  db.state.family.idle_expires_at = now;
+  const result = await rotateRefreshToken(
+    db, initial.token, Buffer.alloc(16, 25).toString("base64url"), encryptionKey, now,
+  );
+  assert.deepEqual(result, { ok: false, reason: "EXPIRED" });
+  assert.equal(db.state.sessions.size, 1);
+});
+
+test("rejects malformed idempotency keys before touching session state", async () => {
+  const initial = await issueOpaqueSessionToken();
+  const db = makeDb(initial);
+  const result = await rotateRefreshToken(db, initial.token, "not-a-random-key", encryptionKey, now);
+  assert.deepEqual(result, { ok: false, reason: "INVALID" });
+  assert.equal(db.state.sessions.size, 1);
+});
