@@ -10,7 +10,6 @@ const { issueOpaqueSessionToken } = require("../.test-build/security/session-tok
 const { rotateRefreshToken } = require("../.test-build/security/refresh-rotation-service.js");
 const { reserveDeviceRequestNonce } = require("../.test-build/security/nonce-store.js");
 const { createDeviceRequestCanonicalPayload } = require("../.test-build/security/device-request-signature.js");
-const { handleSessionRefresh } = require("../.test-build/security/session-refresh-route.js");
 const worker = require("../.test-build/index.js").default;
 
 const NOW = 1_800_000_000;
