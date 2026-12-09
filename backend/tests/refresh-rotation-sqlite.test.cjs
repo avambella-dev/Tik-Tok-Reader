@@ -183,7 +183,7 @@ test("real SQLite nonce reservation prunes only expired rows for the same device
   ).run("expired-own", "device-sqlite", "expiredhash", "expired-request", NOW - 600, NOW - 1);
   db.raw.prepare(
     "INSERT INTO used_nonces (id, device_id, nonce_hash, request_id, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)"
-  ).run("other-device", "device-other", "otherhash", "other-request", NOW - 600, NOW - 1);
+  ).run("unexpired-own", "device-sqlite", "unexpiredhash", "unexpired-request", NOW - 30, NOW + 60);
 
   const verified = { deviceId: "device-sqlite", nonce: "new-nonce-value-which-is-long-enough", requestId: "request-sqlite-1" };
   const reserved = await reserveDeviceRequestNonce(db, verified, KEY_THUMBPRINT, NOW);
