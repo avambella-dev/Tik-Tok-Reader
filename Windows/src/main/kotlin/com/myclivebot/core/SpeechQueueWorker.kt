@@ -1,6 +1,7 @@
 package com.myclivebot.core
 
 import java.util.ArrayDeque
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
@@ -252,7 +253,15 @@ class SpeechQueueWorker(
         } ?: false
         if (completedNormally) return true
 
-        withTimeoutOrNull(3_000L) { runCatching { engine.stop() } }
+        withTimeoutOrNull(3_000L) {
+            try {
+                engine.stop()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Continue with bounded worker cancellation if provider stop fails.
+            }
+        }
         return withTimeoutOrNull(3_000L) {
             workerJob.cancelAndJoin()
             true
