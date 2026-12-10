@@ -291,3 +291,38 @@ test("concurrent callbacks can consume one OAuth transaction only once", async (
     global.fetch = originalFetch;
   }
 });
+
+test("scheduled security outbox remains disabled unless both explicit staging flags are enabled", async () => {
+  const db = createD1Mock();
+  const env = {
+    ...createEnv(db),
+    DISCORD_BOT_TOKEN: "must-not-be-used",
+  };
+  let waitUntilCalls = 0;
+  await worker.scheduled(
+    { cron: "*/5 * * * *" },
+    env,
+    { waitUntil() { waitUntilCalls += 1; } },
+  );
+  assert.equal(waitUntilCalls, 0);
+  assert.equal(db.statements.length, 0);
+});
+
+test("scheduled security outbox refuses production even when delivery flags are set", async () => {
+  const db = createD1Mock();
+  const env = {
+    ...createEnv(db),
+    APP_ENV: "production",
+    SECURITY_OUTBOX_SCHEDULED_ENABLED: "true",
+    SECURITY_DISCORD_DM_DELIVERY_ENABLED: "true",
+    DISCORD_BOT_TOKEN: "must-not-be-used",
+  };
+  let waitUntilCalls = 0;
+  await worker.scheduled(
+    { cron: "*/5 * * * *" },
+    env,
+    { waitUntil() { waitUntilCalls += 1; } },
+  );
+  assert.equal(waitUntilCalls, 0);
+  assert.equal(db.statements.length, 0);
+});
