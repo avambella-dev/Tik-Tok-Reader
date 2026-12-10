@@ -64,7 +64,7 @@ async function setup(t, role = "OWNER") {
   const accountId = "delivery-review-" + role.toLowerCase();
   db.raw.prepare(
     "INSERT INTO accounts (id,ttr_id,public_alias,status,created_at,updated_at) VALUES (?,?,?,'ACTIVE',?,?)",
-  ).run(accountId, "TTR-" + role + "001", "Delivery Reviewer", now - 100, now - 100);
+  ).run(accountId, "TTRREV" + role.slice(0, 6) + "01", "Delivery Reviewer", now - 100, now - 100);
   db.raw.prepare(
     "INSERT INTO admin_role_assignments (id,account_id,role,assigned_at,reason_code) VALUES (?,?,?,?,'TEST')",
   ).run("role-" + role, accountId, role, now - 50);
