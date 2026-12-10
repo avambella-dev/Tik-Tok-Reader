@@ -336,11 +336,19 @@ test("a live SENDING ledger entry blocks a concurrent second send", async () => 
   assert.equal(db.ledger.get(event().id).status, "SENT");
 });
 
+async function nonceFor(id) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(id));
+  return Array.from(new Uint8Array(digest))
+    .map(value => value.toString(16).padStart(2, "0"))
+    .join("")
+    .slice(0, 25);
+}
+
 test("stale SENDING ledger is terminalized as UNKNOWN and never resent", async () => {
   const db = database();
   db.ledger.set(event().id, {
     status: "SENDING",
-    nonce: "stable-nonce",
+    nonce: await nonceFor(event().id),
     channel_id: "234567890123456789",
     message_id: null,
     error_code: null,
