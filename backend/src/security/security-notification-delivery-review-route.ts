@@ -54,10 +54,9 @@ async function writeAudit(
   count: number | null,
 ): Promise<void> {
   const write = await database.prepare(
-    `INSERT INTO audit_events
-      (id, actor_type, actor_id, target_account_id, action, result,
-       reason_code, correlation_id, created_at, metadata_json)
-     VALUES (?, 'ADMIN', ?, NULL, 'SECURITY_DELIVERY_REVIEW_LIST', ?, ?, ?, ?, ?)`,
+    `INSERT INTO security_admin_delivery_review_audit
+      (id, actor_account_id, action, result, reason_code, correlation_id, created_at, result_count)
+     VALUES (?, ?, 'SECURITY_DELIVERY_REVIEW_LIST', ?, ?, ?, ?, ?)`,
   ).bind(
     crypto.randomUUID(),
     actorAccountId,
@@ -65,7 +64,7 @@ async function writeAudit(
     reasonCode,
     requestId,
     Math.floor(Date.now() / 1000),
-    count === null ? null : JSON.stringify({ resultCount: count }),
+    count,
   ).run();
   if (write.success === false) throw new Error("ADMIN_REVIEW_AUDIT_WRITE_FAILED");
 }
