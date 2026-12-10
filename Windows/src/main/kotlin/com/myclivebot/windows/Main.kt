@@ -206,8 +206,7 @@ private fun applicationWindow() = androidx.compose.ui.window.application {
                 val installer = withContext(Dispatchers.IO) { DesktopUpdateManager.downloadAndVerify(target) }
                 updateStatus = "Instalador verificado. Cerrando la aplicación…"
                 DesktopUpdateManager.launchInstaller(installer)
-                stopLive()
-                exitApplication()
+                requestApplicationExit()
             } catch (error: Exception) {
                 updateStatus = "No se pudo instalar: ${error.message ?: "error"}"
                 updatePromptShown = false
