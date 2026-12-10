@@ -551,3 +551,11 @@ La siguiente implementación debe limitarse inicialmente a una bandeja de solo l
 
 **Estado:** la programación del Worker sigue sin cron y desactivada por flags; no hay secretos configurados, despliegue ni migraciones remotas. Esta sección documenta la política y los requisitos pendientes, no habilita operación real.
 
+### 24. Servicio interno de consulta administrativa (solo lectura)
+
+Se añadió src/security/security-notification-delivery-review.ts y su suite SQLite. listSecurityDeliveryReview comprueba en D1 que el actor corresponda a una cuenta ACTIVE con rol OWNER o SECURITY_ADMIN no revocado y limita el resultado a 50 registros. La consulta muestra únicamente ID del evento Outbox, tipo fijo, estado, intentos, fecha y códigos internos de error. No expone aggregate_id, digest, destinatario, contenido, channel_id ni provider_reference.
+
+El servicio **no está conectado a ninguna ruta HTTP**. Su parámetro actorAccountId debe ser proporcionado exclusivamente por un futuro handler después de validar una sesión autenticada; nunca debe copiarse de query, body o headers. La existencia del servicio no constituye todavía una consola administrativa utilizable.
+
+Pruebas CI: el servicio compila con TypeScript strict y sus casos de OWNER/SECURITY_ADMIN, rol revocado, rol SUPPORT, estados UNKNOWN/DEAD_LETTER, límite de resultados y no-mutación pasan en SQLite local. Las migraciones remotas y la operación real siguen deshabilitadas.
+
