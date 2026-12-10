@@ -67,6 +67,7 @@ required = {
     "security_notification_delivery_attempts",
     "account_deletion_requests",
     "data_erasure_jobs",
+    "security_admin_delivery_review_audit",
 }
 missing = required - tables
 if missing:
@@ -498,33 +499,34 @@ expect_constraint_failure(
 print("Validated durable external delivery ledger and no-resend terminal states.")
 
 
-# Administrative/security audit events are immutable after insertion.
+# Privileged delivery-review access is recorded in a dedicated append-only table.
 audit_objects = {
-    "trg_audit_events_no_update",
-    "trg_audit_events_no_delete",
+    "idx_security_admin_delivery_review_audit_actor",
+    "trg_security_admin_delivery_review_audit_no_update",
+    "trg_security_admin_delivery_review_audit_no_delete",
 }
 existing_audit_objects = {
     row[0] for row in connection.execute(
-        "SELECT name FROM sqlite_master WHERE name IN (?, ?)",
+        "SELECT name FROM sqlite_master WHERE name IN (?, ?, ?)",
         tuple(sorted(audit_objects)),
     )
 }
 if audit_objects - existing_audit_objects:
-    print("Missing append-only audit event guards.", file=sys.stderr)
+    print("Missing append-only administrative delivery audit guards.", file=sys.stderr)
     sys.exit(1)
 
 connection.execute(
-    """INSERT INTO audit_events
-       (id, actor_type, actor_id, action, result, correlation_id, created_at)
-       VALUES ('audit-immutable-test', 'ADMIN', 'acct-owner',
-               'TEST_AUDIT', 'SUCCESS', 'correlation-test', 10)"""
+    """INSERT INTO security_admin_delivery_review_audit
+       (id, actor_account_id, action, result, correlation_id, created_at, result_count)
+       VALUES ('delivery-audit-test', 'acct-owner', 'SECURITY_DELIVERY_REVIEW_LIST',
+               'SUCCESS', 'correlation-test', 10, 0)"""
 )
 expect_constraint_failure(
-    "audit events cannot be modified",
-    "UPDATE audit_events SET result = 'DENIED' WHERE id = 'audit-immutable-test'",
+    "administrative delivery audit cannot be modified",
+    "UPDATE security_admin_delivery_review_audit SET result = 'DENIED' WHERE id = 'delivery-audit-test'",
 )
 expect_constraint_failure(
-    "audit events cannot be deleted",
-    "DELETE FROM audit_events WHERE id = 'audit-immutable-test'",
+    "administrative delivery audit cannot be deleted",
+    "DELETE FROM security_admin_delivery_review_audit WHERE id = 'delivery-audit-test'",
 )
-print("Validated append-only administrative/security audit trail.")
+print("Validated append-only administrative delivery-review audit trail.")
