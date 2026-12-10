@@ -239,6 +239,7 @@ class BotForegroundService : Service() {
                     }
                     activeSettings = next
                     pipeline?.updateSettings(next)
+                    speechQueue?.updateCapacity(next.maxQueueSize)
                     piper?.update(next)
                     activeVolume = next.volume
                     activeSpeed = next.speed
