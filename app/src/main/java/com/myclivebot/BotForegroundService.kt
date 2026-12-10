@@ -114,6 +114,8 @@ class BotForegroundService : Service() {
     private val liveSessionGeneration = AtomicLong(0L)
     private val commentSideEffectLock = Any()
     private val processedCommentSideEffects = LinkedHashSet<String>()
+    @Volatile private var stopping = false
+    @Volatile private var shutdownCompleted = false
 
     override fun onCreate() {
         super.onCreate()
@@ -143,23 +145,38 @@ class BotForegroundService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
+                if (stopping) return START_NOT_STICKY
+                stopping = true
                 liveSessionGeneration.incrementAndGet()
                 connector?.disconnect()
                 connector = null
-                releaseLiveWakeLock()
                 pipeline?.close()
                 pipeline = null
                 activeSettings = null
-                updateStatus("Detenido")
-                speechQueue?.close()
+                updateStatus("Deteniendo lector…")
+                val queueToClose = speechQueue
                 speechQueue = null
-                kotlinx.coroutines.runBlocking(Dispatchers.IO) {
-                    runCatching { piper?.stop() }
-                    runCatching { liveChatHistoryStore.clear() }
-                }
+                val engineToRelease = piper
+                val historyToClose = liveChatHistoryStore
                 stopLocalBridge()
-                stopForeground(STOP_FOREGROUND_REMOVE)
-                stopSelf()
+                releaseLiveWakeLock()
+
+                // Do not block Android's service lifecycle thread while TTS or
+                // SQLite finishes. Stop the service only after ordered cleanup.
+                val shutdownScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+                shutdownScope.launch {
+                    val workerStopped = runCatching { queueToClose?.closeAndJoin() ?: true }.getOrDefault(false)
+                    if (!workerStopped) runCatching { engineToRelease?.stop() }
+                    runCatching { historyToClose.clear() }
+                    runCatching { historyToClose.close() }
+                    if (workerStopped) runCatching { engineToRelease?.release() }
+                    withContext(Dispatchers.Main.immediate) {
+                        shutdownCompleted = true
+                        stopForeground(STOP_FOREGROUND_REMOVE)
+                        stopSelf(startId)
+                    }
+                    shutdownScope.cancel()
+                }
                 return START_NOT_STICKY
             }
 
@@ -593,15 +610,25 @@ class BotForegroundService : Service() {
         connector = null
         pipeline?.close()
         pipeline = null
-        speechQueue?.close()
+        val queueToClose = speechQueue
         speechQueue = null
+        val engineToRelease = piper
+        val historyToClose = liveChatHistoryStore
         activeSettings = null
         stopLocalBridge()
         releaseLiveWakeLock()
-        liveChatHistoryStore.close()
-        kotlinx.coroutines.runBlocking(Dispatchers.IO) {
-            runCatching { piper?.stop() }
-            runCatching { piper?.release() }
+
+        if (!shutdownCompleted) {
+            // The system may destroy the service without ACTION_STOP. Keep the
+            // fallback cleanup off the main thread and preserve TTS release order.
+            val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+            cleanupScope.launch {
+                val workerStopped = runCatching { queueToClose?.closeAndJoin() ?: true }.getOrDefault(false)
+                if (!workerStopped) runCatching { engineToRelease?.stop() }
+                runCatching { historyToClose.close() }
+                if (workerStopped) runCatching { engineToRelease?.release() }
+                cleanupScope.cancel()
+            }
         }
         serviceScope.cancel()
         super.onDestroy()

@@ -2,9 +2,12 @@ package com.myclivebot.core
 
 import java.util.ArrayDeque
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 
@@ -47,9 +50,10 @@ class SpeechQueueWorker(
     private val maxCommentQueueWaitMs = AtomicLong(0L)
     private val spokenCommentCount = AtomicLong(0L)
     private val wake = Channel<Unit>(Channel.CONFLATED)
+    private lateinit var workerJob: Job
 
     init {
-        scope.launch {
+        workerJob = scope.launch {
             while (isActive) {
                 val next = synchronized(lock) {
                     when {
@@ -220,5 +224,21 @@ class SpeechQueueWorker(
             normalQueue.clear()
         }
         wake.close()
+    }
+
+    /** Waits for the active utterance to finish before the engine can be released. */
+    suspend fun closeAndJoin(timeoutMs: Long = 15_000L): Boolean {
+        close()
+        val completedNormally = withTimeoutOrNull(timeoutMs.coerceAtLeast(1L)) {
+            workerJob.join()
+            true
+        } ?: false
+        if (completedNormally) return true
+
+        withTimeoutOrNull(3_000L) { runCatching { engine.stop() } }
+        return withTimeoutOrNull(3_000L) {
+            workerJob.cancelAndJoin()
+            true
+        } ?: false
     }
 }

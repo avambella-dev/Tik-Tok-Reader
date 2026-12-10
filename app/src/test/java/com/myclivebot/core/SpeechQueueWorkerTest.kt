@@ -6,11 +6,40 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SpeechQueueWorkerTest {
+    @Test fun closeAndJoinWaitsForCurrentSpeechBeforeReturning() = runBlocking {
+        val started = java.util.concurrent.CountDownLatch(1)
+        val spoken = mutableListOf<String>()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val engine = object : SpeechEngine {
+            override suspend fun initialize() = Unit
+            override suspend fun speak(text: String) {
+                started.countDown()
+                delay(200)
+                spoken += text
+            }
+            override suspend fun stop() = Unit
+        }
+        val worker = SpeechQueueWorker(engine, scope, capacity = 4)
+        try {
+            assertTrue(worker.enqueue("active"))
+            assertTrue(worker.enqueue("pending"))
+            assertTrue(started.await(2, TimeUnit.SECONDS))
+            assertTrue(worker.closeAndJoin(2_000))
+            assertEquals(listOf("active"), spoken)
+            assertEquals(0, worker.queuedCount())
+        } finally {
+            worker.close()
+            scope.cancel()
+        }
+    }
+
     @Test fun skipsOnlyTheSelectedPendingChatComment() {
         val gate = CompletableDeferred<Unit>()
         val spoken = mutableListOf<String>()
