@@ -53,7 +53,7 @@ class DesktopRuntimeServices : AutoCloseable {
 
     fun loadRecentHistory(limit: Int = 500): List<LiveComment> {
         if (closed) return emptyList()
-        return runCatching { history?.getAll().orEmpty().takeLast(limit.coerceIn(1, 2_000)) }
+        return runCatching { history?.getRecent(limit) ?: emptyList() }
             .getOrDefault(emptyList())
     }
 

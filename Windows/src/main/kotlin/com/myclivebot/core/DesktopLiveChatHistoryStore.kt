@@ -63,9 +63,9 @@ class DesktopLiveChatHistoryStore(
         }
     }
 
-    fun addAsync(comment: LiveComment): Boolean {
-        if (closed.get()) return false
-        return try {
+    fun addAsync(comment: LiveComment): Boolean = synchronized(writerLock) {
+        if (closed.get()) return@synchronized false
+        try {
             writer.execute { insert(comment) }
             true
         } catch (_: RejectedExecutionException) {
@@ -108,6 +108,47 @@ class DesktopLiveChatHistoryStore(
             }
         }
         result
+    }
+
+    /** Reads only the newest rows from SQLite and returns them in chronological order. */
+    fun getRecent(limit: Int): List<LiveComment> = afterPendingWrites {
+        val safeLimit = limit.coerceIn(1, 2_000)
+        val result = ArrayList<LiveComment>()
+        connection.prepareStatement(
+            """
+            SELECT id, user_id, display_name, message, avatar_url, is_moderator,
+                   is_follower, received_at, reply_to_display_name, content_language,
+                   profile_username, reply_to_profile_username
+            FROM live_comments
+            ORDER BY received_at DESC, rowid DESC
+            LIMIT ?
+            """.trimIndent()
+        ).use { statement ->
+            statement.setInt(1, safeLimit)
+            statement.executeQuery().use { rows ->
+                while (rows.next()) {
+                    val followerValue = rows.getInt("is_follower")
+                    val follower = if (rows.wasNull()) null else followerValue != 0
+                    result.add(
+                        LiveComment(
+                            userId = rows.getString("user_id").orEmpty(),
+                            displayName = rows.getString("display_name").orEmpty(),
+                            text = rows.getString("message").orEmpty(),
+                            avatarUrl = rows.getString("avatar_url"),
+                            isModerator = rows.getInt("is_moderator") != 0,
+                            isFollower = follower,
+                            receivedAt = rows.getLong("received_at"),
+                            id = rows.getString("id"),
+                            replyToDisplayName = rows.getString("reply_to_display_name"),
+                            contentLanguage = rows.getString("content_language"),
+                            profileUsername = rows.getString("profile_username").orEmpty(),
+                            replyToProfileUsername = rows.getString("reply_to_profile_username")
+                        )
+                    )
+                }
+            }
+        }
+        result.asReversed()
     }
 
     fun clear() {
@@ -166,8 +207,11 @@ class DesktopLiveChatHistoryStore(
     }
 
     override fun close() {
-        if (!closed.compareAndSet(false, true)) return
-        writer.shutdown()
+        synchronized(writerLock) {
+            if (!closed.compareAndSet(false, true)) return
+            // Admission and shutdown share a lock: no task can be queued after shutdown.
+            writer.shutdown()
+        }
         if (!writer.awaitTermination(5, TimeUnit.SECONDS)) {
             writer.shutdownNow()
             writer.awaitTermination(2, TimeUnit.SECONDS)
