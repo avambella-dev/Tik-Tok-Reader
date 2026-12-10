@@ -468,3 +468,17 @@ La ruta exige simultáneamente `APP_ENV=staging`, host exacto de Staging, `SECUR
 La respuesta es `no-store` y solo expone tipo fijo, estado de entrega, fechas y marcador de lectura. No devuelve datos del proveedor, códigos de recuperación, tokens, payloads LIVE ni cuerpos arbitrarios. El cliente debe traducir `notificationType` mediante textos locales conocidos; no interpretar contenido del servidor como HTML.
 
 La variable `SECURITY_NOTIFICATION_INBOX_ENDPOINT_ENABLED` debe permanecer ausente o `false` hasta la integración y pruebas de Android. El marcador `read_at` es independiente del estado de entrega externa: que una notificación aparezca en la bandeja **no significa** que se haya enviado un mensaje por Discord o correo. No se ha desplegado el Worker ni aplicado las migraciones 0013/0014 a D1 remoto.
+
+
+### 19. Consentimiento revocable para avisos privados de Discord
+
+La migración `0015_security_notification_consent.sql` y el servicio interno `src/security/security-notification-preferences.ts` añaden consentimiento explícito para futuros mensajes privados de seguridad por Discord.
+
+- La ausencia de una preferencia equivale a **no autorizado**.
+- `discord_dm_enabled` solo puede activarse con consentimiento versión 1 y una marca temporal de aceptación.
+- La revocación desactiva el canal inmediatamente, conserva la fecha/version de aceptación para auditoría y registra el evento de revocación.
+- Cada alta y baja se escribe junto con su evento `audit_events` en un único batch D1.
+- El servicio solo acepta un account ID que el llamador debe obtener de una sesión verificada; no envía mensajes ni acepta destinatarios Discord del cliente.
+- La migración no activa proveedores, no programa entregas y no requiere secretos.
+
+**Estado:** el consentimiento permanece desactivado por defecto y no hay todavía envío externo. Antes de crear el adaptador Discord DM se debe resolver el destinatario desde la identidad Discord activa vinculada a la cuenta, exigir este consentimiento vigente, definir la política de idempotencia del proveedor y probar los casos de identidad desvinculada, cuenta suspendida, revocación y reintentos. No desplegar ni aplicar la migración 0015 a D1 remoto sin autorización expresa.
