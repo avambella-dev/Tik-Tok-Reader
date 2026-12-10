@@ -33,7 +33,7 @@ function createDatabase() {
 function seedAccount(sqlite, id, role, revokedAt = null) {
   sqlite.prepare(
     "INSERT INTO accounts (id,ttr_id,public_alias,created_at,updated_at) VALUES (?, ?, ?, 1, 1)",
-  ).run(id, "TTR"+id.padEnd(8, "0").slice(0, 8), "Admin");
+  ).run(id, "TTR-"+id, "Admin");
   sqlite.prepare(
     "INSERT INTO admin_role_assignments (id,account_id,role,assigned_at,revoked_at,reason_code) VALUES (?, ?, ?, 1, ?, 'TEST')",
   ).run("role-"+id, id, role, revokedAt);
