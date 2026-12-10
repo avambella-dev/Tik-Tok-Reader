@@ -11,6 +11,8 @@ import { handleDeviceKeyRotationRoute } from "./security/device-key-rotation-rou
 import { performDiscordRecoveryAction } from "./security/discord-recovery-action";
 import { handleRecoveryDeviceCompletionRoute } from "./security/recovery-device-routes";
 import { handleSecurityNotificationInboxRoute } from "./security/security-notification-inbox-route";
+import { processSecurityEventOutbox } from "./security/security-event-outbox";
+import { DiscordDmNotificationProvider } from "./security/discord-dm-notification-provider";
 
 /**
  * Tik Tok Reader Membership API.
@@ -57,6 +59,9 @@ interface Env {
   ACCOUNT_RECOVERY_DISCORD_ENDPOINT_ENABLED?: string;
   ACCOUNT_RECOVERY_DEVICE_ENDPOINT_ENABLED?: string;
   SECURITY_NOTIFICATION_INBOX_ENDPOINT_ENABLED?: string;
+  SECURITY_OUTBOX_SCHEDULED_ENABLED?: string;
+  SECURITY_DISCORD_DM_DELIVERY_ENABLED?: string;
+  DISCORD_BOT_TOKEN?: string;
   RECOVERY_CODE_HMAC_CURRENT_VERSION?: string;
   RECOVERY_CODE_HMAC_KEY_V1?: string;
   RECOVERY_CODE_HMAC_KEY_V2?: string;
@@ -705,5 +710,32 @@ export default {
     }
 
     return jsonResponse(errorBody("NOT_FOUND", "Ruta no encontrada."), 404, requestId);
+  },
+
+  async scheduled(
+    _controller: { cron: string },
+    env: Env,
+    context: { waitUntil(promise: Promise<unknown>): void },
+  ): Promise<void> {
+    // No cron is configured in wrangler.jsonc yet. Even if a scheduler invokes
+    // this handler, delivery requires two independent explicit staging flags.
+    if (env.APP_ENV !== "staging" ||
+        env.SECURITY_OUTBOX_SCHEDULED_ENABLED !== "true" ||
+        env.SECURITY_DISCORD_DM_DELIVERY_ENABLED !== "true" ||
+        !env.DISCORD_BOT_TOKEN ||
+        !env.DB) {
+      return;
+    }
+
+    const task = processSecurityEventOutbox({
+      database: env.DB,
+      batchSize: 10,
+      provider: new DiscordDmNotificationProvider(env.DB, {
+        enabled: env.SECURITY_DISCORD_DM_DELIVERY_ENABLED,
+        botToken: env.DISCORD_BOT_TOKEN,
+      }),
+    }).then(() => undefined).catch(() => undefined);
+
+    context.waitUntil(task);
   },
 };
