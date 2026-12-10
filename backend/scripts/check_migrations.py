@@ -64,6 +64,7 @@ required = {
     "admin_safe_mode",
     "security_incidents",
     "security_event_outbox",
+    "security_notification_delivery_attempts",
     "account_deletion_requests",
     "data_erasure_jobs",
 }
@@ -426,3 +427,72 @@ expect_constraint_failure(
        VALUES ('acct-owner', 1, 10)""",
 )
 print("Validated opt-in-by-default-off Discord security notification consent.")
+
+
+# External delivery attempts retain a durable idempotency state independent of
+# Discord's short nonce window. Ambiguous sends are terminal UNKNOWN, never resent.
+delivery_columns = {
+    row[1] for row in connection.execute(
+        "PRAGMA table_info(security_notification_delivery_attempts)"
+    )
+}
+required_delivery_columns = {
+    "outbox_id", "status", "nonce", "channel_id", "message_id",
+    "error_code", "created_at", "updated_at", "send_started_at",
+}
+if required_delivery_columns - delivery_columns:
+    print("Missing durable security delivery ledger columns.", file=sys.stderr)
+    sys.exit(1)
+
+delivery_objects = {
+    "idx_security_delivery_attempts_status",
+    "trg_security_delivery_attempt_identity_immutable",
+    "trg_security_delivery_attempt_terminal",
+    "trg_security_delivery_attempt_transition",
+}
+existing_delivery_objects = {
+    row[0] for row in connection.execute(
+        "SELECT name FROM sqlite_master WHERE name IN ("
+        + ",".join("?" for _ in delivery_objects)
+        + ")",
+        tuple(sorted(delivery_objects)),
+    )
+}
+if delivery_objects - existing_delivery_objects:
+    print("Missing durable security delivery ledger guards.", file=sys.stderr)
+    sys.exit(1)
+
+connection.execute(
+    """INSERT INTO security_event_outbox
+       (id, event_type, aggregate_id, payload_digest, created_at)
+       VALUES ('ledger-test-outbox', 'ACCOUNT_RECOVERY_STARTED',
+               'recovery-test', 'digest', 10)"""
+)
+connection.execute(
+    """INSERT INTO security_notification_delivery_attempts
+       (outbox_id, status, nonce, created_at, updated_at)
+       VALUES ('ledger-test-outbox', 'PREPARED', 'stable-nonce', 10, 10)"""
+)
+expect_constraint_failure(
+    "security delivery nonce cannot be changed",
+    """UPDATE security_notification_delivery_attempts
+       SET nonce = 'changed' WHERE outbox_id = 'ledger-test-outbox'""",
+)
+connection.execute(
+    """UPDATE security_notification_delivery_attempts
+       SET status = 'SENDING', channel_id = '123456789012345678',
+           send_started_at = 11, updated_at = 11
+       WHERE outbox_id = 'ledger-test-outbox'"""
+)
+connection.execute(
+    """UPDATE security_notification_delivery_attempts
+       SET status = 'UNKNOWN', error_code = 'PROVIDER_TIMEOUT', updated_at = 12
+       WHERE outbox_id = 'ledger-test-outbox'"""
+)
+expect_constraint_failure(
+    "ambiguous external delivery cannot be retried",
+    """UPDATE security_notification_delivery_attempts
+       SET status = 'PREPARED', updated_at = 13
+       WHERE outbox_id = 'ledger-test-outbox'""",
+)
+print("Validated durable external delivery ledger and no-resend terminal states.")
