@@ -306,7 +306,9 @@ test("ambiguous message timeout is recorded UNKNOWN and never resent", async () 
 test("a live SENDING ledger entry blocks a concurrent second send", async () => {
   const db = database();
   let release;
+  let signalStarted;
   const gate = new Promise(resolve => { release = resolve; });
+  const started = new Promise(resolve => { signalStarted = resolve; });
   let messageCalls = 0;
   const provider = new DiscordDmNotificationProvider(db, {
     enabled: "true",
@@ -315,12 +317,13 @@ test("a live SENDING ledger entry blocks a concurrent second send", async () => 
     fetcher: async url => {
       if (url.endsWith("/channels")) return jsonResponse(200, { id: "234567890123456789" });
       messageCalls += 1;
+      signalStarted();
       await gate;
       return jsonResponse(200, { id: "345678901234567890" });
     },
   });
   const first = provider.deliver(event(), event().id);
-  await new Promise(resolve => setImmediate(resolve));
+  await started;
   assert.equal(db.ledger.get(event().id).status, "SENDING");
   await assert.rejects(
     provider.deliver(event(), event().id),
