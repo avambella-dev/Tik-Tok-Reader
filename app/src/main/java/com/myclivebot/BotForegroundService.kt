@@ -359,8 +359,10 @@ class BotForegroundService : Service() {
         releaseLiveWakeLock()
         pipeline?.close()
         pipeline = null
-        speechQueue?.close()
-        speechQueue = null
+        // Reuse the single speech consumer and engine across LIVE restarts.
+        // Dropping pending chat avoids speaking stale comments without racing a
+        // second worker against the same native TTS engine.
+        speechQueue?.clearPendingComments()
         activeSettings = settings
         acquireLiveWakeLock()
         ensureSpeechQueue(settings.maxQueueSize, settings)
@@ -435,6 +437,8 @@ class BotForegroundService : Service() {
                     }
                 }
             )
+        } else {
+            speechQueue?.updateCapacity(capacity)
         }
     }
 
