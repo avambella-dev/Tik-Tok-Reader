@@ -47,6 +47,7 @@ required = {
     "guest_replacement_periods",
     "recovery_codes",
     "account_recoveries",
+    "account_security_notification_preferences",
     "recovery_notifications",
     "membership_policy_versions",
     "lease_issuance_records",
