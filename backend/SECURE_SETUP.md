@@ -499,3 +499,22 @@ Se añadió `src/security/discord-dm-notification-provider.ts` y sus pruebas. El
 **Estado actual:** el adaptador y las pruebas están en código, pero no se ha conectado a un manejador `scheduled`, no se ha activado el flag, no se ha creado/cargado `DISCORD_BOT_TOKEN`, no se ha desplegado el Worker y no se ha aplicado ninguna migración remota. La entrega real continúa deshabilitada. Antes de habilitarla falta completar la política de deduplicación de largo plazo, revisar permisos/intents y política de DMs del bot, probar contra un entorno Discord controlado y autorizar por separado la configuración/despliegue.
 
 La suite mock incluye ahora opt-out, revocación entre la apertura del DM y el envío, respuestas 403/5xx, timeout, 429 con `retry_after`, y reutilización del nonce estable ante reintentos. Estas pruebas no contactan Discord ni requieren un token real.
+
+
+### 21. Idempotencia duradera y resultado ambiguo de Discord
+
+La migración `0016_security_notification_delivery_ledger.sql` añade `security_notification_delivery_attempts`, una bitácora independiente del Outbox con nonce estable, canal, identificador del mensaje y estados terminales.
+
+Política deliberada:
+- `PREPARED`: todavía no se ha iniciado el POST irreversible; es seguro reintentar.
+- `SENDING`: el POST puede estar en curso. Una segunda ejecución espera y no dispara otro mensaje.
+- `SENT`: conserva el ID confirmado; una repetición devuelve la misma referencia sin llamar de nuevo a Discord.
+- `UNKNOWN`: el POST pudo haber sido aceptado, pero se perdió la confirmación. No se reenvía automáticamente.
+- `SUPPRESSED`: identidad o consentimiento no válidos; no se envía.
+- `FAILED`: Discord rechazó definitivamente la operación; no se reenvía.
+
+Si una ejecución desaparece mientras figura como `SENDING`, una ejecución posterior espera 120 segundos y después la convierte en `UNKNOWN`. Esto evita duplicados automáticos a costa de que un aviso pueda quedar sin entregar cuando el proceso se interrumpe justo antes de enviar. **No es entrega exactamente una vez**: sin una clave de idempotencia permanente ofrecida por Discord, no es posible garantizar simultáneamente ausencia de duplicados y entrega eventual después de un resultado ambiguo.
+
+Los 429 antes del POST de mensaje vuelven a `PREPARED` y respetan `retry_after`; los timeouts/5xx durante el POST quedan en `UNKNOWN`. La deduplicación `nonce/enforce_nonce` sigue siendo una protección adicional de ventana corta, no el mecanismo principal.
+
+La bitácora no contiene token del bot, texto de mensajes, recovery codes ni contenido de usuarios. La migración es aditiva y solo se valida en SQLite local por CI; no se ha aplicado a D1 remoto.
