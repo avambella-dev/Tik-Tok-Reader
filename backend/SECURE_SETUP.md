@@ -532,3 +532,22 @@ El Worker ahora exporta un manejador `scheduled` que puede ejecutar el procesado
 Si falta cualquiera, el manejador retorna sin consultar D1 ni contactar Discord. Se añadieron pruebas para verificar el cierre por defecto y el rechazo de producción incluso con los flags presentes.
 
 **No se añadió ningún cron a `wrangler.jsonc`**. Por tanto, todavía no existe programación activa. La activación futura requiere revisar los permisos del bot, aprobar la política operativa de estados `UNKNOWN`/dead-letter y autorizar por separado la configuración de secretos y el despliegue staging.
+
+### 23. Revisión operativa de entregas ambiguas y dead-letter (sin acciones automáticas)
+
+Los estados UNKNOWN de security_notification_delivery_attempts y DEAD_LETTER de security_event_outbox requieren revisión administrativa; no deben tratarse como errores que puedan reabrirse mediante un reintento ordinario.
+
+Política de seguridad vigente:
+
+- UNKNOWN significa que Discord pudo aceptar el mensaje, pero no existe confirmación durable. **No reenviar el mismo outbox ID**, no cambiar su nonce y no devolver su ledger a PREPARED.
+- DEAD_LETTER es terminal. No cambiar directamente su delivery_status a PENDING ni borrar el registro para forzar un nuevo intento.
+- Si el operador confirma en Discord que el mensaje existe, la resolución futura debe registrar el ID de mensaje y el actor administrativo como evidencia; no debe reescribir la historia del ledger.
+- Si se confirma que no se entregó, se debe cerrar el caso sin reenvío automático. Cualquier nuevo aviso requerirá una acción explícita separada, una nueva identidad de evento/idempotency key y auditoría; nunca reciclar el outbox ID anterior.
+- No copiar tokens, cuerpos completos de mensajes, datos de contacto ni información de recuperación a tickets o registros de revisión.
+
+La base inicial ya define admin_role_assignments (incluidos OWNER y SECURITY_ADMIN) y admin_action_approvals, pero todavía no existe un servicio de autorización administrativa autenticado ni un flujo de aprobación de dos personas conectado a la revisión de entregas. Por esa razón **no se publica todavía una ruta de consulta ni de resolución**, ni se acepta un actorAccountId enviado por el cliente. Antes de habilitar herramientas operativas se debe implementar y probar la derivación del actor desde una sesión verificada, comprobar rol activo en D1, exigir aprobación independiente para cualquier acción que cambie el resultado operativo y registrar cada decisión en audit_events.
+
+La siguiente implementación debe limitarse inicialmente a una bandeja de solo lectura para OWNER/SECURITY_ADMIN. La resolución manual será append-only y nunca modificará los estados terminales UNKNOWN, FAILED, SUPPRESSED o DEAD_LETTER. No se implementa una función de reenvío desde esta bandeja.
+
+**Estado:** la programación del Worker sigue sin cron y desactivada por flags; no hay secretos configurados, despliegue ni migraciones remotas. Esta sección documenta la política y los requisitos pendientes, no habilita operación real.
+
