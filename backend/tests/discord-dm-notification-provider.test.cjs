@@ -335,3 +335,44 @@ test("a live SENDING ledger entry blocks a concurrent second send", async () => 
   await first;
   assert.equal(db.ledger.get(event().id).status, "SENT");
 });
+
+test("stale SENDING ledger is terminalized as UNKNOWN and never resent", async () => {
+  const db = database();
+  db.ledger.set(event().id, {
+    status: "SENDING",
+    nonce: "stable-nonce",
+    channel_id: "234567890123456789",
+    message_id: null,
+    error_code: null,
+    created_at: 100,
+    updated_at: 100,
+    send_started_at: 100,
+  });
+  let providerCalls = 0;
+  const provider = new DiscordDmNotificationProvider(db, {
+    enabled: "true",
+    botToken: TOKEN,
+    nowSeconds: () => 1_000,
+    fetcher: async () => {
+      providerCalls += 1;
+      return jsonResponse(200, { id: "345678901234567890" });
+    },
+  });
+
+  await assert.rejects(
+    provider.deliver(event(), event().id),
+    error => error instanceof SecurityNotificationDeliveryError &&
+      error.code === "DELIVERY_OUTCOME_UNKNOWN" && !error.retryable,
+  );
+  assert.equal(db.ledger.get(event().id).status, "UNKNOWN");
+  assert.equal(db.ledger.get(event().id).error_code, "STALE_SEND_OUTCOME_UNKNOWN");
+  assert.equal(providerCalls, 0);
+
+  await assert.rejects(
+    provider.deliver(event(), event().id),
+    error => error instanceof SecurityNotificationDeliveryError &&
+      error.code === "DELIVERY_OUTCOME_UNKNOWN" && !error.retryable,
+  );
+  assert.equal(providerCalls, 0);
+});
+
