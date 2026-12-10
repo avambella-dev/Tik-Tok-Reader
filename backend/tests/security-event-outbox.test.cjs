@@ -167,3 +167,19 @@ test("outbox payload identity cannot be mutated and terminal rows cannot reopen"
     "UPDATE security_event_outbox SET delivery_status = 'PENDING' WHERE id = 'outbox-immutable'",
   ).run(), /security_outbox_terminal_state/);
 });
+
+test("provider Retry-After overrides exponential backoff within the six-hour cap", async () => {
+  const { sqlite, database } = createDatabase();
+  seed(sqlite, "outbox-retry-after");
+  const result = await processSecurityEventOutbox({
+    database, nowSeconds: 200, random: () => 0.5,
+    provider: { async deliver() {
+      throw new SecurityNotificationDeliveryError("PROVIDER_RATE_LIMITED", true, 47);
+    } },
+  });
+  assert.equal(result.retried, 1);
+  const row = sqlite.prepare("SELECT * FROM security_event_outbox WHERE id = ?")
+    .get("outbox-retry-after");
+  assert.equal(row.next_attempt_at, 247);
+  assert.equal(row.last_error_code, "PROVIDER_RATE_LIMITED");
+});
