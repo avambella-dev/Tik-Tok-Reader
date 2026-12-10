@@ -11,6 +11,7 @@ import { handleDeviceKeyRotationRoute } from "./security/device-key-rotation-rou
 import { performDiscordRecoveryAction } from "./security/discord-recovery-action";
 import { handleRecoveryDeviceCompletionRoute } from "./security/recovery-device-routes";
 import { handleSecurityNotificationInboxRoute } from "./security/security-notification-inbox-route";
+import { handleSecurityDeliveryReviewRoute } from "./security/security-notification-delivery-review-route";
 import { processSecurityEventOutbox } from "./security/security-event-outbox";
 import { DiscordDmNotificationProvider } from "./security/discord-dm-notification-provider";
 
@@ -59,6 +60,7 @@ interface Env {
   ACCOUNT_RECOVERY_DISCORD_ENDPOINT_ENABLED?: string;
   ACCOUNT_RECOVERY_DEVICE_ENDPOINT_ENABLED?: string;
   SECURITY_NOTIFICATION_INBOX_ENDPOINT_ENABLED?: string;
+  SECURITY_DELIVERY_REVIEW_ENDPOINT_ENABLED?: string;
   SECURITY_OUTBOX_SCHEDULED_ENABLED?: string;
   SECURITY_DISCORD_DM_DELIVERY_ENABLED?: string;
   DISCORD_BOT_TOKEN?: string;
@@ -645,6 +647,14 @@ export default {
         return await handleSecurityNotificationInboxRoute(request, env, requestId);
       } catch {
         return jsonResponse(errorBody("SERVICE_UNAVAILABLE", "La bandeja de seguridad no está disponible temporalmente."), 503, requestId);
+      }
+    }
+
+    if (url.pathname === "/v1/admin/security-delivery-review") {
+      try {
+        return await handleSecurityDeliveryReviewRoute(request, env, requestId);
+      } catch {
+        return jsonResponse(errorBody("SERVICE_UNAVAILABLE", "La revisión administrativa no está disponible temporalmente."), 503, requestId);
       }
     }
 
