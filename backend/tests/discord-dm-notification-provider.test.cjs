@@ -83,6 +83,9 @@ function database(options = {}) {
               [row.error_code, row.updated_at] = values;
               row.channel_id = null;
               row.send_started_at = null;
+            } else if (status === "UNKNOWN" && sql.includes("STALE_SEND_OUTCOME_UNKNOWN")) {
+              row.error_code = "STALE_SEND_OUTCOME_UNKNOWN";
+              row.updated_at = values[0];
             } else {
               [row.error_code, row.updated_at] = values;
             }
