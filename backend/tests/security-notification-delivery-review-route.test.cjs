@@ -159,7 +159,8 @@ test("authenticated SUPPORT role is denied and the denial is immutably audited",
   const audit = db.raw.prepare(
     "SELECT result,reason_code FROM security_admin_delivery_review_audit WHERE actor_account_id=?",
   ).get(accountId);
-  assert.deepEqual(audit, { result: "DENIED", reason_code: "ADMIN_ROLE_REQUIRED" });
+  assert.equal(audit.result, "DENIED");
+  assert.equal(audit.reason_code, "ADMIN_ROLE_REQUIRED");
 });
 
 test("invalid device signature cannot access the review or create an audit record", async t => {
