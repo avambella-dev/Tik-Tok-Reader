@@ -518,3 +518,17 @@ Si una ejecución desaparece mientras figura como `SENDING`, una ejecución post
 Los 429 antes del POST de mensaje vuelven a `PREPARED` y respetan `retry_after`; los timeouts/5xx durante el POST quedan en `UNKNOWN`. La deduplicación `nonce/enforce_nonce` sigue siendo una protección adicional de ventana corta, no el mecanismo principal.
 
 La bitácora no contiene token del bot, texto de mensajes, recovery codes ni contenido de usuarios. La migración es aditiva y solo se valida en SQLite local por CI; no se ha aplicado a D1 remoto.
+
+
+### 22. Ciclo programado del Worker (cerrado por defecto)
+
+El Worker ahora exporta un manejador `scheduled` que puede ejecutar el procesador Outbox en lotes de 10, pero exige simultáneamente:
+- `APP_ENV=staging`
+- `SECURITY_OUTBOX_SCHEDULED_ENABLED=true`
+- `SECURITY_DISCORD_DM_DELIVERY_ENABLED=true`
+- `DISCORD_BOT_TOKEN` configurado
+- binding D1 `DB`
+
+Si falta cualquiera, el manejador retorna sin consultar D1 ni contactar Discord. Se añadieron pruebas para verificar el cierre por defecto y el rechazo de producción incluso con los flags presentes.
+
+**No se añadió ningún cron a `wrangler.jsonc`**. Por tanto, todavía no existe programación activa. La activación futura requiere revisar los permisos del bot, aprobar la política operativa de estados `UNKNOWN`/dead-letter y autorizar por separado la configuración de secretos y el despliegue staging.
