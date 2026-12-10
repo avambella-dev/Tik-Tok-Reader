@@ -112,6 +112,9 @@ export async function proposeSecurityDeliveryResolution(
   }
 
   const proposalId = crypto.randomUUID();
+  if (now > Number.MAX_SAFE_INTEGER - PROPOSAL_TTL_SECONDS) {
+    throw new DeliveryReviewWorkflowError("INVALID_REVIEW_INPUT");
+  }
   const expiresAt = now + PROPOSAL_TTL_SECONDS;
   const digest = await actionDigest({
     proposalId, outboxId: input.outboxId, resolution: input.resolution,
@@ -120,7 +123,9 @@ export async function proposeSecurityDeliveryResolution(
     createdAt: now, expiresAt,
   });
 
-  const results = await database.batch([
+  let results: Array<{ success?: boolean; meta?: { changes?: number } }>;
+  try {
+    results = await database.batch([
     database.prepare(
       `UPDATE security_delivery_review_proposals
           SET status = 'EXPIRED'
@@ -152,7 +157,13 @@ export async function proposeSecurityDeliveryResolution(
       digest, input.requestedByAccountId, now, expiresAt,
       input.outboxId, input.requestedByAccountId,
     ),
-  ]);
+    ]);
+  } catch (error) {
+    if (error instanceof Error && /unique constraint/i.test(error.message)) {
+      throw new DeliveryReviewWorkflowError("REVIEW_PROPOSAL_CONFLICT");
+    }
+    throw error;
+  }
   if (results.some(result => result?.success === false)) {
     throw new Error("DELIVERY_REVIEW_PROPOSAL_WRITE_FAILED");
   }
