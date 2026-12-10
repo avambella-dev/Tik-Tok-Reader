@@ -24,6 +24,7 @@ class DesktopLiveChatHistoryStore(
 ) : AutoCloseable {
     private val connection: Connection
     private val closed = AtomicBoolean(false)
+    private val connectionClosed = AtomicBoolean(false)
     private val writerLock = Any()
     private val writer = ThreadPoolExecutor(
         1, 1, 0L, TimeUnit.MILLISECONDS,
