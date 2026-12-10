@@ -43,7 +43,11 @@ function seedOutbox(sqlite, id, status, createdAt) {
   sqlite.prepare(
     "INSERT INTO security_event_outbox (id,event_type,aggregate_id,payload_digest,created_at,published_at,attempts) VALUES (?, 'ACCOUNT_RECOVERY_STARTED', 'opaque', 'digest', ?, NULL, 3)",
   ).run(id, createdAt);
-  if (status !== "PENDING") {
+  if (status === "PROCESSING") {
+    sqlite.prepare(
+      "UPDATE security_event_outbox SET delivery_status=?, lock_token='review-worker', locked_until=300 WHERE id=?",
+    ).run(status, id);
+  } else if (status !== "PENDING") {
     sqlite.prepare(
       "UPDATE security_event_outbox SET delivery_status=?, last_error_code='PROVIDER_REJECTED' WHERE id=?",
     ).run(status, id);
