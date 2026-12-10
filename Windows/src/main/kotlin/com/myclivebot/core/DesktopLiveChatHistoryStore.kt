@@ -8,6 +8,7 @@ import java.sql.DriverManager
 import java.sql.Types
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.Callable
+import java.util.concurrent.Future
 import java.util.concurrent.FutureTask
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ThreadPoolExecutor
@@ -213,8 +214,13 @@ class DesktopLiveChatHistoryStore(
             writer.shutdown()
         }
         if (!writer.awaitTermination(5, TimeUnit.SECONDS)) {
-            writer.shutdownNow()
-            writer.awaitTermination(2, TimeUnit.SECONDS)
+            writer.shutdownNow().forEach { pending ->
+                if (pending is Future<*>) pending.cancel(false)
+            }
+            if (!writer.awaitTermination(2, TimeUnit.SECONDS)) {
+                // Do not close SQLite underneath a writer that has not terminated.
+                return
+            }
         }
         connection.close()
     }

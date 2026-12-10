@@ -143,6 +143,7 @@ class BotForegroundService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (stopping && intent?.action != ACTION_STOP) return START_NOT_STICKY
         when (intent?.action) {
             ACTION_STOP -> {
                 if (stopping) return START_NOT_STICKY
@@ -173,7 +174,7 @@ class BotForegroundService : Service() {
                     withContext(Dispatchers.Main.immediate) {
                         shutdownCompleted = true
                         stopForeground(STOP_FOREGROUND_REMOVE)
-                        stopSelf(startId)
+                        stopSelf()
                     }
                     shutdownScope.cancel()
                 }

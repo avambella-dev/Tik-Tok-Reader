@@ -7,6 +7,7 @@ import android.database.sqlite.SQLiteOpenHelper
 import com.myclivebot.core.LiveComment
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.Callable
+import java.util.concurrent.Future
 import java.util.concurrent.FutureTask
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ThreadFactory
@@ -147,8 +148,13 @@ class LiveChatHistoryStore(context: Context) : SQLiteOpenHelper(
     override fun close() {
         synchronized(writerLock) { writer.shutdown() }
         if (!runCatching { writer.awaitTermination(5, TimeUnit.SECONDS) }.getOrDefault(false)) {
-            writer.shutdownNow()
-            runCatching { writer.awaitTermination(2, TimeUnit.SECONDS) }
+            writer.shutdownNow().forEach { pending ->
+                if (pending is Future<*>) pending.cancel(false)
+            }
+            if (!runCatching { writer.awaitTermination(2, TimeUnit.SECONDS) }.getOrDefault(false)) {
+                // Keep the database open rather than closing it under a live writer.
+                return
+            }
         }
         super.close()
     }
