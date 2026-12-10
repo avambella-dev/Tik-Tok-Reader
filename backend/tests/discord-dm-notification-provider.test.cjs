@@ -173,3 +173,49 @@ test("rejects unknown event types without making provider requests", async () =>
   );
   assert.equal(calls, 0);
 });
+
+test("network timeout is classified as retryable without exposing provider details", async () => {
+  const provider = new DiscordDmNotificationProvider(database(), {
+    enabled: "true",
+    botToken: TOKEN,
+    fetcher: async () => { throw new DOMException("private timeout detail", "TimeoutError"); },
+  });
+  await assert.rejects(
+    provider.deliver(event(), event().id),
+    error => error instanceof SecurityNotificationDeliveryError &&
+      error.code === "PROVIDER_TIMEOUT" && error.retryable &&
+      !error.message.includes("private timeout detail"),
+  );
+});
+
+test("Discord server errors are retryable", async () => {
+  const provider = new DiscordDmNotificationProvider(database(), {
+    enabled: "true",
+    botToken: TOKEN,
+    fetcher: async () => jsonResponse(503, { message: "internal provider details" }),
+  });
+  await assert.rejects(
+    provider.deliver(event(), event().id),
+    error => error instanceof SecurityNotificationDeliveryError &&
+      error.code === "PROVIDER_UNAVAILABLE" && error.retryable &&
+      !error.message.includes("internal provider details"),
+  );
+});
+
+test("retries use the same deterministic nonce for the same outbox id", async () => {
+  const nonces = [];
+  const provider = new DiscordDmNotificationProvider(database(), {
+    enabled: "true",
+    botToken: TOKEN,
+    fetcher: async (url, init) => {
+      if (url.endsWith("/messages")) nonces.push(JSON.parse(init.body).nonce);
+      return url.endsWith("/channels")
+        ? jsonResponse(200, { id: "234567890123456789" })
+        : jsonResponse(200, { id: "345678901234567890" });
+    },
+  });
+  await provider.deliver(event(), event().id);
+  await provider.deliver(event(), event().id);
+  assert.equal(nonces.length, 2);
+  assert.equal(nonces[0], nonces[1]);
+});
