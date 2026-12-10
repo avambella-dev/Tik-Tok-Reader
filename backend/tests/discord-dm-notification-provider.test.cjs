@@ -27,13 +27,18 @@ function event() {
 
 function database(options = {}) {
   let recipientLookups = 0;
+  const ledger = new Map();
   return {
+    ledger,
     get recipientLookups() { return recipientLookups; },
     prepare(sql) {
       let values = [];
       return {
         bind(...args) { values = args; return this; },
         async first() {
+          if (sql.includes("FROM security_notification_delivery_attempts")) {
+            return ledger.get(values[0]) ?? null;
+          }
           if (sql.includes("FROM account_recoveries")) {
             return values[0] === RECOVERY ? { account_id: ACCOUNT } : null;
           }
@@ -53,6 +58,38 @@ function database(options = {}) {
             };
           }
           throw new Error("UNEXPECTED_QUERY");
+        },
+        async run() {
+          if (sql.includes("INSERT OR IGNORE INTO security_notification_delivery_attempts")) {
+            const [id, nonce, createdAt, updatedAt] = values;
+            if (!ledger.has(id)) ledger.set(id, {
+              status: "PREPARED", nonce, channel_id: null, message_id: null,
+              error_code: null, created_at: createdAt, updated_at: updatedAt,
+              send_started_at: null,
+            });
+            return { success: true, meta: { changes: 1 } };
+          }
+          if (sql.includes("UPDATE security_notification_delivery_attempts")) {
+            const id = values[values.length - 1];
+            const row = ledger.get(id);
+            const next = sql.match(/SET status = '([A-Z_]+)'/);
+            if (!row || !next) return { success: true, meta: { changes: 0 } };
+            const status = next[1];
+            if (status === "SENDING") {
+              [row.channel_id, row.send_started_at, row.updated_at] = values;
+            } else if (status === "SENT") {
+              [row.message_id, row.updated_at] = values;
+            } else if (status === "PREPARED" && values.length === 3) {
+              [row.error_code, row.updated_at] = values;
+              row.channel_id = null;
+              row.send_started_at = null;
+            } else {
+              [row.error_code, row.updated_at] = values;
+            }
+            row.status = status;
+            return { success: true, meta: { changes: 1 } };
+          }
+          throw new Error("UNEXPECTED_RUN");
         },
       };
     },
@@ -215,7 +252,78 @@ test("retries use the same deterministic nonce for the same outbox id", async ()
     },
   });
   await provider.deliver(event(), event().id);
+  const replay = await provider.deliver(event(), event().id);
+  assert.equal(nonces.length, 1);
+  assert.equal(nonces[0].length, 25);
+  assert.equal(replay.providerReference, "discord-message:345678901234567890");
+});
+
+test("long-lived ledger returns the confirmed message without another Discord send", async () => {
+  const db = database();
+  const requests = [];
+  const provider = new DiscordDmNotificationProvider(db, {
+    enabled: "true",
+    botToken: TOKEN,
+    fetcher: async (url, init) => {
+      requests.push(url);
+      return url.endsWith("/channels")
+        ? jsonResponse(200, { id: "234567890123456789" })
+        : jsonResponse(200, { id: "345678901234567890" });
+    },
+  });
   await provider.deliver(event(), event().id);
-  assert.equal(nonces.length, 2);
-  assert.equal(nonces[0], nonces[1]);
+  await provider.deliver(event(), event().id);
+  assert.equal(requests.filter(url => url.endsWith("/messages")).length, 1);
+  assert.equal(db.ledger.get(event().id).status, "SENT");
+});
+
+test("ambiguous message timeout is recorded UNKNOWN and never resent", async () => {
+  const db = database();
+  let messageCalls = 0;
+  const provider = new DiscordDmNotificationProvider(db, {
+    enabled: "true",
+    botToken: TOKEN,
+    fetcher: async url => {
+      if (url.endsWith("/channels")) return jsonResponse(200, { id: "234567890123456789" });
+      messageCalls += 1;
+      throw new DOMException("connection lost after request", "TimeoutError");
+    },
+  });
+  await assert.rejects(
+    provider.deliver(event(), event().id),
+    error => error instanceof SecurityNotificationDeliveryError &&
+      error.code === "DELIVERY_OUTCOME_UNKNOWN" && !error.retryable,
+  );
+  assert.equal(db.ledger.get(event().id).status, "UNKNOWN");
+  await assert.rejects(
+    provider.deliver(event(), event().id),
+    error => error instanceof SecurityNotificationDeliveryError &&
+      error.code === "DELIVERY_OUTCOME_UNKNOWN" && !error.retryable,
+  );
+  assert.equal(messageCalls, 1);
+});
+
+test("a live SENDING ledger entry blocks a concurrent second send", async () => {
+  const db = database();
+  let messageCalls = 0;
+  const provider = new DiscordDmNotificationProvider(db, {
+    enabled: "true",
+    botToken: TOKEN,
+    nowSeconds: () => 500,
+    fetcher: async url => {
+      if (url.endsWith("/channels")) return jsonResponse(200, { id: "234567890123456789" });
+      messageCalls += 1;
+      return jsonResponse(200, { id: "345678901234567890" });
+    },
+  });
+  db.ledger.set(event().id, {
+    status: "SENDING", nonce: "fixednonce", channel_id: "234567890123456789",
+    message_id: null, error_code: null, updated_at: 499, send_started_at: 499,
+  });
+  await assert.rejects(
+    provider.deliver(event(), event().id),
+    error => error instanceof SecurityNotificationDeliveryError &&
+      error.code === "DELIVERY_IN_PROGRESS" && error.retryable,
+  );
+  assert.equal(messageCalls, 0);
 });
