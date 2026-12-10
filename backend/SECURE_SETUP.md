@@ -559,3 +559,15 @@ El servicio **no está conectado a ninguna ruta HTTP**. Su parámetro actorAccou
 
 Pruebas CI: el servicio compila con TypeScript strict y sus casos de OWNER/SECURITY_ADMIN, rol revocado, rol SUPPORT, estados UNKNOWN/DEAD_LETTER, límite de resultados y no-mutación pasan en SQLite local. Las migraciones remotas y la operación real siguen deshabilitadas.
 
+### 25. Endpoint administrativo de revisión (Staging, cerrado por defecto)
+
+Se añadió `GET /v1/admin/security-delivery-review`, integrado en el Worker y respaldado por el servicio de consulta de OWNER/SECURITY_ADMIN. La ruta exige simultáneamente el host exacto de Staging, `APP_ENV=staging`, `SECURITY_DELIVERY_REVIEW_ENDPOINT_ENABLED=true`, `DEVICE_RATE_LIMIT_PEPPER`, firma ECDSA P-256 de un dispositivo activo, nonce/request ID anti-replay, límite de frecuencia y access token vigente de la misma sesión/dispositivo. El actor se deriva exclusivamente de la sesión autenticada. No se aceptan account IDs, roles ni filtros del cliente.
+
+El endpoint permanece cerrado si falta cualquier condición y responde como ruta inexistente. No se añadió cron ni se habilitó el proveedor Discord. La ruta no cambia estados ni ejecuta reenvíos.
+
+Cada consulta autorizada o denegada por falta de rol queda registrada en `security_admin_delivery_review_audit`. Esta tabla no tiene FK hacia cuentas para que la eliminación de una cuenta no altere la evidencia; sus triggers impiden UPDATE y DELETE. Se limita la respuesta a metadatos operativos mínimos y nunca devuelve contenido de mensajes, destinatarios, nonce, canal, provider reference ni payload.
+
+La nueva migración `0017_audit_events_append_only.sql` crea la tabla y los guards; el nombre del archivo es histórico, no modifica la tabla general `audit_events`. La validación local comprueba inserción, inmutabilidad y rechazo de borrado. Mantener `SECURITY_DELIVERY_REVIEW_ENDPOINT_ENABLED` ausente o `false` hasta terminar integración y pruebas controladas.
+
+No existe todavía ninguna operación de resolución/cierre de casos ni una aprobación de dos administradores conectada al flujo. Esa será una fase separada; no se permitirá que una consulta de solo lectura se convierta en una acción de reenvío.
+
