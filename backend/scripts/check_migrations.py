@@ -70,6 +70,8 @@ required = {
     "security_admin_delivery_review_audit",
     "security_delivery_review_proposals",
     "security_delivery_review_resolutions",
+    "security_delivery_review_proposals",
+    "security_delivery_review_resolutions",
 }
 missing = required - tables
 if missing:
