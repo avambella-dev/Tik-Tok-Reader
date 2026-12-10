@@ -482,3 +482,18 @@ La migración `0015_security_notification_consent.sql` y el servicio interno `sr
 - La migración no activa proveedores, no programa entregas y no requiere secretos.
 
 **Estado:** el consentimiento permanece desactivado por defecto y no hay todavía envío externo. Antes de crear el adaptador Discord DM se debe resolver el destinatario desde la identidad Discord activa vinculada a la cuenta, exigir este consentimiento vigente, definir la política de idempotencia del proveedor y probar los casos de identidad desvinculada, cuenta suspendida, revocación y reintentos. No desplegar ni aplicar la migración 0015 a D1 remoto sin autorización expresa.
+
+
+### 20. Adaptador de mensajes privados Discord (sin habilitar)
+
+Se añadió `src/security/discord-dm-notification-provider.ts` y sus pruebas. El adaptador:
+- Solo admite eventos de recuperación conocidos y textos fijos escritos en el servidor. No transmite payloads, digest, códigos de recuperación, tokens, datos LIVE ni contenido aportado por clientes.
+- Resuelve `account_id` desde el agregado de recuperación y vuelve a consultar cuenta activa, identidad Discord verificada/vinculada y consentimiento vigente.
+- Comprueba el consentimiento una segunda vez después de abrir el canal DM y justo antes de enviar el mensaje.
+- Usa `allowed_mentions: { parse: [] }`, nonce determinista de 25 caracteres y `enforce_nonce: true`.
+- Clasifica errores sin guardar respuestas arbitrarias del proveedor. En HTTP 429 respeta `retry_after` y el motor Outbox programa el siguiente intento con ese tiempo acotado.
+- Requiere la variable `SECURITY_DISCORD_DM_DELIVERY_ENABLED=true` y el secreto independiente `DISCORD_BOT_TOKEN`. Ambos son necesarios; si falta cualquiera, no se realiza ninguna llamada a Discord.
+
+**Límite de idempotencia:** Discord documenta que `enforce_nonce` verifica la unicidad solo durante los últimos minutos. Por tanto, evita duplicados en la ventana reciente, pero no garantiza exactamente una entrega ante una respuesta perdida y una repetición mucho más tarde. El Outbox conserva semántica de entrega al menos una vez; no se debe prometer exactamente una vez.
+
+**Estado actual:** el adaptador y las pruebas están en código, pero no se ha conectado a un manejador `scheduled`, no se ha activado el flag, no se ha creado/cargado `DISCORD_BOT_TOKEN`, no se ha desplegado el Worker y no se ha aplicado ninguna migración remota. La entrega real continúa deshabilitada. Antes de habilitarla falta completar la política de deduplicación de largo plazo, revisar permisos/intents y política de DMs del bot, probar contra un entorno Discord controlado y autorizar por separado la configuración/despliegue.
