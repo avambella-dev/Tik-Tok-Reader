@@ -543,6 +543,7 @@ review_objects = {
     "trg_security_delivery_proposal_identity_immutable",
     "trg_security_delivery_proposal_transition",
     "trg_security_delivery_proposal_terminal",
+    "trg_security_delivery_proposal_no_delete",
     "trg_security_delivery_resolution_no_update",
     "trg_security_delivery_resolution_no_delete",
 }
