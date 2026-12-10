@@ -34,7 +34,8 @@ export interface SecurityNotificationProvider {
 export class SecurityNotificationDeliveryError extends Error {
   constructor(
     readonly code: "PROVIDER_UNAVAILABLE" | "PROVIDER_TIMEOUT" |
-      "PROVIDER_RATE_LIMITED" | "PROVIDER_REJECTED" | "INVALID_PROVIDER_RESPONSE",
+      "PROVIDER_RATE_LIMITED" | "PROVIDER_REJECTED" | "INVALID_PROVIDER_RESPONSE" | "DELIVERY_IN_PROGRESS" |
+      "DELIVERY_OUTCOME_UNKNOWN",
     readonly retryable: boolean,
     readonly retryAfterSeconds?: number,
   ) {
