@@ -496,3 +496,35 @@ expect_constraint_failure(
        WHERE outbox_id = 'ledger-test-outbox'""",
 )
 print("Validated durable external delivery ledger and no-resend terminal states.")
+
+
+# Administrative/security audit events are immutable after insertion.
+audit_objects = {
+    "trg_audit_events_no_update",
+    "trg_audit_events_no_delete",
+}
+existing_audit_objects = {
+    row[0] for row in connection.execute(
+        "SELECT name FROM sqlite_master WHERE name IN (?, ?)",
+        tuple(sorted(audit_objects)),
+    )
+}
+if audit_objects - existing_audit_objects:
+    print("Missing append-only audit event guards.", file=sys.stderr)
+    sys.exit(1)
+
+connection.execute(
+    """INSERT INTO audit_events
+       (id, actor_type, actor_id, action, result, correlation_id, created_at)
+       VALUES ('audit-immutable-test', 'ADMIN', 'acct-owner',
+               'TEST_AUDIT', 'SUCCESS', 'correlation-test', 10)"""
+)
+expect_constraint_failure(
+    "audit events cannot be modified",
+    "UPDATE audit_events SET result = 'DENIED' WHERE id = 'audit-immutable-test'",
+)
+expect_constraint_failure(
+    "audit events cannot be deleted",
+    "DELETE FROM audit_events WHERE id = 'audit-immutable-test'",
+)
+print("Validated append-only administrative/security audit trail.")
