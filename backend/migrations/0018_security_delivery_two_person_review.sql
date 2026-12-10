@@ -115,3 +115,9 @@ BEFORE DELETE ON security_delivery_review_resolutions
 BEGIN
   SELECT RAISE(ABORT, 'security_delivery_resolution_append_only');
 END;
+
+CREATE TRIGGER IF NOT EXISTS trg_security_delivery_proposal_no_delete
+BEFORE DELETE ON security_delivery_review_proposals
+BEGIN
+  SELECT RAISE(ABORT, 'security_delivery_proposal_append_only');
+END;
