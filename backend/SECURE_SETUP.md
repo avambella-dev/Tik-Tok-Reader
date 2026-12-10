@@ -545,9 +545,9 @@ Política de seguridad vigente:
 - Si se confirma que no se entregó, se debe cerrar el caso sin reenvío automático. Cualquier nuevo aviso requerirá una acción explícita separada, una nueva identidad de evento/idempotency key y auditoría; nunca reciclar el outbox ID anterior.
 - No copiar tokens, cuerpos completos de mensajes, datos de contacto ni información de recuperación a tickets o registros de revisión.
 
-La base inicial ya define admin_role_assignments (incluidos OWNER y SECURITY_ADMIN) y admin_action_approvals, pero todavía no existe un servicio de autorización administrativa autenticado ni un flujo de aprobación de dos personas conectado a la revisión de entregas. Por esa razón **no se publica todavía una ruta de consulta ni de resolución**, ni se acepta un actorAccountId enviado por el cliente. Antes de habilitar herramientas operativas se debe implementar y probar la derivación del actor desde una sesión verificada, comprobar rol activo en D1, exigir aprobación independiente para cualquier acción que cambie el resultado operativo y registrar cada decisión en audit_events.
+La base inicial define admin_role_assignments (incluidos OWNER y SECURITY_ADMIN) y admin_action_approvals. En la fase original de este diseño aún no había autorización administrativa conectada a la revisión de entregas. **Estado actualizado:** las secciones 24 y 25 implementan y prueban una bandeja de solo lectura autenticada, y la sección 26 incorpora el servicio interno de doble aprobación. La bandeja no acepta actorAccountId del cliente: el actor se deriva de una sesión verificada y su rol activo se comprueba en D1.
 
-La siguiente implementación debe limitarse inicialmente a una bandeja de solo lectura para OWNER/SECURITY_ADMIN. La resolución manual será append-only y nunca modificará los estados terminales UNKNOWN, FAILED, SUPPRESSED o DEAD_LETTER. No se implementa una función de reenvío desde esta bandeja.
+La resolución queda registrada como evidencia append-only y nunca modifica los estados terminales UNKNOWN, FAILED, SUPPRESSED o DEAD_LETTER. No se implementa una función de reenvío desde esta bandeja.
 
 **Estado:** la programación del Worker sigue sin cron y desactivada por flags; no hay secretos configurados, despliegue ni migraciones remotas. Esta sección documenta la política y los requisitos pendientes, no habilita operación real.
 
@@ -555,15 +555,17 @@ La siguiente implementación debe limitarse inicialmente a una bandeja de solo l
 
 Se añadió src/security/security-notification-delivery-review.ts y su suite SQLite. listSecurityDeliveryReview comprueba en D1 que el actor corresponda a una cuenta ACTIVE con rol OWNER o SECURITY_ADMIN no revocado y limita el resultado a 50 registros. La consulta muestra únicamente ID del evento Outbox, tipo fijo, estado, intentos, fecha y códigos internos de error. No expone aggregate_id, digest, destinatario, contenido, channel_id ni provider_reference.
 
-El servicio **no está conectado a ninguna ruta HTTP**. Su parámetro actorAccountId debe ser proporcionado exclusivamente por un futuro handler después de validar una sesión autenticada; nunca debe copiarse de query, body o headers. La existencia del servicio no constituye todavía una consola administrativa utilizable.
+El servicio se conecta únicamente a la ruta de consulta descrita en la sección 25. El parámetro actorAccountId se deriva del access token y de la sesión verificada por el handler; nunca se copia de query, body o headers. La ruta expone exclusivamente metadatos mínimos y permanece desactivada por defecto.
 
-Pruebas CI: el servicio compila con TypeScript strict y sus casos de OWNER/SECURITY_ADMIN, rol revocado, rol SUPPORT, estados UNKNOWN/DEAD_LETTER, límite de resultados y no-mutación pasan en SQLite local. Las migraciones remotas y la operación real siguen deshabilitadas.
+Pruebas CI: el servicio compila con TypeScript strict y sus pruebas SQLite cubren OWNER/SECURITY_ADMIN, rol revocado, rol SUPPORT, estados UNKNOWN/DEAD_LETTER, límite de resultados y no-mutación. Las pruebas end-to-end de la sección 25 cubren firma de dispositivo, sesión, permiso, denegación y cierre por defecto. Las migraciones remotas y la operación real siguen deshabilitadas.
 
 ### 25. Endpoint administrativo de revisión (Staging, cerrado por defecto)
 
 Se añadió `GET /v1/admin/security-delivery-review`, integrado en el Worker y respaldado por el servicio de consulta de OWNER/SECURITY_ADMIN. La ruta exige simultáneamente el host exacto de Staging, `APP_ENV=staging`, `SECURITY_DELIVERY_REVIEW_ENDPOINT_ENABLED=true`, `DEVICE_RATE_LIMIT_PEPPER`, firma ECDSA P-256 de un dispositivo activo, nonce/request ID anti-replay, límite de frecuencia y access token vigente de la misma sesión/dispositivo. El actor se deriva exclusivamente de la sesión autenticada. No se aceptan account IDs, roles ni filtros del cliente.
 
 El endpoint permanece cerrado si falta cualquier condición y responde como ruta inexistente. No se añadió cron ni se habilitó el proveedor Discord. La ruta no cambia estados ni ejecuta reenvíos.
+
+Las pruebas end-to-end verifican acceso con OWNER, denegación a SUPPORT con auditoría, rechazo de firma inválida y respuesta 404 cuando el flag o el host no coinciden.
 
 Cada consulta autorizada o denegada por falta de rol queda registrada en `security_admin_delivery_review_audit`. Esta tabla no tiene FK hacia cuentas para que la eliminación de una cuenta no altere la evidencia; sus triggers impiden UPDATE y DELETE. Se limita la respuesta a metadatos operativos mínimos y nunca devuelve contenido de mensajes, destinatarios, nonce, canal, provider reference ni payload.
 
