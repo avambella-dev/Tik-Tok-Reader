@@ -48,6 +48,7 @@ import com.myclivebot.core.TikFinityVoiceCatalog
 import com.myclivebot.core.PiperVoiceCatalog
 import com.myclivebot.core.PiperSpeechEngine
 import com.myclivebot.core.TikTokProfileLookup
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -69,6 +70,7 @@ import javax.imageio.ImageIO
 import javax.swing.ImageIcon
 import javax.swing.JFrame
 import javax.swing.WindowConstants
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.LinkedHashSet
 import java.util.concurrent.ConcurrentHashMap
@@ -97,6 +99,10 @@ private fun applicationWindow() = androidx.compose.ui.window.application {
     // Install the public cookie store before the first JavaFX WebView is created.
     DesktopTtwidCookieProvider.install()
     val scope = rememberCoroutineScope()
+    // Shutdown work must outlive the Compose scope, which is cancelled as the window exits.
+    val shutdownScope = remember { kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO) }
+    val shutdownStarted = remember { AtomicBoolean(false) }
+    val shutdownComplete = remember { CompletableDeferred<Unit>() }
     val runtimeServices = remember { DesktopRuntimeServices() }
     var historyComments by remember { mutableStateOf<List<LiveComment>>(emptyList()) }
     var profileBusy by remember { mutableStateOf(false) }
@@ -166,6 +172,32 @@ private fun applicationWindow() = androidx.compose.ui.window.application {
         status = "Desconectado"
     }
 
+    suspend fun shutdownRuntime() {
+        if (!shutdownStarted.compareAndSet(false, true)) {
+            shutdownComplete.await()
+            return
+        }
+        try {
+            runCatching { connector?.close() }
+            runCatching { commentPipeline.close() }
+            val workerStopped = runCatching { speechQueue.closeAndJoin() }.getOrDefault(false)
+            if (workerStopped) runCatching { speechEngine.release() }
+            // Do not release a native engine while a timed-out utterance may still be active.
+            speechWorkerScope.cancel()
+            runCatching { runtimeServices.close() }
+        } finally {
+            shutdownComplete.complete(Unit)
+        }
+    }
+
+    fun requestApplicationExit() {
+        stopLive()
+        shutdownScope.launch {
+            shutdownRuntime()
+            withContext(Dispatchers.Main.immediate) { exitApplication() }
+        }
+    }
+
     fun installUpdate(target: DesktopUpdateInfo) {
         scope.launch {
             updateBusy = true
@@ -224,18 +256,8 @@ private fun applicationWindow() = androidx.compose.ui.window.application {
 
     DisposableEffect(Unit) {
         onDispose {
-            // Shutdown may wait for an in-flight network/native TTS utterance and
-            // SQLite writes. Keep that work off the Compose/EDT lifecycle thread.
-            kotlinx.coroutines.CoroutineScope(
-                kotlinx.coroutines.SupervisorJob() + Dispatchers.IO
-            ).launch {
-                runCatching { connector?.close() }
-                runCatching { commentPipeline.close() }
-                val workerStopped = runCatching { speechQueue.closeAndJoin() }.getOrDefault(false)
-                if (workerStopped) runCatching { speechEngine.release() }
-                speechWorkerScope.cancel()
-                runCatching { runtimeServices.close() }
-            }
+            // Fallback for disposal paths not initiated by the explicit exit handlers.
+            shutdownScope.launch { shutdownRuntime() }
         }
     }
 
@@ -245,7 +267,7 @@ private fun applicationWindow() = androidx.compose.ui.window.application {
             val icon = createTrayIcon(
                 onOpen = { windowVisible = true },
                 onDisconnect = { stopLive() },
-                onExit = { stopLive(); exitApplication() }
+                onExit = { requestApplicationExit() }
             )
             runCatching {
                 SystemTray.getSystemTray().add(icon)
@@ -346,7 +368,7 @@ private fun applicationWindow() = androidx.compose.ui.window.application {
             visible = windowVisible,
             onCloseRequest = {
                 if (trayAvailable && (connected || connecting)) windowVisible = false
-                else { stopLive(); exitApplication() }
+                else { requestApplicationExit() }
             },
             title = "Tik Tok Reader"
         ) {
