@@ -326,3 +326,25 @@ test("scheduled security outbox refuses production even when delivery flags are 
   assert.equal(waitUntilCalls, 0);
   assert.equal(db.statements.length, 0);
 });
+test("administrative delivery review route stays hidden unless explicitly enabled on staging", async () => {
+  const db = createD1Mock();
+  const url = "https://tik-tok-reader-membership-staging.rxxsk8.workers.dev/v1/admin/security-delivery-review";
+  const response = await worker.fetch(new Request(url), createEnv(db));
+  assert.equal(response.status, 404);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.equal(db.statements.length, 0);
+
+  const production = await worker.fetch(
+    new Request(url),
+    { ...createEnv(db), APP_ENV: "production", SECURITY_DELIVERY_REVIEW_ENDPOINT_ENABLED: "true" },
+  );
+  assert.equal(production.status, 404);
+  assert.equal(db.statements.length, 0);
+
+  const wrongHost = await worker.fetch(
+    new Request("https://api.example.test/v1/admin/security-delivery-review"),
+    { ...createEnv(db), SECURITY_DELIVERY_REVIEW_ENDPOINT_ENABLED: "true" },
+  );
+  assert.equal(wrongHost.status, 404);
+  assert.equal(db.statements.length, 0);
+});
