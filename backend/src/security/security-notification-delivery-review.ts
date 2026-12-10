@@ -17,7 +17,7 @@ export interface SecurityDeliveryReviewDatabase {
 export interface SecurityDeliveryReviewItem {
   outboxId: string;
   eventType: string;
-  outboxStatus: "DEAD_LETTER";
+  outboxStatus: "PENDING" | "PROCESSING" | "DEAD_LETTER";
   attempts: number;
   createdAt: number;
   outboxErrorCode: string | null;
@@ -75,7 +75,7 @@ export async function listSecurityDeliveryReview(
   ).bind(limit).all<{
     outbox_id: string;
     event_type: string;
-    delivery_status: string;
+    delivery_status: "PENDING" | "PROCESSING" | "DEAD_LETTER";
     attempts: number;
     created_at: number;
     last_error_code: string | null;
@@ -87,7 +87,7 @@ export async function listSecurityDeliveryReview(
   return (result.results ?? []).map(row => ({
     outboxId: row.outbox_id,
     eventType: row.event_type,
-    outboxStatus: "DEAD_LETTER" as const,
+    outboxStatus: row.delivery_status,
     attempts: row.attempts,
     createdAt: row.created_at,
     outboxErrorCode: row.last_error_code,
