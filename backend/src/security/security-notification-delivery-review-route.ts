@@ -66,7 +66,9 @@ async function writeAudit(
     Math.floor(Date.now() / 1000),
     count,
   ).run();
-  if (write.success === false) throw new Error("ADMIN_REVIEW_AUDIT_WRITE_FAILED");
+  if (write.success === false || write.meta?.changes !== 1) {
+    throw new Error("ADMIN_REVIEW_AUDIT_WRITE_FAILED");
+  }
 }
 
 function authFailure(reason: string, requestId: string, retry?: number): Response {
