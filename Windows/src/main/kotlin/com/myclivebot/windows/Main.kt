@@ -49,6 +49,7 @@ import com.myclivebot.core.PiperVoiceCatalog
 import com.myclivebot.core.PiperSpeechEngine
 import com.myclivebot.core.TikTokProfileLookup
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -127,7 +128,12 @@ private fun applicationWindow() = androidx.compose.ui.window.application {
             SwingUtilities.invokeLater { voiceStatus = error.message ?: "Error del motor de voz." }
         }
     }
-    val speechQueue = remember { SpeechQueueWorker(speechEngine, scope, capacity = readerSettings.maxQueueSize) }
+    // Keep the consumer alive long enough to finish its active utterance during
+    // composition disposal; rememberCoroutineScope is cancelled too early for that.
+    val speechWorkerScope = remember {
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Default)
+    }
+    val speechQueue = remember { SpeechQueueWorker(speechEngine, speechWorkerScope, capacity = readerSettings.maxQueueSize) }
     val commentPipeline = remember { CommentPipeline(CommentFilter(), speechQueue, readerSettings) }
 
     fun saveReaderSettings(next: ReaderSettings) {
@@ -227,6 +233,7 @@ private fun applicationWindow() = androidx.compose.ui.window.application {
                 runCatching { commentPipeline.close() }
                 val workerStopped = runCatching { speechQueue.closeAndJoin() }.getOrDefault(false)
                 if (workerStopped) runCatching { speechEngine.release() }
+                speechWorkerScope.cancel()
                 runCatching { runtimeServices.close() }
             }
         }

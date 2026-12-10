@@ -620,18 +620,20 @@ class BotForegroundService : Service() {
         releaseLiveWakeLock()
 
         if (!shutdownCompleted) {
-            // The system may destroy the service without ACTION_STOP. Keep the
-            // fallback cleanup off the main thread and preserve TTS release order.
+            // The worker belongs to serviceScope. Do not cancel that scope until
+            // the independent cleanup has joined the active utterance.
             val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
             cleanupScope.launch {
                 val workerStopped = runCatching { queueToClose?.closeAndJoin() ?: true }.getOrDefault(false)
                 if (!workerStopped) runCatching { engineToRelease?.stop() }
                 runCatching { historyToClose.close() }
                 if (workerStopped) runCatching { engineToRelease?.release() }
+                serviceScope.cancel()
                 cleanupScope.cancel()
             }
+        } else {
+            serviceScope.cancel()
         }
-        serviceScope.cancel()
         super.onDestroy()
     }
 
