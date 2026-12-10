@@ -283,3 +283,31 @@ test("simultaneous independent approvals can create only one immutable resolutio
     "SELECT COUNT(*) AS count FROM security_delivery_review_resolutions WHERE outbox_id='review-race'",
   ).get().count, 1);
 });
+test("proposal evidence cannot be deleted before or after a decision", async () => {
+  const { sqlite, database } = createDatabase();
+  seedAdmin(sqlite, "owner-keep", "OWNER");
+  seedAdmin(sqlite, "security-keep", "SECURITY_ADMIN");
+  seedReviewCase(sqlite, "review-keep");
+
+  const proposal = await proposeSecurityDeliveryResolution(database, {
+    outboxId: "review-keep",
+    requestedByAccountId: "owner-keep",
+    resolution: "CLOSED_UNDELIVERED",
+    reasonCode: "NO_MESSAGE_FOUND_AFTER_REVIEW",
+    nowSeconds: 100,
+  });
+  assert.throws(
+    () => sqlite.prepare("DELETE FROM security_delivery_review_proposals WHERE id=?").run(proposal.proposalId),
+    /security_delivery_proposal_append_only/,
+  );
+  await approveSecurityDeliveryResolution(database, {
+    proposalId: proposal.proposalId,
+    approvedByAccountId: "security-keep",
+    nowSeconds: 110,
+  });
+  assert.throws(
+    () => sqlite.prepare("DELETE FROM security_delivery_review_proposals WHERE id=?").run(proposal.proposalId),
+    /security_delivery_proposal_append_only/,
+  );
+});
+
