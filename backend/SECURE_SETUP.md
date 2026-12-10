@@ -571,3 +571,18 @@ La nueva migración `0017_audit_events_append_only.sql` crea la tabla y los guar
 
 No existe todavía ninguna operación de resolución/cierre de casos ni una aprobación de dos administradores conectada al flujo. Esa será una fase separada; no se permitirá que una consulta de solo lectura se convierta en una acción de reenvío.
 
+### 26. Resolución administrativa con doble control (servicio interno, sin endpoint)
+
+Se añadió la migración `0018_security_delivery_two_person_review.sql` y el servicio `src/security/security-delivery-review-workflow.ts`. Permiten proponer dos desenlaces para un caso `UNKNOWN`/ `DEAD_LETTER`: `CONFIRMED_SENT` (requiere un ID de mensaje Discord válido) o `CLOSED_UNDELIVERED` (sin ID de mensaje).
+
+Controles:
+- Solo una cuenta activa con rol vigente `OWNER` o `SECURITY_ADMIN` puede crear una propuesta.
+- La propuesta contiene un digest SHA-256 de todos los campos inmutables y caduca en 15 minutos.
+- Solo existe una propuesta pendiente por evento Outbox.
+- La misma cuenta no puede solicitar y aprobar. La aprobación requiere una segunda cuenta activa con rol `OWNER` o `SECURITY_ADMIN`.
+- La decisión y el registro de resolución se escriben en un único D1 batch; una carrera entre aprobadores solo puede producir una resolución.
+- La propuesta pasa a estado terminal y la resolución queda append-only, con ambos actores y las marcas de tiempo.
+- Ni la aprobación ni el cierre modifican `security_event_outbox` o `security_notification_delivery_attempts`; no se cambia nonce, no se restablece `PREPARED` y no se envía ningún mensaje.
+
+**Estado:** el servicio aún no está conectado a rutas HTTP ni a una consola. No se permite que la app cliente lo invoque directamente. Antes de crear endpoints se completarán las pruebas SQLite/CI y una revisión de la autorización de dos personas, expiración, concurrencia, integridad del digest y estados inmutables. No habilitar el endpoint de consulta ni el Worker programado durante esta etapa.
+
