@@ -68,6 +68,8 @@ required = {
     "account_deletion_requests",
     "data_erasure_jobs",
     "security_admin_delivery_review_audit",
+    "security_delivery_review_proposals",
+    "security_delivery_review_resolutions",
 }
 missing = required - tables
 if missing:
@@ -530,3 +532,74 @@ expect_constraint_failure(
     "DELETE FROM security_admin_delivery_review_audit WHERE id = 'delivery-audit-test'",
 )
 print("Validated append-only administrative delivery-review audit trail.")
+
+
+# Two-person adjudication must preserve a distinct requester and approver,
+# enforce a single final resolution per outbox event, and keep evidence immutable.
+review_objects = {
+    "idx_security_delivery_one_pending_proposal",
+    "idx_security_delivery_proposals_expiry",
+    "idx_security_delivery_resolutions_recorded",
+    "trg_security_delivery_proposal_identity_immutable",
+    "trg_security_delivery_proposal_transition",
+    "trg_security_delivery_proposal_terminal",
+    "trg_security_delivery_resolution_no_update",
+    "trg_security_delivery_resolution_no_delete",
+}
+existing_review_objects = {
+    row[0] for row in connection.execute(
+        "SELECT name FROM sqlite_master WHERE type IN ('index', 'trigger') AND name IN ("
+        + ",".join("?" for _ in review_objects)
+        + ")",
+        tuple(sorted(review_objects)),
+    )
+}
+if review_objects - existing_review_objects:
+    print("Missing two-person delivery review guards.", file=sys.stderr)
+    sys.exit(1)
+
+connection.execute(
+    """INSERT INTO security_delivery_review_proposals
+       (id, outbox_id, resolution, provider_message_id, reason_code, action_digest,
+        requested_by_account_id, status, created_at, expires_at)
+       VALUES ('review-proposal-test', 'ledger-test-outbox', 'CLOSED_UNDELIVERED',
+               NULL, 'NO_MESSAGE_FOUND_AFTER_REVIEW', 'digest-test',
+               'acct-owner', 'PENDING', 20, 920)"""
+)
+expect_constraint_failure(
+    "delivery review cannot be approved by the requester",
+    """UPDATE security_delivery_review_proposals
+       SET status='EXECUTED', decided_by_account_id='acct-owner',
+           decided_at=30, executed_at=30
+       WHERE id='review-proposal-test'""",
+)
+connection.execute(
+    """UPDATE security_delivery_review_proposals
+       SET status='EXECUTED', decided_by_account_id='acct-guest-a',
+           decided_at=30, executed_at=30
+       WHERE id='review-proposal-test'"""
+)
+expect_constraint_failure(
+    "executed delivery review proposal is terminal",
+    """UPDATE security_delivery_review_proposals
+       SET status='REJECTED' WHERE id='review-proposal-test'""",
+)
+connection.execute(
+    """INSERT INTO security_delivery_review_resolutions
+       (id, proposal_id, outbox_id, resolution, provider_message_id,
+        reason_code, action_digest, requested_by_account_id,
+        approved_by_account_id, requested_at, approved_at, recorded_at)
+       VALUES ('review-resolution-test', 'review-proposal-test', 'ledger-test-outbox',
+               'CLOSED_UNDELIVERED', NULL, 'NO_MESSAGE_FOUND_AFTER_REVIEW',
+               'digest-test', 'acct-owner', 'acct-guest-a', 20, 30, 30)"""
+)
+expect_constraint_failure(
+    "delivery review resolution evidence cannot be modified",
+    """UPDATE security_delivery_review_resolutions
+       SET reason_code='MANUAL_REVIEW_COMPLETE' WHERE id='review-resolution-test'""",
+)
+expect_constraint_failure(
+    "delivery review resolution evidence cannot be deleted",
+    """DELETE FROM security_delivery_review_resolutions WHERE id='review-resolution-test'""",
+)
+print("Validated independent two-person delivery adjudication and immutable resolutions.")
