@@ -36,6 +36,7 @@ export class SecurityNotificationDeliveryError extends Error {
     readonly code: "PROVIDER_UNAVAILABLE" | "PROVIDER_TIMEOUT" |
       "PROVIDER_RATE_LIMITED" | "PROVIDER_REJECTED" | "INVALID_PROVIDER_RESPONSE",
     readonly retryable: boolean,
+    readonly retryAfterSeconds?: number,
   ) {
     super(code);
     this.name = "SecurityNotificationDeliveryError";
@@ -193,7 +194,12 @@ export async function processSecurityEventOutbox(
     } catch (error) {
       const retryable = isRetryable(error);
       const deadLetter = !retryable || row.attempts >= maxAttempts;
-      const nextAttempt = deadLetter ? now : now + retryDelaySeconds(row.attempts, random);
+      const providerDelay = error instanceof SecurityNotificationDeliveryError
+        ? error.retryAfterSeconds : undefined;
+      const boundedProviderDelay = Number.isSafeInteger(providerDelay)
+        ? Math.min(21_600, Math.max(1, providerDelay as number)) : null;
+      const nextAttempt = deadLetter ? now : now +
+        (boundedProviderDelay ?? retryDelaySeconds(row.attempts, random));
       const errorCode = safeErrorCode(error);
       const update = await input.database.prepare(
         `UPDATE security_event_outbox
