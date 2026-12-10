@@ -2,7 +2,7 @@ name: Tik Tok Reader para Windows
 
 on:
   push:
-    branches: [Windows-test]
+    branches: [Windows-test, login-acceso]
     paths:
       - "Windows/**"
       - ".github/workflows/windows-exe.yml"

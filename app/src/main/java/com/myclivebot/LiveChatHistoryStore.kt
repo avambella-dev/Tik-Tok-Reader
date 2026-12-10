@@ -57,10 +57,7 @@ class LiveChatHistoryStore(context: Context) : SQLiteOpenHelper(
     private fun <T> afterPendingWrites(block: () -> T): T {
         val task = FutureTask(Callable { block() })
         synchronized(writerLock) {
-            if (writer.isShutdown) {
-                writer.awaitTermination(5, TimeUnit.SECONDS)
-                return block()
-            }
+            check(!writer.isShutdown) { "El historial de chat ya está cerrado." }
             try {
                 writer.execute(task)
             } catch (_: RejectedExecutionException) {

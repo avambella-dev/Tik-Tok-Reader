@@ -217,7 +217,19 @@ private fun applicationWindow() = androidx.compose.ui.window.application {
     }
 
     DisposableEffect(Unit) {
-        onDispose { connector?.close(); commentPipeline.close(); speechQueue.close(); speechEngine.release(); runtimeServices.close() }
+        onDispose {
+            // Shutdown may wait for an in-flight network/native TTS utterance and
+            // SQLite writes. Keep that work off the Compose/EDT lifecycle thread.
+            kotlinx.coroutines.CoroutineScope(
+                kotlinx.coroutines.SupervisorJob() + Dispatchers.IO
+            ).launch {
+                runCatching { connector?.close() }
+                runCatching { commentPipeline.close() }
+                val workerStopped = runCatching { speechQueue.closeAndJoin() }.getOrDefault(false)
+                if (workerStopped) runCatching { speechEngine.release() }
+                runCatching { runtimeServices.close() }
+            }
+        }
     }
 
     DisposableEffect(Unit) {
