@@ -386,3 +386,42 @@ if notification_objects - existing_notification_objects:
     print("Missing security inbox index/trigger.", file=sys.stderr)
     sys.exit(1)
 print("Validated authenticated security inbox read marker and guards.")
+
+
+# Optional Discord security DMs must remain opt-in and revocable.
+preference_columns = {
+    row[1] for row in connection.execute(
+        "PRAGMA table_info(account_security_notification_preferences)"
+    )
+}
+required_preference_columns = {
+    "account_id", "discord_dm_enabled", "discord_dm_consent_version",
+    "discord_dm_consented_at", "discord_dm_revoked_at", "updated_at",
+}
+if required_preference_columns - preference_columns:
+    print("Missing security notification consent columns.", file=sys.stderr)
+    sys.exit(1)
+
+preference_objects = {
+    "idx_security_notification_discord_opt_in",
+    "trg_security_notification_consent_version",
+}
+existing_preference_objects = {
+    row[0] for row in connection.execute(
+        "SELECT name FROM sqlite_master WHERE name IN ("
+        + ",".join("?" for _ in preference_objects)
+        + ")",
+        tuple(sorted(preference_objects)),
+    )
+}
+if preference_objects - existing_preference_objects:
+    print("Missing security notification consent index/trigger.", file=sys.stderr)
+    sys.exit(1)
+
+expect_constraint_failure(
+    "Discord DMs cannot be enabled without explicit versioned consent",
+    """INSERT INTO account_security_notification_preferences
+       (account_id, discord_dm_enabled, updated_at)
+       VALUES ('acct-owner', 1, 10)""",
+)
+print("Validated opt-in-by-default-off Discord security notification consent.")
