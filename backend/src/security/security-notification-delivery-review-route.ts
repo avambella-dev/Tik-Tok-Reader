@@ -122,7 +122,7 @@ export async function handleSecurityDeliveryReviewRoute(
       deviceId,
       signature,
     }, env.DEVICE_RATE_LIMIT_PEPPER, "security-delivery-review");
-    if (!device.ok) return authFailure(device.reason, requestId, device.retryAfterSeconds);
+    if (device.ok === false) return authFailure(device.reason, requestId, device.retryAfterSeconds);
 
     const bearer = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(request.headers.get("authorization") ?? "");
     if (!bearer) {
