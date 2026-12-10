@@ -361,4 +361,35 @@ class SpeechQueueWorkerTest {
         }
     }
 
+
+    @Test fun queueCanBeReusedAfterClearingOldLiveComments() {
+        val gate = CompletableDeferred<Unit>()
+        val spoken = mutableListOf<String>()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val engine = object : SpeechEngine {
+            override suspend fun initialize() = Unit
+            override suspend fun speak(text: String) {
+                spoken += text
+                if (text == "active old-session speech") gate.await()
+            }
+            override suspend fun stop() = Unit
+        }
+        val worker = SpeechQueueWorker(engine, scope, capacity = 3)
+
+        try {
+            assertTrue(worker.enqueue("active old-session speech", comment = true, itemId = "old-active"))
+            assertTrue(worker.enqueue("stale queued comment", comment = true, itemId = "old-pending"))
+            assertEquals(1, worker.clearPendingComments())
+            worker.updateCapacity(1)
+            assertTrue(worker.enqueue("new-session comment", comment = true, itemId = "new"))
+            assertTrue(!worker.enqueue("beyond new capacity", comment = true, itemId = "overflow"))
+            gate.complete(Unit)
+            assertEquals(listOf("active old-session speech", "new-session comment"), spoken)
+        } finally {
+            gate.complete(Unit)
+            worker.close()
+            scope.cancel()
+        }
+    }
+
 }
