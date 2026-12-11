@@ -206,7 +206,10 @@ internal class LocalBridgePairingHttpServer(
                     }catch(_){}
                   };
                   current.onerror=()=>{
-                    if(!connected)showPairing('No hay una sesión válida. Introduce el código generado en Tik Tok Reader.');
+                    if(!connected){
+                      showPairing('No hay una sesión válida. Introduce el código generado en Tik Tok Reader.');
+                      if(socket===current)socket=null;
+                    }
                   };
                   current.onclose=()=>{
                     const shouldReconnect=connected||reconnecting;
