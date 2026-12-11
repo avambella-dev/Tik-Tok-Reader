@@ -87,4 +87,41 @@ class LocalBridgeServerSecurityTest {
         }
     }
 
+    @Test
+    fun pairingEndpointRejectsForeignOriginAndNeverExposesSessionCookieInPage() {
+        val auth = LocalBridgeAuth()
+        val pairingServer = LocalBridgePairingHttpServer(auth)
+
+        try {
+            pairingServer.start()
+            val pageRequest = HttpRequest.newBuilder(URI("http://127.0.0.1:8766/"))
+                .timeout(Duration.ofSeconds(3))
+                .GET()
+                .build()
+            val pageResponse = httpClient.send(pageRequest, HttpResponse.BodyHandlers.ofString())
+
+            assertEquals(200, pageResponse.statusCode())
+            assertFalse(pageResponse.body().contains(LocalBridgePairingHttpServer.SESSION_COOKIE))
+            assertFalse(pageResponse.headers().firstValue("Set-Cookie").isPresent)
+            val csp = pageResponse.headers().firstValue("Content-Security-Policy").orElse("")
+            assertTrue(csp.contains("script-src 'nonce-"))
+            assertTrue(Regex("""<script nonce="[A-Za-z0-9_-]+">""").containsMatchIn(pageResponse.body()))
+
+            val code = auth.createPairingCode()
+            val deniedRequest = HttpRequest.newBuilder(URI("http://127.0.0.1:8766/pair"))
+                .timeout(Duration.ofSeconds(3))
+                .header("Origin", "https://attacker.example")
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("""{"code":"$code"}"""))
+                .build()
+            val deniedResponse = httpClient.send(deniedRequest, HttpResponse.BodyHandlers.ofString())
+
+            assertEquals(403, deniedResponse.statusCode())
+            assertNotNull(auth.consumePairingCode(code), "Foreign Origin must not consume the pairing code")
+        } finally {
+            pairingServer.close()
+            auth.clear()
+        }
+    }
+
 }
