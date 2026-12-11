@@ -8,6 +8,7 @@ import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.time.Duration
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.test.assertEquals
@@ -25,7 +26,7 @@ class LocalBridgeServerSecurityTest {
         val auth = LocalBridgeAuth()
         val bridge = LocalBridgeServer(auth = auth)
         val opened = AtomicBoolean(false)
-        val messages = mutableListOf<String>()
+        val readyLatch = CountDownLatch(1)
 
         fun client(origin: String, cookie: String? = null) =
             object : WebSocketClient(URI("ws://127.0.0.1:8765/ws")) {
@@ -39,7 +40,7 @@ class LocalBridgeServerSecurityTest {
                 }
 
                 override fun onMessage(message: String) {
-                    synchronized(messages) { messages.add(message) }
+                    if (message.contains("\"type\":\"bridge_ready\"")) readyLatch.countDown()
                 }
 
                 override fun onClose(code: Int, reason: String, remote: Boolean) = Unit
@@ -78,7 +79,7 @@ class LocalBridgeServerSecurityTest {
             val accepted = client("http://127.0.0.1:8766", cookiePair)
             assertTrue(accepted.connectBlocking(5, TimeUnit.SECONDS))
             assertTrue(opened.get(), "Authenticated connection should reach onOpen")
-            assertTrue(accepted.awaitMessage("bridge_ready", 2, TimeUnit.SECONDS))
+            assertTrue(readyLatch.await(2, TimeUnit.SECONDS), "Authenticated peer should receive bridge_ready")
             accepted.closeBlocking()
         } finally {
             bridge.stop()
@@ -86,20 +87,4 @@ class LocalBridgeServerSecurityTest {
         }
     }
 
-    private fun WebSocketClient.awaitMessage(
-        expected: String,
-        timeout: Long,
-        unit: TimeUnit
-    ): Boolean {
-        val deadline = System.nanoTime() + unit.toNanos(timeout)
-        while (System.nanoTime() < deadline) {
-            val found = synchronized(this@LocalBridgeServerSecurityTest) {
-                // The server's first application frame is bridge_ready; wait for the callback.
-                false
-            }
-            if (found) return true
-            Thread.sleep(10)
-        }
-        return false
-    }
 }
