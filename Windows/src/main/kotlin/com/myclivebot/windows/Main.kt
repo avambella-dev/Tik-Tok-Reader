@@ -48,7 +48,6 @@ import com.myclivebot.core.TikFinityVoiceCatalog
 import com.myclivebot.core.PiperVoiceCatalog
 import com.myclivebot.core.PiperSpeechEngine
 import com.myclivebot.core.TikTokProfileLookup
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -101,8 +100,7 @@ private fun applicationWindow() = androidx.compose.ui.window.application {
     val scope = rememberCoroutineScope()
     // Shutdown work must outlive the Compose scope, which is cancelled as the window exits.
     val shutdownScope = remember { kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO) }
-    val shutdownStarted = remember { AtomicBoolean(false) }
-    val shutdownComplete = remember { CompletableDeferred<Unit>() }
+    val exitRequested = remember { AtomicBoolean(false) }
     val runtimeServices = remember { DesktopRuntimeServices() }
     var historyComments by remember { mutableStateOf<List<LiveComment>>(emptyList()) }
     var profileBusy by remember { mutableStateOf(false) }
@@ -172,26 +170,26 @@ private fun applicationWindow() = androidx.compose.ui.window.application {
         status = "Desconectado"
     }
 
+    val shutdownCoordinator = remember {
+        DesktopRuntimeShutdown(
+            closeConnector = { connector?.close() },
+            closePipeline = { commentPipeline.close() },
+            closeSpeechQueue = { speechQueue.closeAndJoin() },
+            releaseSpeechEngine = { speechEngine.release() },
+            cancelSpeechScope = { speechWorkerScope.cancel() },
+            closeRuntimeServices = { runtimeServices.close() }
+        )
+    }
+
     suspend fun shutdownRuntime() {
-        if (!shutdownStarted.compareAndSet(false, true)) {
-            shutdownComplete.await()
-            return
-        }
-        try {
-            runCatching { connector?.close() }
-            runCatching { commentPipeline.close() }
-            val workerStopped = runCatching { speechQueue.closeAndJoin() }.getOrDefault(false)
-            if (workerStopped) runCatching { speechEngine.release() }
-            // Do not release a native engine while a timed-out utterance may still be active.
-            speechWorkerScope.cancel()
-            runCatching { runtimeServices.close() }
-        } finally {
-            shutdownComplete.complete(Unit)
-        }
+        // The coordinator isolates failures and guarantees one ordered cleanup pass.
+        shutdownCoordinator.shutdown()
     }
 
     fun requestApplicationExit() {
-        stopLive()
+        // Avoid closing the connector synchronously on the AWT/Compose callback thread.
+        // The coordinator performs guarded cleanup on the independent IO scope.
+        if (!exitRequested.compareAndSet(false, true)) return
         shutdownScope.launch {
             shutdownRuntime()
             withContext(Dispatchers.Main.immediate) { exitApplication() }
