@@ -124,6 +124,7 @@ private fun applicationWindow() = androidx.compose.ui.window.application {
     val processedCommentSideEffects = remember { LinkedHashSet<String>() }
     val djMusicState by DjMusicController.state.collectAsState()
     var readerSettings by remember { mutableStateOf(DesktopSettingsStore.load()) }
+    var bridgePairingCode by remember { mutableStateOf<String?>(null) }
     var filteredComments by remember { mutableStateOf(0) }
     var voiceMuted by remember { mutableStateOf(false) }
     var voiceStatus by remember { mutableStateOf("Motor de voz listo.") }
@@ -139,6 +140,12 @@ private fun applicationWindow() = androidx.compose.ui.window.application {
     }
     val speechQueue = remember { SpeechQueueWorker(speechEngine, speechWorkerScope, capacity = readerSettings.maxQueueSize) }
     val commentPipeline = remember { CommentPipeline(CommentFilter(), speechQueue, readerSettings) }
+
+    LaunchedEffect(bridgePairingCode) {
+        val issuedCode = bridgePairingCode ?: return@LaunchedEffect
+        delay(120_000)
+        if (bridgePairingCode == issuedCode) bridgePairingCode = null
+    }
 
     fun saveReaderSettings(next: ReaderSettings) {
         readerSettings = next
@@ -733,6 +740,53 @@ private fun applicationWindow() = androidx.compose.ui.window.application {
                                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
                                 verticalArrangement = Arrangement.spacedBy(14.dp)
                             ) {
+                            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
+                                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text("OBS · LocalBridge", fontWeight = FontWeight.SemiBold)
+                                    Text("Conecta una fuente de navegador de OBS al puente local. El código es de un solo uso y caduca en dos minutos.", color = Muted, fontSize = 12.sp)
+                                    Text("URL de la fuente de navegador", color = Muted, fontSize = 11.sp)
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text("http://127.0.0.1:8766/", modifier = Modifier.weight(1f), color = Color.White, fontSize = 13.sp)
+                                        OutlinedButton(onClick = {
+                                            java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(
+                                                java.awt.datatransfer.StringSelection("http://127.0.0.1:8766/"),
+                                                null
+                                            )
+                                        }) { Text("Copiar URL") }
+                                    }
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(
+                                            enabled = runtimeServices.isBridgeRunning(),
+                                            onClick = { bridgePairingCode = runtimeServices.createBridgePairingCode() }
+                                        ) { Text("Generar código") }
+                                        Text(
+                                            if (runtimeServices.isBridgeRunning()) "Puente local disponible" else "Puente local no disponible",
+                                            color = if (runtimeServices.isBridgeRunning()) Cyan else Color(0xFFFFA6A6),
+                                            fontSize = 11.sp
+                                        )
+                                    }
+                                    if (bridgePairingCode != null) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Text(
+                                                bridgePairingCode.orEmpty(),
+                                                modifier = Modifier.weight(1f),
+                                                color = Cyan,
+                                                fontSize = 18.sp,
+                                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
+                                            )
+                                            OutlinedButton(onClick = {
+                                                bridgePairingCode?.let { code ->
+                                                    java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(
+                                                        java.awt.datatransfer.StringSelection(code),
+                                                        null
+                                                    )
+                                                }
+                                            }) { Text("Copiar código") }
+                                        }
+                                        Text("Pega este código en la página abierta dentro de OBS. La cuenta atrás es de dos minutos.", color = Muted, fontSize = 11.sp)
+                                    }
+                                }
+                            }
                             Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
                                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Text("Apariencia", fontWeight = FontWeight.SemiBold)
