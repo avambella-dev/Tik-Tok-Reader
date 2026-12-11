@@ -59,13 +59,15 @@ class LocalBridgeAuthTest {
 
     @Test
     fun activeSessionsAreBoundedAndExpiredSessionsArePruned() {
-        val auth = LocalBridgeAuth()
+        var now = 100_000L
+        val auth = LocalBridgeAuth(nanoTime = { now })
         repeat(LocalBridgeAuth.MAX_SESSIONS) {
             assertNotNull(auth.consumePairingCode(auth.createPairingCode()))
         }
 
-        val pendingCode = auth.createPairingCode()
-        assertNull(auth.consumePairingCode(pendingCode))
+        assertNull(auth.consumePairingCode(auth.createPairingCode()))
+        now += LocalBridgeAuth.SESSION_TTL_NANOS
+        assertNotNull(auth.consumePairingCode(auth.createPairingCode()))
     }
 
     @Test
