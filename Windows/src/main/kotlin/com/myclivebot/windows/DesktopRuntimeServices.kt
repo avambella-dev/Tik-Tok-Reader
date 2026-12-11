@@ -12,12 +12,12 @@ import org.json.JSONObject
  */
 class DesktopRuntimeServices : AutoCloseable {
     private val history = runCatching { DesktopLiveChatHistoryStore() }.getOrNull()
-    private val bridge = LocalBridgeServer { command, value ->
+    private val bridge = LocalBridgeServer(onCommand = { command, value ->
         when (command) {
             "ping" -> bridgeRef?.publish("pong", JSONObject().put("value", value))
             "status" -> bridgeRef?.publish("status", JSONObject().put("value", "running"))
         }
-    }
+    })
 
     @Volatile private var closed = false
 
