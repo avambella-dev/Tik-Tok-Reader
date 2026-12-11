@@ -8,7 +8,10 @@ import java.net.InetSocketAddress
 import java.nio.charset.StandardCharsets
 import java.security.SecureRandom
 import java.util.Base64
+import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.Executors
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -29,8 +32,17 @@ internal class LocalBridgePairingHttpServer(
     }
 
     private val closed = AtomicBoolean(false)
-    private val executor = Executors.newSingleThreadExecutor { runnable ->
-        Thread(runnable, "TikTokReader-LocalBridge-HTTP").apply { isDaemon = true }
+    private val executor = ThreadPoolExecutor(
+        4,
+        8,
+        30L,
+        TimeUnit.SECONDS,
+        ArrayBlockingQueue(32),
+        { runnable -> Thread(runnable, "TikTokReader-LocalBridge-HTTP").apply { isDaemon = true } },
+        ThreadPoolExecutor.AbortPolicy()
+    )
+    private val timeoutExecutor = Executors.newSingleThreadScheduledExecutor { runnable ->
+        Thread(runnable, "TikTokReader-LocalBridge-HTTP-Timeout").apply { isDaemon = true }
     }
     private var server: HttpServer? = null
     private var rateWindowStartedAt = System.nanoTime()
@@ -47,6 +59,11 @@ internal class LocalBridgePairingHttpServer(
     }
 
     private fun handle(exchange: HttpExchange) {
+        val requestTimeout = timeoutExecutor.schedule(
+            { runCatching { exchange.close() } },
+            5,
+            TimeUnit.SECONDS
+        )
         try {
             if (closed.get() || !exchange.remoteAddress.address.isLoopbackAddress ||
                 exchange.requestHeaders.getFirst("Host") != "$HOST:$PORT"
@@ -65,6 +82,7 @@ internal class LocalBridgePairingHttpServer(
         } catch (_: Exception) {
             runCatching { respond(exchange, 400, "{\"error\":\"bad_request\"}") }
         } finally {
+            requestTimeout.cancel(false)
             runCatching { exchange.close() }
         }
     }
@@ -74,15 +92,29 @@ internal class LocalBridgePairingHttpServer(
             exchange.requestHeaders.getFirst("Content-Type")
                 ?.substringBefore(';')?.trim()
                 ?.equals("application/json", ignoreCase = true) != true ||
-            !allowPairRequest()
+            exchange.requestHeaders.getFirst("Transfer-Encoding") != null
         ) {
             respond(exchange, 403, "{\"error\":\"forbidden\"}")
             return
         }
 
-        val body = exchange.requestBody.use { it.readNBytes(MAX_BODY_BYTES + 1) }
-        if (body.isEmpty() || body.size > MAX_BODY_BYTES) {
+        val contentLength = exchange.requestHeaders.getFirst("Content-Length")?.toLongOrNull()
+        if (contentLength == null || contentLength <= 0L) {
+            respond(exchange, 411, "{\"error\":\"content_length_required\"}")
+            return
+        }
+        if (contentLength > MAX_BODY_BYTES) {
             respond(exchange, 413, "{\"error\":\"invalid_request\"}")
+            return
+        }
+        if (!allowPairRequest()) {
+            respond(exchange, 429, "{\"error\":\"rate_limited\"}")
+            return
+        }
+
+        val body = exchange.requestBody.use { it.readNBytes(contentLength.toInt() + 1) }
+        if (body.size != contentLength.toInt()) {
+            respond(exchange, 400, "{\"error\":\"invalid_request\"}")
             return
         }
 
@@ -278,5 +310,6 @@ internal class LocalBridgePairingHttpServer(
             server = null
         }
         executor.shutdownNow()
+        timeoutExecutor.shutdownNow()
     }
 }

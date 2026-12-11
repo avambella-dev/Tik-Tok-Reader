@@ -101,7 +101,17 @@ class LocalBridgeServer(
                 }
 
                 override fun onError(conn: WebSocket?, ex: Exception) {
-                    if (conn != null) peers.remove(conn)
+                    if (conn != null) {
+                        peers.remove(conn)
+                    } else {
+                        running = false
+                        peers.clear()
+                        server = null
+                        val orphanedHttp = pairingHttp
+                        pairingHttp = null
+                        runCatching { orphanedHttp?.close() }
+                        auth.clear()
+                    }
                 }
 
                 override fun onStart() {

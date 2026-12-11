@@ -76,6 +76,10 @@ class LocalBridgeServerSecurityTest {
             val session = cookiePair.substringAfter('=', "")
             assertTrue(auth.isSessionValid(session))
 
+            val wrongOriginWithValidCookie = client("https://attacker.example", cookiePair)
+            assertFalse(wrongOriginWithValidCookie.connectBlocking(5, TimeUnit.SECONDS))
+            assertFalse(opened.get(), "A valid cookie with a foreign Origin must not reach onOpen")
+
             val accepted = client("http://127.0.0.1:8766", cookiePair)
             assertTrue(accepted.connectBlocking(5, TimeUnit.SECONDS))
             assertTrue(opened.get(), "Authenticated connection should reach onOpen")
@@ -108,6 +112,24 @@ class LocalBridgeServerSecurityTest {
             assertTrue(Regex("""<script nonce="[A-Za-z0-9_-]+">""").containsMatchIn(pageResponse.body()))
 
             val code = auth.createPairingCode()
+            val emptyRequest = HttpRequest.newBuilder(URI("http://127.0.0.1:8766/pair"))
+                .timeout(Duration.ofSeconds(3))
+                .header("Origin", "http://127.0.0.1:8766")
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.noBody())
+                .build()
+            val emptyResponse = httpClient.send(emptyRequest, HttpResponse.BodyHandlers.ofString())
+            assertEquals(411, emptyResponse.statusCode())
+
+            val oversizedRequest = HttpRequest.newBuilder(URI("http://127.0.0.1:8766/pair"))
+                .timeout(Duration.ofSeconds(3))
+                .header("Origin", "http://127.0.0.1:8766")
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("x".repeat(1025)))
+                .build()
+            val oversizedResponse = httpClient.send(oversizedRequest, HttpResponse.BodyHandlers.ofString())
+            assertEquals(413, oversizedResponse.statusCode())
+
             val deniedRequest = HttpRequest.newBuilder(URI("http://127.0.0.1:8766/pair"))
                 .timeout(Duration.ofSeconds(3))
                 .header("Origin", "https://attacker.example")
