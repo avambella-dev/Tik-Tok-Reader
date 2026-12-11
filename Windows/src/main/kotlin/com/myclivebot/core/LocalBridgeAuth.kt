@@ -19,6 +19,7 @@ class LocalBridgeAuth(
         const val PAIRING_TTL_NANOS: Long = 2 * 60 * 1_000_000_000L
         const val SESSION_TTL_NANOS: Long = 12 * 60 * 60 * 1_000_000_000L
         const val MAX_PAIRING_ATTEMPTS: Int = 5
+        const val MAX_SESSIONS: Int = 8
         private const val PAIRING_BYTES = 16 // 128 bits of entropy
         private const val SESSION_BYTES = 32
     }
@@ -38,6 +39,7 @@ class LocalBridgeAuth(
      */
     @Synchronized
     fun createPairingCode(): String {
+        pruneExpiredSessions(nanoTime())
         val bytes = ByteArray(PAIRING_BYTES).also(random::nextBytes)
         val code = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
         pairing = Pairing(
@@ -55,6 +57,8 @@ class LocalBridgeAuth(
     fun consumePairingCode(code: String): String? {
         val active = pairing ?: return null
         val now = nanoTime()
+        pruneExpiredSessions(now)
+        if (sessions.size >= MAX_SESSIONS) return null
         if (now >= active.expiresAtNanos) {
             pairing = null
             return null
@@ -103,6 +107,10 @@ class LocalBridgeAuth(
     fun clear() {
         pairing = null
         sessions.clear()
+    }
+
+    private fun pruneExpiredSessions(now: Long) {
+        sessions.entries.removeAll { now >= it.value }
     }
 
     private fun digest(value: String): String {
