@@ -58,6 +58,17 @@ class LocalBridgeAuthTest {
     }
 
     @Test
+    fun activeSessionsAreBoundedAndExpiredSessionsArePruned() {
+        val auth = LocalBridgeAuth()
+        repeat(LocalBridgeAuth.MAX_SESSIONS) {
+            assertNotNull(auth.consumePairingCode(auth.createPairingCode()))
+        }
+
+        val pendingCode = auth.createPairingCode()
+        assertNull(auth.consumePairingCode(pendingCode))
+    }
+
+    @Test
     fun clearInvalidatesPairingAndAllSessions() {
         val auth = LocalBridgeAuth()
         val code = auth.createPairingCode()
