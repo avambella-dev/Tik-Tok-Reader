@@ -58,11 +58,11 @@ class LocalBridgeAuth(
         val active = pairing ?: return null
         val now = nanoTime()
         pruneExpiredSessions(now)
-        if (sessions.size >= MAX_SESSIONS) return null
         if (now >= active.expiresAtNanos) {
             pairing = null
             return null
         }
+        if (sessions.size >= MAX_SESSIONS) return null
 
         val candidate = digest(code)
         val matches = MessageDigest.isEqual(
