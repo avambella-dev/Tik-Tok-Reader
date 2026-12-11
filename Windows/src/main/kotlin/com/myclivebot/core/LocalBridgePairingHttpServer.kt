@@ -128,42 +128,105 @@ internal class LocalBridgePairingHttpServer(
             <html lang="es"><head>
               <meta charset="utf-8">
               <meta name="viewport" content="width=device-width,initial-scale=1">
-              <title>Tik Tok Reader · Emparejar OBS</title>
+              <title>Tik Tok Reader · OBS</title>
               <style>
-                body{font-family:Segoe UI,Arial,sans-serif;background:#17181b;color:#f5f5f5;display:grid;place-items:center;min-height:100vh;margin:0}
-                main{width:min(420px,calc(100% - 40px));background:#24262b;border:1px solid #41434a;border-radius:18px;padding:24px;box-sizing:border-box}
+                *{box-sizing:border-box}
+                body{font-family:Segoe UI,Arial,sans-serif;background:transparent;color:#f5f5f5;margin:0;min-height:100vh}
+                main{width:min(420px,calc(100% - 40px));margin:24px auto;background:#24262b;border:1px solid #41434a;border-radius:18px;padding:24px}
                 h1{font-size:22px;margin:0 0 10px}p{color:#b8bac2;line-height:1.5}
-                input,button{box-sizing:border-box;width:100%;padding:13px;border-radius:10px;font-size:15px}
+                input,button{width:100%;padding:13px;border-radius:10px;font-size:15px}
                 input{background:#17181b;border:1px solid #555862;color:white;margin:12px 0}
                 button{border:0;background:#8b5cf6;color:white;font-weight:700;cursor:pointer}
                 #status{min-height:24px;margin-top:14px;color:#c4b5fd}
+                #overlay{display:none;position:fixed;top:20px;left:20px;width:min(640px,calc(100vw - 40px));flex-direction:column;gap:9px}
+                #overlay-status{align-self:flex-start;background:rgba(28,29,34,.82);border:1px solid rgba(255,255,255,.12);border-radius:9px;padding:6px 10px;color:#c4b5fd;font-size:11px}
+                .comment{display:flex;flex-direction:column;gap:4px;background:rgba(25,26,31,.92);border:1px solid rgba(255,255,255,.15);border-left:3px solid #8b5cf6;border-radius:12px;padding:12px 15px;box-shadow:0 6px 22px rgba(0,0,0,.22);animation:appear .18s ease-out}
+                .comment strong{font-size:14px;color:#c4b5fd}.comment span{font-size:16px;line-height:1.35;overflow-wrap:anywhere}
+                @keyframes appear{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
               </style>
-            </head><body><main>
-              <h1>Tik Tok Reader · OBS</h1>
-              <p>Introduce el código temporal que muestra Tik Tok Reader para emparejar esta fuente local.</p>
-              <form id="pair-form">
-                <input id="pair-code" name="code" autocomplete="one-time-code" maxlength="22" minlength="22" required aria-label="Código de emparejamiento">
-                <button type="submit">Emparejar esta fuente</button>
-              </form>
-              <p id="status" role="status">El código caduca en dos minutos y solo se puede usar una vez.</p>
-            </main>
-            <script nonce="$nonce">
-              const form=document.getElementById('pair-form');
-              const status=document.getElementById('status');
-              form.addEventListener('submit',async event=>{
-                event.preventDefault();
-                status.textContent='Verificando código…';
-                try{
-                  const response=await fetch('/pair',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:document.getElementById('pair-code').value.trim()})});
-                  if(!response.ok) throw new Error('Código inválido, caducado o bloqueado.');
-                  status.textContent='Fuente emparejada. Conectando con Tik Tok Reader…';
-                  const socket=new WebSocket('ws://127.0.0.1:8765/ws');
-                  socket.onopen=()=>{status.textContent='Conectado de forma segura a Tik Tok Reader.';};
-                  socket.onerror=()=>{status.textContent='No se pudo conectar. Comprueba que Tik Tok Reader siga abierto.';};
-                  socket.onclose=()=>{status.textContent='Conexión cerrada. Puedes volver a cargar esta página.';};
-                }catch(error){status.textContent=error.message||'No se pudo emparejar.';}
-              });
-            </script></body></html>
+            </head><body>
+              <main id="pair-panel">
+                <h1>Tik Tok Reader · OBS</h1>
+                <p>Introduce el código temporal que muestra Tik Tok Reader para emparejar esta fuente local.</p>
+                <form id="pair-form">
+                  <input id="pair-code" name="code" autocomplete="one-time-code" maxlength="22" minlength="22" required aria-label="Código de emparejamiento">
+                  <button id="pair-button" type="submit">Emparejar esta fuente</button>
+                </form>
+                <p id="status" role="status">El código caduca en dos minutos y solo se puede usar una vez.</p>
+              </main>
+              <section id="overlay" aria-live="polite">
+                <div id="overlay-status">Conectado a Tik Tok Reader</div>
+                <div id="comments"></div>
+              </section>
+              <script nonce="$nonce">
+                const panel=document.getElementById('pair-panel');
+                const form=document.getElementById('pair-form');
+                const status=document.getElementById('status');
+                const overlay=document.getElementById('overlay');
+                const comments=document.getElementById('comments');
+                let socket=null;
+                let connected=false;
+                function showConnected(){
+                  connected=true;
+                  panel.style.display='none';
+                  overlay.style.display='flex';
+                }
+                function showPairing(message){
+                  connected=false;
+                  overlay.style.display='none';
+                  panel.style.display='block';
+                  status.textContent=message;
+                }
+                function addComment(data){
+                  const card=document.createElement('article');
+                  card.className='comment';
+                  const name=document.createElement('strong');
+                  name.textContent=data.username||'Usuario';
+                  const message=document.createElement('span');
+                  message.textContent=data.text||'';
+                  if(!message.textContent)return;
+                  card.append(name,message);
+                  comments.prepend(card);
+                  while(comments.children.length>6)comments.lastElementChild.remove();
+                }
+                function connectWithCookie(){
+                  if(socket && socket.readyState<2)return;
+                  const current=new WebSocket('ws://127.0.0.1:8765/ws');
+                  socket=current;
+                  current.onopen=()=>showConnected();
+                  current.onmessage=event=>{
+                    try{
+                      const data=JSON.parse(event.data);
+                      if(data.type==='comment')addComment(data);
+                    }catch(_){}
+                  };
+                  current.onerror=()=>{
+                    if(!connected)showPairing('No hay una sesión válida. Introduce el código generado en Tik Tok Reader.');
+                  };
+                  current.onclose=()=>{
+                    socket=null;
+                    if(connected)showPairing('Conexión interrumpida. Reintentando automáticamente…');
+                    setTimeout(connectWithCookie,3000);
+                  };
+                }
+                form.addEventListener('submit',async event=>{
+                  event.preventDefault();
+                  status.textContent='Verificando código…';
+                  document.getElementById('pair-button').disabled=true;
+                  try{
+                    const response=await fetch('/pair',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:document.getElementById('pair-code').value.trim()})});
+                    if(!response.ok)throw new Error('Código inválido, caducado o bloqueado.');
+                    status.textContent='Fuente emparejada. Conectando…';
+                    connectWithCookie();
+                  }catch(error){
+                    status.textContent=error.message||'No se pudo emparejar.';
+                    document.getElementById('pair-button').disabled=false;
+                  }
+                });
+                // A valid HttpOnly cookie is sent by the browser automatically after OBS refreshes.
+                connectWithCookie();
+              </script>
+            </body></html>
         """.trimIndent()
     }
 
