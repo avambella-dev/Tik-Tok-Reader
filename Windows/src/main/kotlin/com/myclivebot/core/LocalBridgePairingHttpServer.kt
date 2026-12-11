@@ -167,9 +167,11 @@ internal class LocalBridgePairingHttpServer(
                 let socket=null;
                 let connected=false;
                 let reconnectAttempts=0;
+                let reconnecting=false;
                 function showConnected(){
                   connected=true;
                   reconnectAttempts=0;
+                  reconnecting=false;
                   panel.style.display='none';
                   overlay.style.display='flex';
                 }
@@ -207,14 +209,16 @@ internal class LocalBridgePairingHttpServer(
                     if(!connected)showPairing('No hay una sesión válida. Introduce el código generado en Tik Tok Reader.');
                   };
                   current.onclose=()=>{
-                    const wasConnected=connected;
+                    const shouldReconnect=connected||reconnecting;
                     if(socket===current)socket=null;
-                    if(wasConnected){
+                    if(shouldReconnect){
+                      reconnecting=true;
                       showPairing('Conexión interrumpida. Intentando recuperar la sesión…');
                       if(reconnectAttempts<10){
                         reconnectAttempts++;
                         setTimeout(connectWithCookie,3000);
                       }else{
+                        reconnecting=false;
                         status.textContent='No se pudo recuperar la sesión. Genera un nuevo código en Tik Tok Reader.';
                       }
                     }
