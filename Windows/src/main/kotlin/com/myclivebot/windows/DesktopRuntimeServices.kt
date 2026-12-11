@@ -26,6 +26,11 @@ class DesktopRuntimeServices : AutoCloseable {
         runCatching { bridge.start() }
     }
 
+    fun isBridgeRunning(): Boolean = bridge.isRunning()
+
+    fun createBridgePairingCode(): String? =
+        if (bridge.isRunning()) bridge.createPairingCode() else null
+
     fun recordComment(comment: LiveComment): Boolean {
         if (closed) return false
         val stored = history?.addAsync(comment) ?: false
