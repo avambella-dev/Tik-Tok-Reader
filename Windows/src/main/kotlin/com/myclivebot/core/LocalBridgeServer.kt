@@ -1,7 +1,11 @@
 package com.myclivebot.core
 
 import org.java_websocket.WebSocket
+import org.java_websocket.drafts.Draft
+import org.java_websocket.exceptions.InvalidDataException
+import org.java_websocket.framing.CloseFrame
 import org.java_websocket.handshake.ClientHandshake
+import org.java_websocket.handshake.ServerHandshakeBuilder
 import org.java_websocket.server.WebSocketServer
 import org.json.JSONObject
 import java.net.InetAddress
@@ -10,56 +14,111 @@ import java.util.concurrent.CopyOnWriteArraySet
 
 /**
  * Loopback-only WebSocket bridge for local integrations and diagnostics.
- * It never binds to Wi-Fi/LAN interfaces and requires no external server.
+ *
+ * Windows connections must first pair through the local HTTP page. The
+ * WebSocket handshake is rejected unless its exact Origin, Host, path and
+ * HttpOnly session cookie are valid. No peer is registered before that check.
  */
 class LocalBridgeServer(
-    private val onCommand: (String, String) -> Unit = { _, _ -> }
+    private val onCommand: (String, String) -> Unit = { _, _ -> },
+    private val auth: LocalBridgeAuth = LocalBridgeAuth()
 ) {
     companion object {
         const val HOST = "127.0.0.1"
         const val PORT = 8765
+        const val PAIRING_HTTP_PORT = LocalBridgePairingHttpServer.PORT
+        private const val SESSION_COOKIE = LocalBridgePairingHttpServer.SESSION_COOKIE
     }
 
     private val peers = CopyOnWriteArraySet<WebSocket>()
     @Volatile private var running = false
     @Volatile private var server: WebSocketServer? = null
+    @Volatile private var pairingHttp: LocalBridgePairingHttpServer? = null
+
+    /** Creates a short-lived code for the desktop UI to display to the user. */
+    fun createPairingCode(): String = auth.createPairingCode()
 
     @Synchronized
     fun start() {
-        if (running) return
-        val instance = object : WebSocketServer(
-            InetSocketAddress(InetAddress.getByName(HOST), PORT)
-        ) {
-            override fun onOpen(conn: WebSocket, handshake: ClientHandshake) {
-                peers.add(conn)
-                conn.send(JSONObject().put("type", "bridge_ready").put("host", HOST).put("port", PORT).toString())
-            }
+        if (running || server != null) return
 
-            override fun onClose(conn: WebSocket, code: Int, reason: String, remote: Boolean) {
-                peers.remove(conn)
-            }
+        val http = LocalBridgePairingHttpServer(auth)
+        try {
+            http.start()
+            pairingHttp = http
 
-            override fun onMessage(conn: WebSocket, message: String) {
-                runCatching {
-                    val json = JSONObject(message)
-                    val type = json.optString("type")
-                    val value = json.optString("value")
-                    if (type.isNotBlank()) onCommand(type, value)
+            val instance = object : WebSocketServer(
+                InetSocketAddress(InetAddress.getByName(HOST), PORT)
+            ) {
+                override fun onWebsocketHandshakeReceivedAsServer(
+                    conn: WebSocket,
+                    draft: Draft,
+                    request: ClientHandshake
+                ): ServerHandshakeBuilder {
+                    val origin = request.getFieldValue("Origin")
+                    val host = request.getFieldValue("Host")
+                    val path = request.resourceDescriptor
+                    val remoteIsLoopback =
+                        (conn.remoteSocketAddress as? InetSocketAddress)?.address?.isLoopbackAddress == true
+                    val session = extractSessionCookie(request.getFieldValue("Cookie"))
+
+                    if (!remoteIsLoopback ||
+                        host != "$HOST:$PORT" ||
+                        origin != LocalBridgePairingHttpServer.ORIGIN ||
+                        path != "/ws" ||
+                        !auth.isSessionValid(session)
+                    ) {
+                        throw InvalidDataException(CloseFrame.POLICY_VALIDATION, "LocalBridge pairing required")
+                    }
+
+                    return super.onWebsocketHandshakeReceivedAsServer(conn, draft, request)
+                }
+
+                override fun onOpen(conn: WebSocket, handshake: ClientHandshake) {
+                    // The Java-WebSocket handshake callback above has already authenticated this peer.
+                    peers.add(conn)
+                    conn.send(
+                        JSONObject()
+                            .put("type", "bridge_ready")
+                            .put("host", HOST)
+                            .put("port", PORT)
+                            .toString()
+                    )
+                }
+
+                override fun onClose(conn: WebSocket, code: Int, reason: String, remote: Boolean) {
+                    peers.remove(conn)
+                }
+
+                override fun onMessage(conn: WebSocket, message: String) {
+                    if (!peers.contains(conn)) return
+                    runCatching {
+                        val json = JSONObject(message)
+                        val type = json.optString("type")
+                        val value = json.optString("value")
+                        if (type.isNotBlank()) onCommand(type, value)
+                    }
+                }
+
+                override fun onError(conn: WebSocket?, ex: Exception) {
+                    if (conn != null) peers.remove(conn)
+                }
+
+                override fun onStart() {
+                    running = true
+                    broadcast(JSONObject().put("type", "bridge_status").put("state", "started"))
                 }
             }
 
-            override fun onError(conn: WebSocket?, ex: Exception) {
-                peers.remove(conn)
-            }
-
-            override fun onStart() {
-                running = true
-                broadcast(JSONObject().put("type", "bridge_status").put("state", "started"))
-            }
+            server = instance
+            instance.isReuseAddr = true
+            instance.start()
+        } catch (error: Exception) {
+            pairingHttp = null
+            runCatching { http.close() }
+            auth.clear()
+            throw error
         }
-        server = instance
-        instance.isReuseAddr = true
-        instance.start()
     }
 
     fun publish(type: String, payload: JSONObject) {
@@ -75,9 +134,26 @@ class LocalBridgeServer(
         val current = server
         server = null
         runCatching { current?.stop(1000) }
+        val http = pairingHttp
+        pairingHttp = null
+        runCatching { http?.close() }
+        auth.clear()
     }
 
     fun isRunning(): Boolean = running
+
+    private fun extractSessionCookie(header: String?): String? {
+        if (header.isNullOrBlank()) return null
+        val matches = header.split(';')
+            .map(String::trim)
+            .filter { it.startsWith("$SESSION_COOKIE=") }
+        if (matches.size != 1) return null
+        val value = matches.single().substringAfter('=', "")
+        if (value.length != 43 || value.any { !(it.isLetterOrDigit() || it == '-' || it == '_') }) {
+            return null
+        }
+        return value
+    }
 
     private fun broadcast(json: JSONObject) {
         val value = json.toString()
