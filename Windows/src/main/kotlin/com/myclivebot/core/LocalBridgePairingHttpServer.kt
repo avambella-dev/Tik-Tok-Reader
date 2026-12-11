@@ -166,8 +166,10 @@ internal class LocalBridgePairingHttpServer(
                 const comments=document.getElementById('comments');
                 let socket=null;
                 let connected=false;
+                let reconnectAttempts=0;
                 function showConnected(){
                   connected=true;
+                  reconnectAttempts=0;
                   panel.style.display='none';
                   overlay.style.display='flex';
                 }
@@ -176,6 +178,7 @@ internal class LocalBridgePairingHttpServer(
                   overlay.style.display='none';
                   panel.style.display='block';
                   status.textContent=message;
+                  document.getElementById('pair-button').disabled=false;
                 }
                 function addComment(data){
                   const card=document.createElement('article');
@@ -204,9 +207,17 @@ internal class LocalBridgePairingHttpServer(
                     if(!connected)showPairing('No hay una sesión válida. Introduce el código generado en Tik Tok Reader.');
                   };
                   current.onclose=()=>{
-                    socket=null;
-                    if(connected)showPairing('Conexión interrumpida. Reintentando automáticamente…');
-                    setTimeout(connectWithCookie,3000);
+                    const wasConnected=connected;
+                    if(socket===current)socket=null;
+                    if(wasConnected){
+                      showPairing('Conexión interrumpida. Intentando recuperar la sesión…');
+                      if(reconnectAttempts<10){
+                        reconnectAttempts++;
+                        setTimeout(connectWithCookie,3000);
+                      }else{
+                        status.textContent='No se pudo recuperar la sesión. Genera un nuevo código en Tik Tok Reader.';
+                      }
+                    }
                   };
                 }
                 form.addEventListener('submit',async event=>{
