@@ -175,6 +175,78 @@ class LocalBridgeServerSecurityTest {
 
 
     @Test
+    fun oneSessionCannotOpenMoreThanEightAuthenticatedPeers() {
+        val auth = LocalBridgeAuth()
+        val bridge = LocalBridgeServer(auth = auth)
+        val readyLatch = CountDownLatch(LocalBridgeAuth.MAX_SESSIONS)
+        val rejectedCloseLatch = CountDownLatch(1)
+        val clients = mutableListOf<WebSocketClient>()
+
+        try {
+            bridge.start()
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+            while (!bridge.isRunning() && System.nanoTime() < deadline) Thread.sleep(20)
+            assertTrue(bridge.isRunning(), "WebSocket bridge did not start")
+
+            val code = bridge.createPairingCode()
+            val pairRequest = HttpRequest.newBuilder(URI("http://127.0.0.1:8766/pair"))
+                .timeout(Duration.ofSeconds(3))
+                .header("Origin", "http://127.0.0.1:8766")
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("""{"code":"$code"}"""))
+                .build()
+            val pairResponse = httpClient.send(pairRequest, HttpResponse.BodyHandlers.ofString())
+            assertEquals(200, pairResponse.statusCode())
+            val cookie = pairResponse.headers().firstValue("Set-Cookie").orElseThrow().substringBefore(';')
+
+            repeat(LocalBridgeAuth.MAX_SESSIONS) {
+                val peer = object : WebSocketClient(URI("ws://127.0.0.1:8765/ws")) {
+                    init {
+                        addHeader("Origin", "http://127.0.0.1:8766")
+                        addHeader("Cookie", cookie)
+                    }
+                    override fun onOpen(handshakedata: ServerHandshake) = Unit
+                    override fun onMessage(message: String) {
+                        if (message.contains("\\"type\\":\\"bridge_ready\\"")) readyLatch.countDown()
+                    }
+                    override fun onClose(code: Int, reason: String, remote: Boolean) = Unit
+                    override fun onError(ex: Exception) = Unit
+                }
+                clients += peer
+                assertTrue(peer.connectBlocking(5, TimeUnit.SECONDS))
+            }
+            assertTrue(readyLatch.await(3, TimeUnit.SECONDS), "All eight authenticated peers should be admitted")
+
+            val overflowPeer = object : WebSocketClient(URI("ws://127.0.0.1:8765/ws")) {
+                init {
+                    addHeader("Origin", "http://127.0.0.1:8766")
+                    addHeader("Cookie", cookie)
+                }
+                override fun onOpen(handshakedata: ServerHandshake) = Unit
+                override fun onMessage(message: String) {
+                    if (message.contains("\\"type\\":\\"bridge_ready\\"")) {
+                        throw AssertionError("Peer above the connection cap must not receive bridge_ready")
+                    }
+                }
+                override fun onClose(code: Int, reason: String, remote: Boolean) {
+                    rejectedCloseLatch.countDown()
+                }
+                override fun onError(ex: Exception) = Unit
+            }
+            clients += overflowPeer
+            assertTrue(overflowPeer.connectBlocking(5, TimeUnit.SECONDS))
+            assertTrue(
+                rejectedCloseLatch.await(3, TimeUnit.SECONDS),
+                "The ninth connection using the same session must be closed"
+            )
+        } finally {
+            clients.forEach { runCatching { it.closeBlocking() } }
+            bridge.stop()
+            auth.clear()
+        }
+    }
+
+    @Test
     fun pairingEndpointRejectsForeignOriginAndNeverExposesSessionCookieInPage() {
         val auth = LocalBridgeAuth()
         val pairingServer = LocalBridgePairingHttpServer(auth)
