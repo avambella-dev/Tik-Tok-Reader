@@ -27,6 +27,7 @@ class LocalBridgeServerSecurityTest {
         val bridge = LocalBridgeServer(auth = auth)
         val opened = AtomicBoolean(false)
         val readyLatch = CountDownLatch(1)
+        val commentLatch = CountDownLatch(1)
 
         fun client(origin: String, cookie: String? = null) =
             object : WebSocketClient(URI("ws://127.0.0.1:8765/ws")) {
@@ -52,6 +53,14 @@ class LocalBridgeServerSecurityTest {
             val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
             while (!bridge.isRunning() && System.nanoTime() < deadline) Thread.sleep(20)
             assertTrue(bridge.isRunning(), "WebSocket bridge did not start")
+
+            val missingCookie = client("http://127.0.0.1:8766")
+            assertFalse(missingCookie.connectBlocking(5, TimeUnit.SECONDS))
+            assertFalse(opened.get(), "A correct Origin without a cookie must not reach onOpen")
+
+            val malformedCookie = client("http://127.0.0.1:8766", "$TTR_BRIDGE_SESSION=malformed")
+            assertFalse(malformedCookie.connectBlocking(5, TimeUnit.SECONDS))
+            assertFalse(opened.get(), "A malformed cookie must not reach onOpen")
 
             val rejected = client("https://attacker.example")
             assertFalse(rejected.connectBlocking(5, TimeUnit.SECONDS))
@@ -84,7 +93,12 @@ class LocalBridgeServerSecurityTest {
             assertTrue(accepted.connectBlocking(5, TimeUnit.SECONDS))
             assertTrue(opened.get(), "Authenticated connection should reach onOpen")
             assertTrue(readyLatch.await(2, TimeUnit.SECONDS), "Authenticated peer should receive bridge_ready")
+            bridge.publish("comment", org.json.JSONObject().put("text", "test-comment"))
+            assertTrue(commentLatch.await(2, TimeUnit.SECONDS), "Authenticated peer should receive the existing comment event")
             accepted.closeBlocking()
+
+            bridge.stop()
+            assertFalse(auth.isSessionValid(session), "Stopping the bridge must invalidate active sessions")
         } finally {
             bridge.stop()
             auth.clear()
