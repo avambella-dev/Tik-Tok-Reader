@@ -33,6 +33,7 @@ class LocalBridgeServer(
         const val PORT = 8765
         const val PAIRING_HTTP_PORT = LocalBridgePairingHttpServer.PORT
         private const val SESSION_COOKIE = LocalBridgePairingHttpServer.SESSION_COOKIE
+        private const val MAX_PEERS = LocalBridgeAuth.MAX_SESSIONS
     }
 
     private val peers = CopyOnWriteArraySet<WebSocket>()
@@ -94,6 +95,10 @@ class LocalBridgeServer(
                         val remainingNanos = auth.sessionRemainingNanos(session)
                         if (remainingNanos == null) {
                             conn.close(CloseFrame.POLICY_VALIDATION, "LocalBridge session revoked")
+                            return
+                        }
+                        if (peers.size >= MAX_PEERS) {
+                            conn.close(CloseFrame.POLICY_VALIDATION, "LocalBridge connection limit reached")
                             return
                         }
                         peers.add(conn)
