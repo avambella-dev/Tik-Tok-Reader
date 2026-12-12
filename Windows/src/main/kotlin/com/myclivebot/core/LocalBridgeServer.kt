@@ -75,15 +75,24 @@ class LocalBridgeServer(
                 }
 
                 override fun onOpen(conn: WebSocket, handshake: ClientHandshake) {
-                    // The Java-WebSocket handshake callback above has already authenticated this peer.
-                    peers.add(conn)
-                    conn.send(
-                        JSONObject()
-                            .put("type", "bridge_ready")
-                            .put("host", HOST)
-                            .put("port", PORT)
-                            .toString()
-                    )
+                    // Revalidate under the same lock used by bulk revocation. This closes
+                    // the handshake-to-onOpen race where a revoked cookie could otherwise
+                    // register after the revocation pass had already cleared the peer set.
+                    synchronized(this@LocalBridgeServer) {
+                        val session = extractSessionCookie(handshake.getFieldValue("Cookie"))
+                        if (!auth.isSessionValid(session)) {
+                            conn.close(CloseFrame.POLICY_VALIDATION, "LocalBridge session revoked")
+                            return
+                        }
+                        peers.add(conn)
+                        conn.send(
+                            JSONObject()
+                                .put("type", "bridge_ready")
+                                .put("host", HOST)
+                                .put("port", PORT)
+                                .toString()
+                        )
+                    }
                 }
 
                 override fun onClose(conn: WebSocket, code: Int, reason: String, remote: Boolean) {
