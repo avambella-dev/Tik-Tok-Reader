@@ -1,6 +1,6 @@
 # LocalBridge Security Design
 
-Status: Windows pairing and OBS-source implementation is in progress; CI verification is pending. Real OBS/CEF compatibility is not verified. Android LocalBridge remains unchanged and unauthenticated.
+Status: Windows pairing and OBS-source implementation is in progress; Windows and Android CI passed for commit `9e8f5a8`, and the expanded LocalBridge security tests are queued for CI on the follow-up test commit. Real OBS/CEF compatibility is not verified. Android LocalBridge remains unchanged and unauthenticated.
 Scope: Android and Windows LocalBridge in `login-acceso` only.
 This document does not authorize deployment, LAN exposure, or changes to `main`.
 
@@ -13,7 +13,7 @@ The following Windows components have now been added on `login-acceso`:
 - Session cookie: host-only, `HttpOnly`, `SameSite=Strict`, `Path=/ws`, 12-hour Max-Age. It is not embedded in the page or placed in a URL or JavaScript storage. `Secure` is intentionally not asserted for plain HTTP loopback pending exact OBS/CEF validation.
 - Windows WebSocket handshake checks exact Host, exact app-page Origin, `/ws` path, loopback peer address, and a valid session cookie before `onOpen`. Peer registration and `bridge_ready` occur only after this callback succeeds.
 - Windows Settings exposes pairing-code generation/copy and the OBS Browser Source URL. The served page can pair, reconnect with its HttpOnly cookie, and render LIVE comment text without inserting untrusted content as HTML.
-- Automated tests cover credential lifecycle, pairing response/cookie attributes, foreign-Origin rejection, page secret non-disclosure, rejection before `onOpen`, and a successful authenticated WebSocket connection. The Windows CI run for the current branch revision is pending; these tests are not yet marked passed.
+- Automated tests cover credential lifecycle, pairing response/cookie attributes, foreign-Origin rejection (including a valid cookie), missing/malformed-cookie rejection before `onOpen`, page secret non-disclosure, empty/oversized request rejection, authenticated `bridge_ready` and comment delivery, and session invalidation on bridge stop. The original Windows CI run for commit `9e8f5a8` passed; the expanded follow-up test commit is awaiting its own CI result.
 
 Important limitations:
 - No real OBS Browser Source/CEF test has been completed. Do not call this OBS-compatible yet.
