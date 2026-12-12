@@ -1,6 +1,6 @@
 # LocalBridge Security Design
 
-Status: Windows pairing and OBS-source implementation is in progress; Windows and Android CI passed for commit `9e8f5a8`, and the expanded LocalBridge security tests are queued for CI on the follow-up test commit. Real OBS/CEF compatibility is not verified. Android LocalBridge remains unchanged and unauthenticated.
+Status: Windows pairing and OBS-source implementation is in progress. The expanded handshake/event tests passed Windows and Android CI on commit `261574b`. Bulk session revocation and its Settings control have been added on `login-acceso`; CI for the latest revocation changes is pending. Real OBS/CEF compatibility is not verified. Android LocalBridge remains unchanged and unauthenticated.
 Scope: Android and Windows LocalBridge in `login-acceso` only.
 This document does not authorize deployment, LAN exposure, or changes to `main`.
 
@@ -12,13 +12,13 @@ The following Windows components have now been added on `login-acceso`:
 - Loopback HTTP pairing service on `127.0.0.1:8766`: exact Host and Origin checks, POST-only JSON exchange, 1 KiB request-body bound, 12 pairing requests per minute, generic failure responses, no-store headers, and a per-response CSP nonce.
 - Session cookie: host-only, `HttpOnly`, `SameSite=Strict`, `Path=/ws`, 12-hour Max-Age. It is not embedded in the page or placed in a URL or JavaScript storage. `Secure` is intentionally not asserted for plain HTTP loopback pending exact OBS/CEF validation.
 - Windows WebSocket handshake checks exact Host, exact app-page Origin, `/ws` path, loopback peer address, and a valid session cookie before `onOpen`. Peer registration and `bridge_ready` occur only after this callback succeeds.
-- Windows Settings exposes pairing-code generation/copy and the OBS Browser Source URL. The served page can pair, reconnect with its HttpOnly cookie, and render LIVE comment text without inserting untrusted content as HTML.
-- Automated tests cover credential lifecycle, pairing response/cookie attributes, foreign-Origin rejection (including a valid cookie), missing/malformed-cookie rejection before `onOpen`, page secret non-disclosure, empty/oversized request rejection, authenticated `bridge_ready` and comment delivery, and session invalidation on bridge stop. The original Windows CI run for commit `9e8f5a8` passed; the expanded follow-up test commit is awaiting its own CI result.
+- Windows Settings exposes pairing-code generation/copy, the OBS Browser Source URL, and a confirmation-protected control to revoke every active OBS session. Revocation immediately disconnects connected peers and invalidates their cookies; a fresh pairing is required. The served page can pair, reconnect with its HttpOnly cookie, and render LIVE comment text without inserting untrusted content as HTML.
+- Automated tests cover credential lifecycle, pairing response/cookie attributes, foreign-Origin rejection (including a valid cookie), missing/malformed-cookie rejection before `onOpen`, page secret non-disclosure, empty/oversized request rejection, authenticated `bridge_ready` and comment delivery, bulk session revocation, and peer disconnection after revocation. Windows and Android CI passed the preceding expanded-test commit `261574b`; CI for the latest revocation implementation and UI changes is pending.
 
 Important limitations:
 - No real OBS Browser Source/CEF test has been completed. Do not call this OBS-compatible yet.
 - Android has not been modified by this stage; its current LocalBridge behavior must not be considered secured by the Windows implementation.
-- Sessions are held in memory and are all invalidated when the Windows bridge stops. Per-client session revocation UI and the remaining negative-case/resource-limit tests are still pending.
+- Sessions are held in memory and are all invalidated when the Windows bridge stops. Revocation is currently global (all OBS sessions), not per-client. The remaining negative-case/resource-limit tests and real OBS/CEF validation are still pending.
 - The app remains loopback-only. No LAN listener, Worker deployment, production change, or merge to `main` is included.
 
 ## 1. Current behavior and security objective
@@ -90,7 +90,7 @@ Android should use a separately implemented local-client pairing mechanism appro
 7. Cookie is never returned in page source or JavaScript-readable response data.
 8. Unauthenticated peers never receive comments, status, statistics, or bridge lifecycle events.
 9. Authenticated peers receive unchanged event names and payload schemas.
-10. Revocation and server stop close or invalidate active peers; reconnect after OBS source reload requires a still-valid session.
+10. Global revocation and server stop close or invalidate active peers; reconnect after OBS source reload requires a still-valid session.
 11. A peer that fails to send/receive does not block LIVE processing or other peers.
 12. Android and Windows tests prove loopback-only binding and equivalent authentication-before-registration semantics.
 
