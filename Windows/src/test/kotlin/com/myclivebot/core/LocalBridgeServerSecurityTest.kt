@@ -109,6 +109,71 @@ class LocalBridgeServerSecurityTest {
         }
     }
 
+
+    @Test
+    fun authenticatedPeerIsDisconnectedWhenItsSessionExpires() {
+        val shortSessionTtl = TimeUnit.MILLISECONDS.toNanos(350)
+        val auth = LocalBridgeAuth(sessionTtlNanos = shortSessionTtl)
+        val bridge = LocalBridgeServer(auth = auth)
+        val opened = AtomicBoolean(false)
+        val readyLatch = CountDownLatch(1)
+        val closeLatch = CountDownLatch(1)
+
+        val client = object : WebSocketClient(URI("ws://127.0.0.1:8765/ws")) {
+            init {
+                addHeader("Origin", "http://127.0.0.1:8766")
+            }
+
+            override fun onOpen(handshakedata: ServerHandshake) {
+                opened.set(true)
+            }
+
+            override fun onMessage(message: String) {
+                if (message.contains("\\"type\\":\\"bridge_ready\\"")) readyLatch.countDown()
+            }
+
+            override fun onClose(code: Int, reason: String, remote: Boolean) {
+                if (opened.get()) closeLatch.countDown()
+            }
+
+            override fun onError(ex: Exception) = Unit
+        }
+
+        try {
+            bridge.start()
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+            while (!bridge.isRunning() && System.nanoTime() < deadline) Thread.sleep(20)
+            assertTrue(bridge.isRunning(), "WebSocket bridge did not start")
+
+            val code = bridge.createPairingCode()
+            val pairRequest = HttpRequest.newBuilder(URI("http://127.0.0.1:8766/pair"))
+                .timeout(Duration.ofSeconds(3))
+                .header("Origin", "http://127.0.0.1:8766")
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("""{"code":"$code"}"""))
+                .build()
+            val pairResponse = httpClient.send(pairRequest, HttpResponse.BodyHandlers.ofString())
+            assertEquals(200, pairResponse.statusCode())
+            val cookie = pairResponse.headers().firstValue("Set-Cookie").orElseThrow().substringBefore(';')
+            val session = cookie.substringAfter('=', "")
+            assertTrue(auth.isSessionValid(session))
+
+            client.addHeader("Cookie", cookie)
+            assertTrue(client.connectBlocking(5, TimeUnit.SECONDS))
+            assertTrue(readyLatch.await(2, TimeUnit.SECONDS), "Authenticated peer should receive bridge_ready")
+            assertTrue(
+                closeLatch.await(3, TimeUnit.SECONDS),
+                "An authenticated OBS peer must be disconnected automatically at session expiry"
+            )
+            assertFalse(auth.isSessionValid(session), "Expired session must no longer authenticate")
+        } finally {
+            runCatching { client.closeBlocking() }
+            bridge.stop()
+            auth.clear()
+        }
+    }
+
+
     @Test
     fun pairingEndpointRejectsForeignOriginAndNeverExposesSessionCookieInPage() {
         val auth = LocalBridgeAuth()
