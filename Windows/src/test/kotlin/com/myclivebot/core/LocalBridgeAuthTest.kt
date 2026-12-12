@@ -71,7 +71,7 @@ class LocalBridgeAuthTest {
     }
 
     @Test
-    fun revokeAllSessionsInvalidatesEverySessionButPreservesNewPairingWindow() {
+    fun revokeAllSessionsInvalidatesEverySessionAndPendingPairingCode() {
         val auth = LocalBridgeAuth()
         val first = assertNotNull(auth.consumePairingCode(auth.createPairingCode()))
         val second = assertNotNull(auth.consumePairingCode(auth.createPairingCode()))
@@ -80,7 +80,7 @@ class LocalBridgeAuthTest {
         assertEquals(2, auth.revokeAllSessions())
         assertFalse(auth.isSessionValid(first))
         assertFalse(auth.isSessionValid(second))
-        assertNotNull(auth.consumePairingCode(pendingCode))
+        assertNull(auth.consumePairingCode(pendingCode))
     }
 
     @Test
