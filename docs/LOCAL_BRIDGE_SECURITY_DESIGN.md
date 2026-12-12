@@ -1,6 +1,6 @@
 # LocalBridge Security Design
 
-Status: Windows pairing and OBS-source implementation is in progress on `login-acceso`. Pairing, handshake, event delivery, bulk revocation, active-session expiry, and the eight-peer connection cap are covered by automated tests. The latest Windows and Android CI runs passed; a follow-up CI run is validating a more reliable assertion for the ninth-peer rejection test. Real OBS/CEF compatibility is not verified. Android LocalBridge remains unchanged and unauthenticated.
+Status: Windows pairing and OBS-source implementation is in progress on `login-acceso`. Pairing, handshake, event delivery, bulk revocation, active-session expiry, and the eight-peer connection cap are covered by automated tests. Windows and Android CI both passed after correcting the ninth-peer rejection test assertion. Real OBS/CEF compatibility is not verified. Android LocalBridge remains unchanged and unauthenticated.
 Scope: Android and Windows LocalBridge in `login-acceso` only.
 This document does not authorize deployment, LAN exposure, or changes to `main`.
 
