@@ -11,6 +11,11 @@ import org.json.JSONObject
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.util.concurrent.CopyOnWriteArraySet
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
 
 /**
  * Loopback-only WebSocket bridge for local integrations and diagnostics.
@@ -34,6 +39,8 @@ class LocalBridgeServer(
     @Volatile private var running = false
     @Volatile private var server: WebSocketServer? = null
     @Volatile private var pairingHttp: LocalBridgePairingHttpServer? = null
+    @Volatile private var expiryScheduler: ScheduledExecutorService? = null
+    private val expiryTasks = ConcurrentHashMap<WebSocket, ScheduledFuture<*>>()
 
     /** Creates a short-lived code for the desktop UI to display to the user. */
     fun createPairingCode(): String = auth.createPairingCode()
@@ -43,6 +50,10 @@ class LocalBridgeServer(
         if (running || server != null) return
 
         val http = LocalBridgePairingHttpServer(auth)
+        val scheduler = Executors.newSingleThreadScheduledExecutor { runnable ->
+            Thread(runnable, "TikTokReader-LocalBridge-SessionExpiry").apply { isDaemon = true }
+        }
+        expiryScheduler = scheduler
         try {
             http.start()
             pairingHttp = http
@@ -80,11 +91,21 @@ class LocalBridgeServer(
                     // register after the revocation pass had already cleared the peer set.
                     synchronized(this@LocalBridgeServer) {
                         val session = extractSessionCookie(handshake.getFieldValue("Cookie"))
-                        if (!auth.isSessionValid(session)) {
+                        val remainingNanos = auth.sessionRemainingNanos(session)
+                        if (remainingNanos == null) {
                             conn.close(CloseFrame.POLICY_VALIDATION, "LocalBridge session revoked")
                             return
                         }
                         peers.add(conn)
+                        expiryTasks[conn] = scheduler.schedule(
+                            {
+                                if (peers.contains(conn)) {
+                                    conn.close(CloseFrame.POLICY_VALIDATION, "LocalBridge session expired")
+                                }
+                            },
+                            remainingNanos,
+                            TimeUnit.NANOSECONDS
+                        )
                         conn.send(
                             JSONObject()
                                 .put("type", "bridge_ready")
@@ -97,6 +118,7 @@ class LocalBridgeServer(
 
                 override fun onClose(conn: WebSocket, code: Int, reason: String, remote: Boolean) {
                     peers.remove(conn)
+                    expiryTasks.remove(conn)?.cancel(false)
                 }
 
                 override fun onMessage(conn: WebSocket, message: String) {
@@ -112,6 +134,7 @@ class LocalBridgeServer(
                 override fun onError(conn: WebSocket?, ex: Exception) {
                     if (conn != null) {
                         peers.remove(conn)
+                        expiryTasks.remove(conn)?.cancel(false)
                     } else {
                         running = false
                         peers.clear()
@@ -120,6 +143,10 @@ class LocalBridgeServer(
                         pairingHttp = null
                         runCatching { orphanedHttp?.close() }
                         auth.clear()
+                        expiryTasks.values.forEach { it.cancel(false) }
+                        expiryTasks.clear()
+                        expiryScheduler?.shutdownNow()
+                        expiryScheduler = null
                     }
                 }
 
@@ -135,6 +162,8 @@ class LocalBridgeServer(
         } catch (error: Exception) {
             pairingHttp = null
             runCatching { http.close() }
+            scheduler.shutdownNow()
+            expiryScheduler = null
             auth.clear()
             throw error
         }
@@ -150,6 +179,10 @@ class LocalBridgeServer(
         running = false
         peers.forEach { runCatching { it.close() } }
         peers.clear()
+        expiryTasks.values.forEach { it.cancel(false) }
+        expiryTasks.clear()
+        expiryScheduler?.shutdownNow()
+        expiryScheduler = null
         val current = server
         server = null
         runCatching { current?.stop(1000) }
@@ -163,6 +196,8 @@ class LocalBridgeServer(
     @Synchronized
     fun revokeAllSessions(): Int {
         val revoked = auth.revokeAllSessions()
+        expiryTasks.values.forEach { it.cancel(false) }
+        expiryTasks.clear()
         peers.forEach { peer -> runCatching { peer.close(CloseFrame.POLICY_VALIDATION, "OBS session revoked") } }
         peers.clear()
         return revoked
