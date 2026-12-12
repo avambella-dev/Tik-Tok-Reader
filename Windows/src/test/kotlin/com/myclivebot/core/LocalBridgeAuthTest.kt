@@ -58,6 +58,23 @@ class LocalBridgeAuthTest {
     }
 
     @Test
+    fun sessionRemainingLifetimeTracksExpiryWithoutExtendingTheSession() {
+        var now = 25_000L
+        val auth = LocalBridgeAuth(nanoTime = { now })
+        val session = assertNotNull(auth.consumePairingCode(auth.createPairingCode()))
+
+        assertEquals(LocalBridgeAuth.SESSION_TTL_NANOS, auth.sessionRemainingNanos(session))
+        now += 5_000_000_000L
+        assertEquals(
+            LocalBridgeAuth.SESSION_TTL_NANOS - 5_000_000_000L,
+            auth.sessionRemainingNanos(session)
+        )
+        now += LocalBridgeAuth.SESSION_TTL_NANOS
+        assertNull(auth.sessionRemainingNanos(session))
+        assertFalse(auth.isSessionValid(session))
+    }
+
+    @Test
     fun activeSessionsAreBoundedAndExpiredSessionsArePruned() {
         var now = 100_000L
         val auth = LocalBridgeAuth(nanoTime = { now })
