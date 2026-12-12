@@ -28,6 +28,7 @@ class LocalBridgeServerSecurityTest {
         val opened = AtomicBoolean(false)
         val readyLatch = CountDownLatch(1)
         val commentLatch = CountDownLatch(1)
+        val closeLatch = CountDownLatch(1)
 
         fun client(origin: String, cookie: String? = null) =
             object : WebSocketClient(URI("ws://127.0.0.1:8765/ws")) {
@@ -45,7 +46,9 @@ class LocalBridgeServerSecurityTest {
                     if (message.contains("\"type\":\"comment\"") && message.contains("\"text\":\"test-comment\"")) commentLatch.countDown()
                 }
 
-                override fun onClose(code: Int, reason: String, remote: Boolean) = Unit
+                override fun onClose(code: Int, reason: String, remote: Boolean) {
+                    closeLatch.countDown()
+                }
                 override fun onError(ex: Exception) = Unit
             }
 
@@ -96,10 +99,10 @@ class LocalBridgeServerSecurityTest {
             assertTrue(readyLatch.await(2, TimeUnit.SECONDS), "Authenticated peer should receive bridge_ready")
             bridge.publish("comment", org.json.JSONObject().put("text", "test-comment"))
             assertTrue(commentLatch.await(2, TimeUnit.SECONDS), "Authenticated peer should receive the existing comment event")
-            accepted.closeBlocking()
-
+            assertEquals(1, bridge.revokeAllSessions())
+            assertTrue(closeLatch.await(2, TimeUnit.SECONDS), "Revocation must close the authenticated OBS peer")
+            assertFalse(auth.isSessionValid(session), "Revocation must invalidate the session immediately")
             bridge.stop()
-            assertFalse(auth.isSessionValid(session), "Stopping the bridge must invalidate active sessions")
         } finally {
             bridge.stop()
             auth.clear()
