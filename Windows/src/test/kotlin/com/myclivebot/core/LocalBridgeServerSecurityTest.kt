@@ -306,4 +306,32 @@ class LocalBridgeServerSecurityTest {
         }
     }
 
+
+    @Test
+    fun pairingEndpointEnforcesTwelveRequestsPerMinute() {
+        val auth = LocalBridgeAuth()
+        val pairingServer = LocalBridgePairingHttpServer(auth)
+
+        fun request(): HttpResponse<String> {
+            val request = HttpRequest.newBuilder(URI("http://127.0.0.1:8766/pair"))
+                .timeout(Duration.ofSeconds(3))
+                .header("Origin", "http://127.0.0.1:8766")
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("""{"code":"AAAAAAAAAAAAAAAAAAAAAA"}"""))
+                .build()
+            return httpClient.send(request, HttpResponse.BodyHandlers.ofString())
+        }
+
+        try {
+            pairingServer.start()
+            repeat(12) {
+                assertEquals(401, request().statusCode(), "Requests below the rate limit should reach pairing validation")
+            }
+            assertEquals(429, request().statusCode(), "The thirteenth pairing request in the window must be rate-limited")
+        } finally {
+            pairingServer.close()
+            auth.clear()
+        }
+    }
+
 }
