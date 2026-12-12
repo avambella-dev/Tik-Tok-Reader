@@ -125,6 +125,8 @@ private fun applicationWindow() = androidx.compose.ui.window.application {
     val djMusicState by DjMusicController.state.collectAsState()
     var readerSettings by remember { mutableStateOf(DesktopSettingsStore.load()) }
     var bridgePairingCode by remember { mutableStateOf<String?>(null) }
+    var showBridgeRevokeDialog by remember { mutableStateOf(false) }
+    var bridgeRevocationNotice by remember { mutableStateOf<String?>(null) }
     var filteredComments by remember { mutableStateOf(0) }
     var voiceMuted by remember { mutableStateOf(false) }
     var voiceStatus by remember { mutableStateOf("Motor de voz listo.") }
@@ -785,7 +787,36 @@ private fun applicationWindow() = androidx.compose.ui.window.application {
                                         }
                                         Text("Pega este código en la página abierta dentro de OBS. La cuenta atrás es de dos minutos.", color = Muted, fontSize = 11.sp)
                                     }
+                                    OutlinedButton(
+                                        enabled = runtimeServices.isBridgeRunning(),
+                                        onClick = { showBridgeRevokeDialog = true }
+                                    ) { Text("Revocar todas las sesiones OBS") }
+                                    bridgeRevocationNotice?.let { notice ->
+                                        Text(notice, color = Cyan, fontSize = 11.sp)
+                                    }
                                 }
+                            }
+                            if (showBridgeRevokeDialog) {
+                                AlertDialog(
+                                    onDismissRequest = { showBridgeRevokeDialog = false },
+                                    title = { Text("Revocar sesiones OBS") },
+                                    text = { Text("Se desconectarán todas las fuentes OBS emparejadas. Para volver a conectarlas tendrás que generar y usar un nuevo código.") },
+                                    confirmButton = {
+                                        TextButton(onClick = {
+                                            val revoked = runtimeServices.revokeAllBridgeSessions()
+                                            bridgePairingCode = null
+                                            bridgeRevocationNotice = if (revoked > 0) {
+                                                "Sesiones revocadas: $revoked. Las fuentes deberán emparejarse de nuevo."
+                                            } else {
+                                                "No había sesiones OBS activas."
+                                            }
+                                            showBridgeRevokeDialog = false
+                                        }) { Text("Revocar") }
+                                    },
+                                    dismissButton = {
+                                        TextButton(onClick = { showBridgeRevokeDialog = false }) { Text("Cancelar") }
+                                    }
+                                )
                             }
                             Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
                                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
