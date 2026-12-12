@@ -95,6 +95,20 @@ class LocalBridgeAuth(
         return true
     }
 
+    /** Returns remaining lifetime for an issued session, or null when invalid/expired. */
+    @Synchronized
+    fun sessionRemainingNanos(sessionToken: String?): Long? {
+        if (sessionToken.isNullOrBlank()) return null
+        val key = digest(sessionToken)
+        val expiry = sessions[key] ?: return null
+        val remaining = expiry - nanoTime()
+        if (remaining <= 0L) {
+            sessions.remove(key)
+            return null
+        }
+        return remaining
+    }
+
     /** Revokes a single session without affecting other paired clients. */
     @Synchronized
     fun revokeSession(sessionToken: String?): Boolean {
