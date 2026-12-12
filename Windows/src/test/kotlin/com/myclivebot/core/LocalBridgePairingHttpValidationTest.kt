@@ -1,0 +1,68 @@
+package com.myclivebot.core
+
+import org.junit.jupiter.api.Test
+import java.net.Socket
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+import java.time.Duration
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class LocalBridgePairingHttpValidationTest {
+    @Test
+    fun pairingEndpointRejectsUnsupportedMethodContentTypeAndHost() {
+        val auth = LocalBridgeAuth()
+        val pairingServer = LocalBridgePairingHttpServer(auth)
+        val client = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(3))
+            .build()
+
+        try {
+            pairingServer.start()
+            val code = auth.createPairingCode()
+
+            val wrongMethod = HttpRequest.newBuilder(URI("http://127.0.0.1:8766/pair"))
+                .timeout(Duration.ofSeconds(3))
+                .GET()
+                .build()
+            assertEquals(404, client.send(wrongMethod, HttpResponse.BodyHandlers.ofString()).statusCode())
+
+            val wrongContentType = HttpRequest.newBuilder(URI("http://127.0.0.1:8766/pair"))
+                .timeout(Duration.ofSeconds(3))
+                .header("Origin", "http://127.0.0.1:8766")
+                .header("Content-Type", "text/plain")
+                .POST(HttpRequest.BodyPublishers.ofString("""{"code":"$code"}"""))
+                .build()
+            assertEquals(403, client.send(wrongContentType, HttpResponse.BodyHandlers.ofString()).statusCode())
+
+            Socket("127.0.0.1", 8766).use { socket ->
+                socket.soTimeout = 3000
+                socket.getOutputStream().bufferedWriter(Charsets.US_ASCII).use { writer ->
+                    writer.write("GET / HTTP/1.1\\r\\n")
+                    writer.write("Host: attacker.example\\r\\n")
+                    writer.write("Connection: close\\r\\n\\r\\n")
+                    writer.flush()
+                    val statusLine = socket.getInputStream().bufferedReader(Charsets.US_ASCII).readLine()
+                    assertTrue(statusLine.contains("403"), "Unexpected Host must be rejected before serving the page")
+                }
+            }
+
+            val validRequest = HttpRequest.newBuilder(URI("http://127.0.0.1:8766/pair"))
+                .timeout(Duration.ofSeconds(3))
+                .header("Origin", "http://127.0.0.1:8766")
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("""{"code":"$code"}"""))
+                .build()
+            assertEquals(
+                200,
+                client.send(validRequest, HttpResponse.BodyHandlers.ofString()).statusCode(),
+                "Rejected method, content type, and Host requests must not consume the pairing code"
+            )
+        } finally {
+            pairingServer.close()
+            auth.clear()
+        }
+    }
+}
