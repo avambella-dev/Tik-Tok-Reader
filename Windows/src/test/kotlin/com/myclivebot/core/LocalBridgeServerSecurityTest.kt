@@ -42,6 +42,7 @@ class LocalBridgeServerSecurityTest {
 
                 override fun onMessage(message: String) {
                     if (message.contains("\"type\":\"bridge_ready\"")) readyLatch.countDown()
+                    if (message.contains("\"type\":\"comment\"") && message.contains("\"text\":\"test-comment\"")) commentLatch.countDown()
                 }
 
                 override fun onClose(code: Int, reason: String, remote: Boolean) = Unit
@@ -58,7 +59,7 @@ class LocalBridgeServerSecurityTest {
             assertFalse(missingCookie.connectBlocking(5, TimeUnit.SECONDS))
             assertFalse(opened.get(), "A correct Origin without a cookie must not reach onOpen")
 
-            val malformedCookie = client("http://127.0.0.1:8766", "$TTR_BRIDGE_SESSION=malformed")
+            val malformedCookie = client("http://127.0.0.1:8766", "TTR_BRIDGE_SESSION=malformed")
             assertFalse(malformedCookie.connectBlocking(5, TimeUnit.SECONDS))
             assertFalse(opened.get(), "A malformed cookie must not reach onOpen")
 
