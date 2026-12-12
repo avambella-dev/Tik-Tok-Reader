@@ -105,6 +105,7 @@ class LocalBridgeAuth(
     /** Revokes every active session while leaving a newly issued pairing code intact. */
     @Synchronized
     fun revokeAllSessions(): Int {
+        pruneExpiredSessions(nanoTime())
         val revoked = sessions.size
         sessions.clear()
         return revoked
