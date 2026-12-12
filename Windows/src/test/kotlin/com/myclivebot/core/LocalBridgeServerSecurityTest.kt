@@ -129,7 +129,7 @@ class LocalBridgeServerSecurityTest {
             }
 
             override fun onMessage(message: String) {
-                if (message.contains("\\"type\\":\\"bridge_ready\\"")) readyLatch.countDown()
+                    if (message.contains("\"type\":\"bridge_ready\"")) readyLatch.countDown()
             }
 
             override fun onClose(code: Int, reason: String, remote: Boolean) {
