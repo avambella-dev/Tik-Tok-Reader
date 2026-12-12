@@ -39,14 +39,13 @@ class LocalBridgePairingHttpValidationTest {
 
             Socket("127.0.0.1", 8766).use { socket ->
                 socket.soTimeout = 3000
-                socket.getOutputStream().bufferedWriter(Charsets.US_ASCII).use { writer ->
-                    writer.write("GET / HTTP/1.1\\r\\n")
-                    writer.write("Host: attacker.example\\r\\n")
-                    writer.write("Connection: close\\r\\n\\r\\n")
-                    writer.flush()
-                    val statusLine = socket.getInputStream().bufferedReader(Charsets.US_ASCII).readLine()
-                    assertTrue(statusLine.contains("403"), "Unexpected Host must be rejected before serving the page")
-                }
+                val writer = socket.getOutputStream().bufferedWriter(Charsets.US_ASCII)
+                writer.write("GET / HTTP/1.1" + 13.toChar() + 10.toChar())
+                writer.write("Host: attacker.example" + 13.toChar() + 10.toChar())
+                writer.write("Connection: close" + 13.toChar() + 10.toChar() + 13.toChar() + 10.toChar())
+                writer.flush()
+                val statusLine = socket.getInputStream().bufferedReader(Charsets.US_ASCII).readLine()
+                assertTrue(statusLine.contains("403"), "Unexpected Host must be rejected before serving the page")
             }
 
             val validRequest = HttpRequest.newBuilder(URI("http://127.0.0.1:8766/pair"))
