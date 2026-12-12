@@ -150,6 +150,15 @@ class LocalBridgeServer(
         auth.clear()
     }
 
+    /** Revokes all paired OBS sessions and immediately disconnects their peers. */
+    @Synchronized
+    fun revokeAllSessions(): Int {
+        val revoked = auth.revokeAllSessions()
+        peers.forEach { peer -> runCatching { peer.close(CloseFrame.POLICY_VALIDATION, "OBS session revoked") } }
+        peers.clear()
+        return revoked
+    }
+
     fun isRunning(): Boolean = running
 
     private fun extractSessionCookie(header: String?): String? {
