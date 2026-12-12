@@ -1,6 +1,6 @@
 # LocalBridge Security Design
 
-Status: Windows pairing and OBS-source implementation is in progress on `login-acceso`. Pairing, handshake, event delivery, bulk revocation, active-session expiry, and the eight-peer connection cap are covered by automated tests. Windows and Android CI both passed after correcting the ninth-peer rejection test assertion. Real OBS/CEF compatibility is not verified. Android LocalBridge remains unchanged and unauthenticated.
+Status: Windows pairing and OBS-source implementation is in progress on `login-acceso`. Pairing, handshake, event delivery, bulk revocation, active-session expiry, the eight-peer connection cap, and the pairing endpoint's 12-requests-per-minute limit are covered by automated tests. The latest Windows CI passed tests and MSI/EXE packaging; Android CI passed unit tests and the debug APK build. Release attachment was skipped as intended on this branch. Real OBS/CEF compatibility is not verified. Android LocalBridge remains unchanged and unauthenticated.
 Scope: Android and Windows LocalBridge in `login-acceso` only.
 This document does not authorize deployment, LAN exposure, or changes to `main`.
 
@@ -13,7 +13,7 @@ The following Windows components have now been added on `login-acceso`:
 - Session cookie: host-only, `HttpOnly`, `SameSite=Strict`, `Path=/ws`, 12-hour Max-Age. It is not embedded in the page or placed in a URL or JavaScript storage. `Secure` is intentionally not asserted for plain HTTP loopback pending exact OBS/CEF validation.
 - Windows WebSocket handshake checks exact Host, exact app-page Origin, `/ws` path, loopback peer address, and a valid session cookie before `onOpen`. Peer registration and `bridge_ready` occur only after this callback succeeds.
 - Windows Settings exposes pairing-code generation/copy, the OBS Browser Source URL, and a confirmation-protected control to revoke every active OBS session. Revocation immediately disconnects connected peers, invalidates their cookies, and discards any outstanding pairing code; a fresh code is required. The served page can pair, reconnect with its HttpOnly cookie, and render LIVE comment text without inserting untrusted content as HTML.
-- Automated tests cover credential lifecycle and remaining session lifetime, pairing response/cookie attributes, foreign-Origin rejection (including a valid cookie), missing/malformed-cookie rejection before `onOpen`, page secret non-disclosure, empty/oversized request rejection, authenticated `bridge_ready` and comment delivery, bulk session revocation (including pending pairing-code invalidation), peer disconnection after revocation and expiry, and enforcement of the eight-peer cap (eight accepted peers; the ninth is closed without `bridge_ready`).
+- Automated tests cover credential lifecycle and remaining session lifetime, pairing response/cookie attributes, foreign-Origin rejection (including a valid cookie), missing/malformed-cookie rejection before `onOpen`, page secret non-disclosure, empty/oversized request rejection, authenticated `bridge_ready` and comment delivery, bulk session revocation (including pending pairing-code invalidation), peer disconnection after revocation and expiry, enforcement of the eight-peer cap (eight accepted peers; the ninth is closed without `bridge_ready`), and rate limiting (12 invalid pairing attempts return the generic unauthorized response; the 13th request in the window is rejected with HTTP 429). The latest Windows and Android CI runs passed on commit `edd9800`.
 
 Important limitations:
 - No real OBS Browser Source/CEF test has been completed. Do not call this OBS-compatible yet.
@@ -85,7 +85,7 @@ Android should use a separately implemented local-client pairing mechanism appro
 2. Invalid, malformed, expired, and revoked cookie rejected.
 3. Correct cookie + exact Origin accepted.
 4. Correct cookie + missing, null, malformed, or foreign Origin rejected.
-5. Pairing code is one-use, expires, and is rate-limited after repeated failures.
+5. Pairing code is one-use, expires, and is rate-limited after repeated failures. The 12/minute limit is covered by a Windows integration test.
 6. Pairing endpoint rejects wrong Host, wrong Origin, wrong method, oversized body, and unsupported content type.
 7. Cookie is never returned in page source or JavaScript-readable response data.
 8. Unauthenticated peers never receive comments, status, statistics, or bridge lifecycle events.
