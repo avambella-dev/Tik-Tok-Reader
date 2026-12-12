@@ -13,7 +13,8 @@ import java.util.Base64
  */
 class LocalBridgeAuth(
     private val random: SecureRandom = SecureRandom(),
-    private val nanoTime: () -> Long = System::nanoTime
+    private val nanoTime: () -> Long = System::nanoTime,
+    private val sessionTtlNanos: Long = SESSION_TTL_NANOS
 ) {
     companion object {
         const val PAIRING_TTL_NANOS: Long = 2 * 60 * 1_000_000_000L
@@ -78,7 +79,7 @@ class LocalBridgeAuth(
         pairing = null
         val sessionBytes = ByteArray(SESSION_BYTES).also(random::nextBytes)
         val sessionToken = Base64.getUrlEncoder().withoutPadding().encodeToString(sessionBytes)
-        sessions[digest(sessionToken)] = now + SESSION_TTL_NANOS
+        sessions[digest(sessionToken)] = now + sessionTtlNanos
         return sessionToken
     }
 
