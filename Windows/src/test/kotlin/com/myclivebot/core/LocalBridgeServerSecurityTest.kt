@@ -207,7 +207,7 @@ class LocalBridgeServerSecurityTest {
                     }
                     override fun onOpen(handshakedata: ServerHandshake) = Unit
                     override fun onMessage(message: String) {
-                        if (message.contains("\\"type\\":\\"bridge_ready\\"")) readyLatch.countDown()
+                        if (message.contains("\"type\":\"bridge_ready\"")) readyLatch.countDown()
                     }
                     override fun onClose(code: Int, reason: String, remote: Boolean) = Unit
                     override fun onError(ex: Exception) = Unit
@@ -224,7 +224,7 @@ class LocalBridgeServerSecurityTest {
                 }
                 override fun onOpen(handshakedata: ServerHandshake) = Unit
                 override fun onMessage(message: String) {
-                    if (message.contains("\\"type\\":\\"bridge_ready\\"")) {
+                    if (message.contains("\"type\":\"bridge_ready\"")) {
                         throw AssertionError("Peer above the connection cap must not receive bridge_ready")
                     }
                 }
