@@ -225,7 +225,7 @@ class LocalBridgeServerSecurityTest {
                 }
                 override fun onOpen(handshakedata: ServerHandshake) = Unit
                 override fun onMessage(message: String) {
-                    if (message.contains("\\\"type\\\":\\\"bridge_ready\\\"")) {
+                    if (message.contains("\\"type\\":\\"bridge_ready\\"")) {
                         overflowReceivedReady.set(true)
                     }
                 }
