@@ -180,6 +180,7 @@ class LocalBridgeServerSecurityTest {
         val bridge = LocalBridgeServer(auth = auth)
         val readyLatch = CountDownLatch(LocalBridgeAuth.MAX_SESSIONS)
         val rejectedCloseLatch = CountDownLatch(1)
+        val overflowReceivedReady = AtomicBoolean(false)
         val clients = mutableListOf<WebSocketClient>()
 
         try {
@@ -224,8 +225,8 @@ class LocalBridgeServerSecurityTest {
                 }
                 override fun onOpen(handshakedata: ServerHandshake) = Unit
                 override fun onMessage(message: String) {
-                    if (message.contains("\"type\":\"bridge_ready\"")) {
-                        throw AssertionError("Peer above the connection cap must not receive bridge_ready")
+                    if (message.contains("\\\"type\\\":\\\"bridge_ready\\\"")) {
+                        overflowReceivedReady.set(true)
                     }
                 }
                 override fun onClose(code: Int, reason: String, remote: Boolean) {
@@ -238,6 +239,10 @@ class LocalBridgeServerSecurityTest {
             assertTrue(
                 rejectedCloseLatch.await(3, TimeUnit.SECONDS),
                 "The ninth connection using the same session must be closed"
+            )
+            assertFalse(
+                overflowReceivedReady.get(),
+                "Peer above the connection cap must not receive bridge_ready"
             )
         } finally {
             clients.forEach { runCatching { it.closeBlocking() } }
