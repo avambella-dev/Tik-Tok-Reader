@@ -47,7 +47,7 @@ class LocalBridgeServerSecurityTest {
                 }
 
                 override fun onClose(code: Int, reason: String, remote: Boolean) {
-                    closeLatch.countDown()
+                    if (opened.get()) closeLatch.countDown()
                 }
                 override fun onError(ex: Exception) = Unit
             }
