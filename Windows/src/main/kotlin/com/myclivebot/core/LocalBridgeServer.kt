@@ -141,17 +141,23 @@ class LocalBridgeServer(
                         peers.remove(conn)
                         expiryTasks.remove(conn)?.cancel(false)
                     } else {
-                        running = false
-                        peers.clear()
-                        server = null
-                        val orphanedHttp = pairingHttp
-                        pairingHttp = null
-                        runCatching { orphanedHttp?.close() }
-                        auth.clear()
-                        expiryTasks.values.forEach { it.cancel(false) }
-                        expiryTasks.clear()
-                        expiryScheduler?.shutdownNow()
-                        expiryScheduler = null
+                        // Serialize terminal server cleanup with onOpen, stop and
+                        // revokeAllSessions. Otherwise an onOpen callback could add a
+                        // peer after peers.clear(), or schedule expiry on a shut-down
+                        // executor, leaving a connection outside the cleanup lifecycle.
+                        synchronized(this@LocalBridgeServer) {
+                            running = false
+                            peers.clear()
+                            server = null
+                            val orphanedHttp = pairingHttp
+                            pairingHttp = null
+                            runCatching { orphanedHttp?.close() }
+                            auth.clear()
+                            expiryTasks.values.forEach { it.cancel(false) }
+                            expiryTasks.clear()
+                            expiryScheduler?.shutdownNow()
+                            expiryScheduler = null
+                        }
                     }
                 }
 
