@@ -267,7 +267,17 @@ internal class LocalBridgePairingHttpServer(
                     const response=await fetch('/pair',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:document.getElementById('pair-code').value.trim()})});
                     if(!response.ok)throw new Error('Código inválido, caducado o bloqueado.');
                     status.textContent='Fuente emparejada. Conectando…';
-                    connectWithCookie();
+                    const pendingSocket=socket;
+                    if(pendingSocket && pendingSocket.readyState===WebSocket.CONNECTING){
+                      // The initial unauthenticated handshake may still be closing.
+                      // Retry only after it closes so the newly issued cookie is used.
+                      pendingSocket.addEventListener('close',()=>{
+                        if(socket===pendingSocket)socket=null;
+                        connectWithCookie();
+                      },{once:true});
+                    }else{
+                      connectWithCookie();
+                    }
                   }catch(error){
                     status.textContent=error.message||'No se pudo emparejar.';
                     document.getElementById('pair-button').disabled=false;
