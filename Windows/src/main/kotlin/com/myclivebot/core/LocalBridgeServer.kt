@@ -55,6 +55,7 @@ class LocalBridgeServer(
             Thread(runnable, "TikTokReader-LocalBridge-SessionExpiry").apply { isDaemon = true }
         }
         expiryScheduler = scheduler
+        var startingServer: WebSocketServer? = null
         try {
             http.start()
             pairingHttp = http
@@ -146,6 +147,9 @@ class LocalBridgeServer(
                         // peer after peers.clear(), or schedule expiry on a shut-down
                         // executor, leaving a connection outside the cleanup lifecycle.
                         synchronized(this@LocalBridgeServer) {
+                            // Ignore delayed callbacks from a server instance that has
+                            // already been stopped or superseded by a later start().
+                            if (server !== this) return
                             running = false
                             peers.clear()
                             server = null
@@ -167,14 +171,21 @@ class LocalBridgeServer(
                 }
             }
 
+            startingServer = instance
             server = instance
             instance.isReuseAddr = true
             instance.start()
         } catch (error: Exception) {
-            pairingHttp = null
+            // Roll back only resources owned by this failed start attempt. In
+            // particular, clear the server reference so a later start() can retry.
+            if (server === startingServer) {
+                server = null
+                running = false
+            }
+            if (pairingHttp === http) pairingHttp = null
             runCatching { http.close() }
             scheduler.shutdownNow()
-            expiryScheduler = null
+            if (expiryScheduler === scheduler) expiryScheduler = null
             auth.clear()
             throw error
         }
