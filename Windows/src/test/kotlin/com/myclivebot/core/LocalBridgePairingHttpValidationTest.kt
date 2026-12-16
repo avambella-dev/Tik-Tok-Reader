@@ -65,3 +65,45 @@ class LocalBridgePairingHttpValidationTest {
         }
     }
 }
+
+
+    @Test
+    fun pairingEndpointRejectsDuplicateSecurityHeadersWithoutConsumingCode() {
+        val auth = LocalBridgeAuth()
+        val pairingServer = LocalBridgePairingHttpServer(auth)
+        val code = auth.createPairingCode()
+        val body = """{"code":"$code"}"""
+
+        fun statusFor(headers: List<String>): Int {
+            Socket("127.0.0.1", 8766).use { socket ->
+                socket.soTimeout = 3000
+                val writer = socket.getOutputStream().bufferedWriter(Charsets.US_ASCII)
+                writer.write("POST /pair HTTP/1.1\r\n")
+                headers.forEach { writer.write("$it\r\n") }
+                writer.write("Connection: close\r\n\r\n")
+                writer.write(body)
+                writer.flush()
+                val status = socket.getInputStream().bufferedReader(Charsets.US_ASCII).readLine()
+                return status.substringAfter(' ').take(3).toInt()
+            }
+        }
+
+        try {
+            pairingServer.start()
+            val contentLength = body.toByteArray(Charsets.UTF_8).size
+            val common = listOf(
+                "Host: 127.0.0.1:8766",
+                "Origin: http://127.0.0.1:8766",
+                "Content-Type: application/json",
+                "Content-Length: $contentLength"
+            )
+
+            assertTrue(statusFor(common + "Origin: https://attacker.example") != 200)
+            assertTrue(statusFor(common + "Content-Type: text/plain") != 200)
+            assertTrue(statusFor(common + "Host: attacker.example") != 200)
+            assertTrue(auth.isPairingCodeValid(code), "Rejected duplicate headers must not consume the pairing code")
+        } finally {
+            pairingServer.close()
+            auth.clear()
+        }
+    }
