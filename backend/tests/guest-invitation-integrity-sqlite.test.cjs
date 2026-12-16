@@ -95,3 +95,25 @@ test("invitation provenance cannot be changed after relationship creation", () =
   ).run(), /guest relationship invitation is immutable/);
   db.close();
 });
+
+test("deleting an invitation detaches provenance only through the declared foreign-key action", () => {
+  const db = databaseWithMigrations();
+  account(db, "host", "TTRHOST0001");
+  account(db, "guest", "TTRGUEST0001");
+  invitation(db, "invite-1", "host", "TTRGUEST0001");
+
+  db.prepare(
+    "INSERT INTO guest_relationships (id,principal_account_id,guest_account_id,status,activated_at,invitation_id) VALUES ('rel-1','host','guest','ACTIVE',2,'invite-1')",
+  ).run();
+
+  assert.throws(() => db.prepare(
+    "UPDATE guest_relationships SET invitation_id=NULL WHERE id='rel-1'",
+  ).run(), /guest relationship invitation is immutable/);
+
+  db.prepare("DELETE FROM invitations WHERE id='invite-1'").run();
+  assert.equal(
+    db.prepare("SELECT invitation_id FROM guest_relationships WHERE id='rel-1'").get().invitation_id,
+    null,
+  );
+  db.close();
+});
