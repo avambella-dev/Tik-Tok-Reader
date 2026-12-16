@@ -455,16 +455,22 @@ async function hasVerifiedDiscordRole(
   requiredRoleId: string | undefined,
 ): Promise<boolean> {
   if (!guildId || !requiredRoleId) return false;
-  try {
-    const member = await fetchDiscordJson<DiscordGuildMember>(
-      `/users/@me/guilds/${encodeURIComponent(guildId)}/member`,
-      accessToken,
-    );
-    return hasRequiredDiscordRole(member.roles, requiredRoleId);
-  } catch {
-    // Failure to prove the paid role never grants FULL. Identity login remains FREE.
-    return false;
+
+  // A confirmed 404 means the authenticated Discord identity is not a member
+  // of this guild. Every other API/network failure is indeterminate: do not
+  // convert it into FREE, because that would revoke a legitimate FULL tier.
+  const response = await fetch(
+    `${DISCORD_API}/users/@me/guilds/${encodeURIComponent(guildId)}/member`,
+    { headers: { authorization: `Bearer ${accessToken}`, accept: "application/json" } },
+  );
+  if (response.status === 404) return false;
+  if (!response.ok) throw new Error("Discord membership role could not be verified");
+
+  const member = await readLimitedJson<DiscordGuildMember>(response, 16_384);
+  if (!Array.isArray(member.roles) || !member.roles.every(role => typeof role === "string")) {
+    throw new Error("Invalid Discord guild member response");
   }
+  return hasRequiredDiscordRole(member.roles, requiredRoleId);
 }
 
 async function revokeDiscordToken(accessToken: string, env: Env): Promise<void> {
