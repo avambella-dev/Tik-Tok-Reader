@@ -125,6 +125,7 @@ private fun applicationWindow() = androidx.compose.ui.window.application {
     val djMusicState by DjMusicController.state.collectAsState()
     var readerSettings by remember { mutableStateOf(DesktopSettingsStore.load()) }
     var bridgePairingCode by remember { mutableStateOf<String?>(null) }
+    var bridgeRunning by remember { mutableStateOf(bridgeRunning) }
     var showBridgeRevokeDialog by remember { mutableStateOf(false) }
     var bridgeRevocationNotice by remember { mutableStateOf<String?>(null) }
     var filteredComments by remember { mutableStateOf(0) }
@@ -142,6 +143,13 @@ private fun applicationWindow() = androidx.compose.ui.window.application {
     }
     val speechQueue = remember { SpeechQueueWorker(speechEngine, speechWorkerScope, capacity = readerSettings.maxQueueSize) }
     val commentPipeline = remember { CommentPipeline(CommentFilter(), speechQueue, readerSettings) }
+
+    LaunchedEffect(runtimeServices) {
+        while (true) {
+            bridgeRunning = runtimeServices.isBridgeRunning()
+            delay(750)
+        }
+    }
 
     LaunchedEffect(bridgePairingCode) {
         val issuedCode = bridgePairingCode ?: return@LaunchedEffect
@@ -757,13 +765,22 @@ private fun applicationWindow() = androidx.compose.ui.window.application {
                                         }) { Text("Copiar URL") }
                                     }
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        if (!bridgeRunning) {
+                                            OutlinedButton(onClick = {
+                                                bridgeRevocationNotice = if (runtimeServices.retryBridge()) {
+                                                    "Reintento de inicio solicitado. Comprobando el puente local…"
+                                                } else {
+                                                    "No se pudo iniciar el puente. Comprueba si los puertos locales están ocupados."
+                                                }
+                                            }) { Text("Reintentar puente") }
+                                        }
                                         Button(
-                                            enabled = runtimeServices.isBridgeRunning(),
+                                            enabled = bridgeRunning,
                                             onClick = { bridgePairingCode = runtimeServices.createBridgePairingCode() }
                                         ) { Text("Generar código") }
                                         Text(
-                                            if (runtimeServices.isBridgeRunning()) "Puente local disponible" else "Puente local no disponible",
-                                            color = if (runtimeServices.isBridgeRunning()) Cyan else Color(0xFFFFA6A6),
+                                            if (bridgeRunning) "Puente local disponible" else "Puente local no disponible",
+                                            color = if (bridgeRunning) Cyan else Color(0xFFFFA6A6),
                                             fontSize = 11.sp
                                         )
                                     }
@@ -788,7 +805,7 @@ private fun applicationWindow() = androidx.compose.ui.window.application {
                                         Text("Pega este código en la página abierta dentro de OBS. La cuenta atrás es de dos minutos.", color = Muted, fontSize = 11.sp)
                                     }
                                     OutlinedButton(
-                                        enabled = runtimeServices.isBridgeRunning(),
+                                        enabled = bridgeRunning,
                                         onClick = { showBridgeRevokeDialog = true }
                                     ) { Text("Revocar todas las sesiones OBS") }
                                     bridgeRevocationNotice?.let { notice ->
