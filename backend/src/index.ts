@@ -3,6 +3,7 @@ import { handleRecoveryCodeIssuanceRoute } from "./security/recovery-code-issuan
 import { handleSessionRefresh } from "./security/session-refresh-route";
 import { handleNativeAuthRoute } from "./security/native-auth-routes";
 import { resolveOrCreateDiscordAccount } from "./identity/discord-account-service";
+import { syncDiscordMembership } from "./identity/discord-membership-sync";
 import { verifyNativeLoginAttemptFromOAuth } from "./security/native-login-service";
 import { handleDeviceRegistrationRoute } from "./security/device-registration-routes";
 import { handleMembershipLeaseRoute } from "./security/membership-lease-route";
@@ -215,8 +216,7 @@ function getCookie(request: Request, name: string): string | null {
 
 function oauthConfigured(env: Env): boolean {
   return env.APP_ENV === "staging" &&
-    Boolean(env.DB && env.DISCORD_CLIENT_ID && env.DISCORD_CLIENT_SECRET &&
-      env.DISCORD_GUILD_ID && env.DISCORD_REQUIRED_ROLE_ID);
+    Boolean(env.DB && env.DISCORD_CLIENT_ID && env.DISCORD_CLIENT_SECRET);
 }
 
 export function hasRequiredDiscordRole(roles: unknown, requiredRoleId: string): boolean {
@@ -332,7 +332,9 @@ async function startDiscordOAuth(request: Request, env: Env): Promise<Response> 
   const authorize = new URL(DISCORD_AUTHORIZE_URL);
   authorize.searchParams.set("response_type", "code");
   authorize.searchParams.set("client_id", env.DISCORD_CLIENT_ID!);
-  authorize.searchParams.set("scope", "identify guilds.members.read");
+  authorize.searchParams.set("scope", env.DISCORD_GUILD_ID && env.DISCORD_REQUIRED_ROLE_ID
+    ? "identify guilds.members.read"
+    : "identify");
   authorize.searchParams.set("redirect_uri", DISCORD_REDIRECT_URI);
   authorize.searchParams.set("state", state);
   authorize.searchParams.set("code_challenge", challenge);
@@ -447,113 +449,21 @@ async function fetchDiscordJson<T>(path: string, accessToken: string): Promise<T
   return await readLimitedJson<T>(response, 16_384);
 }
 
-async function revokeDiscordToken(accessToken: string, env: Env): Promise<void> {
-  const body = new URLSearchParams({ token: accessToken, token_type_hint: "access_token" });
-  const credentials = btoa(`${env.DISCORD_CLIENT_ID}:${env.DISCORD_CLIENT_SECRET}`);
+async function hasVerifiedDiscordRole(
+  accessToken: string,
+  guildId: string | undefined,
+  requiredRoleId: string | undefined,
+): Promise<boolean> {
+  if (!guildId || !requiredRoleId) return false;
   try {
-    await fetch("https://discord.com/api/v10/oauth2/token/revoke", {
-      method: "POST",
-      headers: {
-        authorization: `Basic ${credentials}`,
-        "content-type": "application/x-www-form-urlencoded",
-      },
-      body,
-    });
-  } catch {
-    // Never log or return provider credentials. The token is short-lived if revocation fails.
-  }
-}
-
-async function discordOAuthCallback(request: Request, env: Env): Promise<Response> {
-  if (!oauthConfigured(env)) return textResponse("La autenticación no está disponible en este entorno.", 503, true);
-  if (!await allowOAuthRequest(env, request, "discord-callback", 12)) {
-    return textResponse("Demasiados intentos. Espera un minuto e inténtalo de nuevo.", 429, true);
-  }
-
-  const url = new URL(request.url);
-  const state = url.searchParams.get("state");
-  const code = url.searchParams.get("code");
-  const browserBinding = getCookie(request, OAUTH_COOKIE);
-  const issuer = url.searchParams.get("iss");
-
-  if (url.searchParams.has("error")) {
-    return textResponse("No se completó la autorización de Discord.", 400, true);
-  }
-  if (!code || !state || !browserBinding || !isValidDiscordIssuer(issuer)) {
-    return textResponse("Respuesta OAuth inválida.", 400, true);
-  }
-
-  const now = Math.floor(Date.now() / 1000);
-  const stateHash = await hashText(state);
-  const bindingHash = await hashText(browserBinding);
-  const transaction = await env.DB!.prepare(
-    `SELECT code_verifier_ciphertext, login_attempt_id, recovery_id, recovery_action FROM oauth_transactions
-     WHERE provider = 'DISCORD' AND state_hash = ? AND browser_binding_hash = ?
-       AND expires_at > ? AND consumed_at IS NULL`,
-  ).bind(stateHash, bindingHash, now).first<OAuthTransaction>();
-
-  if (!transaction) return textResponse("La sesión de autorización expiró o no es válida.", 400, true);
-
-  const consume = await env.DB!.prepare(
-    `UPDATE oauth_transactions SET consumed_at = ?
-     WHERE provider = 'DISCORD' AND state_hash = ? AND browser_binding_hash = ?
-       AND expires_at > ? AND consumed_at IS NULL`,
-  ).bind(now, stateHash, bindingHash, now).run();
-
-  if (!consume.success || consume.meta?.changes !== 1) {
-    return textResponse("La sesión de autorización ya fue utilizada o expiró.", 400, true);
-  }
-
-  let token: DiscordTokenResponse | null = null;
-  let accessToken: string | null = null;
-  try {
-    const verifier = await decryptVerifier(
-      transaction.code_verifier_ciphertext,
-      env.DISCORD_CLIENT_SECRET!,
-    );
-    token = await exchangeDiscordCode(code, verifier, env);
-    if (token.token_type!.toLowerCase() !== "bearer") {
-      throw new Error("Invalid Discord token response");
-    }
-    accessToken = token.access_token!;
-
-    const grantedScopes = new Set((token.scope ?? "").split(" "));
-    if (!grantedScopes.has("identify") ||
-        (!transaction.recovery_id && !grantedScopes.has("guilds.members.read"))) {
-      throw new Error("Required Discord scopes were not granted");
-    }
-
-    const user = await fetchDiscordJson<DiscordUser>("/users/@me", accessToken);
-    if (!user.id || !/^\d{17,20}$/.test(user.id)) {
-      throw new Error("Invalid Discord user identity");
-    }
-
-    if (transaction.recovery_id && transaction.recovery_action) {
-      const result = await performDiscordRecoveryAction(
-        env.DB!, transaction.recovery_id, transaction.recovery_action, user.id, now,
-      );
-      const headers = new Headers({
-        "content-type": "application/json; charset=utf-8",
-        "cache-control": "no-store",
-        "x-content-type-options": "nosniff",
-        "referrer-policy": "no-referrer",
-        "set-cookie": `${OAUTH_COOKIE}=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0`,
-      });
-      return new Response(JSON.stringify({ result: "verified", recovery: result }), { status: 200, headers });
-    }
-
-    const member = await fetchDiscordJson<DiscordGuildMember>(
-      `/users/@me/guilds/${encodeURIComponent(env.DISCORD_GUILD_ID!)}\/member`,
-      accessToken,
-    );
-    if (!hasRequiredDiscordRole(member.roles, env.DISCORD_REQUIRED_ROLE_ID!)) {
-      return textResponse("Tu cuenta de Discord no tiene el rol requerido.", 403, true);
-    }
-
     if (transaction.login_attempt_id) {
-      // Only this server-verified Discord subject can resolve an account.
-      // No provider subject or account ID is accepted from the Android client.
+      // Identity login is independent of paid-role possession. Only a role
+      // returned by Discord's server API can produce a FULL membership.
       const account = await resolveOrCreateDiscordAccount(env.DB!, user.id);
+      const hasPaidRole = await hasVerifiedDiscordRole(
+        accessToken, env.DISCORD_GUILD_ID, env.DISCORD_REQUIRED_ROLE_ID,
+      );
+      await syncDiscordMembership(env.DB!, account.accountId, user.id, hasPaidRole, now);
       const verified = await verifyNativeLoginAttemptFromOAuth(
         env.DB!,
         transaction.login_attempt_id,
