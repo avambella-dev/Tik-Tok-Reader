@@ -1,38 +1,59 @@
 # Membership API contract
 
-## Estado actual
+## Estado y límites
 
-Implementación preparada en la rama `login-acceso` (todavía no desplegada):
+Este contrato describe el código de la rama `login-acceso`. El Worker de Staging no se ha desplegado con estos cambios y las migraciones nuevas no se han aplicado a D1 remoto. Que una ruta tenga un handler en el repositorio no significa que esté habilitada en infraestructura.
 
-- `GET /health`: comprobación técnica sin datos de usuario ni credenciales.
-- `GET /v1/auth/discord/start`: inicia OAuth2 Authorization Code + PKCE S256.
-- `GET /v1/auth/discord/callback`: valida state, cookie de vinculación, issuer, intercambio del código, scopes y rol requerido del miembro de Discord.
+La API no acepta planes, permisos, IDs de Discord ni estados de membresía como autoridad enviados por Android. La autorización se deriva de registros verificados en D1.
 
-El flujo OAuth es únicamente una verificación de identidad/rol. No crea cuentas, sesiones, membresías ni entrega tokens de Discord al cliente. El access token se usa solo en el servidor y se intenta revocar al terminar. Los verificadores PKCE se almacenan cifrados y con vencimiento en D1; state y la cookie de navegador se almacenan como hashes. Los endpoints OAuth tienen límites básicos por IP.
+## Salud y autenticación
 
-Todas las demás rutas `/v1/*` responden `501 NOT_IMPLEMENTED`. No se aceptan planes ni permisos enviados por el cliente.
+- `GET /health`: comprobación técnica mínima.
+- `GET /v1/auth/discord/start`: inicia OAuth Authorization Code + PKCE S256. Acepta opcionalmente un intento nativo creado por el servidor.
+- `GET /v1/auth/discord/callback`: consume una transacción de un solo uso, valida state, cookie de navegador, issuer, PKCE y la identidad Discord.
+- `/v1/auth/native/*`: inicio, consulta y finalización del handoff nativo protegido por secreto de polling y PKCE.
+- `GET /v1/auth/discord/recovery/start`: reautenticación Discord para consultar, cancelar o continuar una recuperación, según la acción y los controles del entorno.
 
-## Reglas obligatorias antes de habilitar rutas de negocio
+### Reglas de membresía Discord
+
+1. Una identidad Discord verificada puede crear o resolver una cuenta con plan `FREE`; no necesita tener el rol de pago.
+2. El servidor consulta el rol requerido mediante la API de Discord. Solo una coincidencia exacta del ID de rol concede `FULL`.
+3. Si no se puede demostrar el rol, el acceso concedido en esa sincronización es `FREE`; el cliente no puede solicitar `FULL`.
+4. La sincronización actual ocurre durante el inicio de sesión nativo. No existe todavía un reconciliador periódico de roles. La pérdida del rol se refleja en el siguiente inicio de sesión que complete la verificación.
+5. Cuando cambia el plan Discord, el servicio actualiza la membresía y revoca en D1 los leases pendientes vinculados a la membresía cuyo tipo anterior ya no corresponde. Un lease firmado que esté almacenado sin conexión puede seguir siendo válido hasta su expiración.
+6. Las membresías `GUEST` y otras concesiones no Discord se mantienen separadas de la sincronización FREE/FULL de Discord.
+
+El token OAuth de Discord se utiliza solo en el servidor y se intenta revocar al terminar. No se devuelve ni se persiste en D1. Las transacciones PKCE tienen vencimiento; state y el vínculo de navegador se guardan como hashes.
+
+## Rutas con handlers conectados
+
+Las rutas siguientes tienen adaptadores en el código; cada una conserva sus propias validaciones, autenticación y banderas de habilitación:
+
+- Sesiones: `POST /v1/sessions/refresh`.
+- Membresía: `/v1/membership/lease`.
+- Dispositivos: `/v1/devices`, `/v1/devices/{deviceId}/revoke`, `/v1/devices/register/*` y `/v1/devices/key-rotation/*`.
+- Recuperación: `/v1/account-recovery/*`, `/v1/account-recovery/device/complete` y `/v1/recovery-codes/issue`.
+- Notificaciones de seguridad: `/v1/security/notifications` y `/v1/security/notifications/{notificationId}/read`.
+- Revisión administrativa de entregas: `/v1/admin/security-delivery-review`.
+
+Los handlers están sujetos a `APP_ENV=staging`, controles de endpoint y secretos configurados según cada módulo. El refresh, los leases y las rutas de recuperación no deben considerarse operativos hasta completar configuración, despliegue y pruebas contra D1 real.
+
+Las rutas `/v1/*` sin handler explícito siguen respondiendo `501 NOT_IMPLEMENTED`; las rutas desconocidas responden `404`.
+
+## Funciones aún pendientes
+
+- Reconciliación periódica de roles Discord y revocación sin esperar al siguiente inicio de sesión.
+- Creación, consulta, aceptación, rechazo, cancelación y reemplazo de invitaciones GUEST.
+- Integración Android para verificar, almacenar, renovar y aplicar Membership Leases.
+- Activación y validación integral del backend contra Cloudflare D1/Worker de Staging.
+
+## Controles obligatorios
 
 1. Validación de método, content-type, tamaño y esquema de cada entrada.
-2. Autenticación de usuario y vínculo de dispositivo.
-3. Firma de solicitud con clave no exportable registrada en Android Keystore para operaciones sensibles.
-4. Nonce de un solo uso, timestamp y protección contra replay.
-5. Autorización server-side desde la fuente de membresía.
-6. Rate limit por cuenta, dispositivo, IP y tipo de operación según riesgo.
-7. Idempotency key en mutaciones y eventos externos.
-8. Auditoría sin tokens, secretos, cookies ni datos LIVE.
-9. Respuestas con códigos estables y sin revelar existencia de cuentas privadas.
-10. CORS cerrado a orígenes explícitamente aprobados cuando se habilite el Admin Panel.
-
-## Endpoints previstos (no implementados)
-
-- OAuth: inicio y callback Discord con PKCE/state.
-- Cuenta: perfil TTR y preferencias de visibilidad.
-- Dispositivos: alta, listado y revocación.
-- Membresía: estado y lease firmado.
-- Invitaciones: crear, consultar, aceptar, rechazar y cancelar.
-- Recuperación: uso y regeneración de códigos.
-- Administración: superficie separada, MFA y autorización por rol.
-
-Ninguna de estas rutas debe habilitarse parcialmente ni confiar en un plan enviado por Android.
+2. Autenticación de cuenta y vínculo criptográfico de dispositivo para operaciones sensibles.
+3. Firma ECDSA P-256, timestamp y nonce de un solo uso cuando el endpoint lo requiere.
+4. Autorización server-side a partir de la fuente de membresía.
+5. Rate limit por IP, dispositivo, cuenta y operación según el riesgo.
+6. Idempotencia en mutaciones y eventos externos.
+7. Auditoría sin tokens, secretos, cookies, códigos de recuperación ni datos LIVE.
+8. No habilitar ni desplegar rutas parcialmente configuradas.
