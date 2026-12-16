@@ -166,8 +166,13 @@ class LocalBridgeServer(
                 }
 
                 override fun onStart() {
-                    running = true
-                    broadcast(JSONObject().put("type", "bridge_status").put("state", "started"))
+                    synchronized(this@LocalBridgeServer) {
+                        // A delayed callback from a stopped server must not mark a
+                        // newer or already-stopped bridge instance as running.
+                        if (server !== this) return
+                        running = true
+                        broadcast(JSONObject().put("type", "bridge_status").put("state", "started"))
+                    }
                 }
             }
 
