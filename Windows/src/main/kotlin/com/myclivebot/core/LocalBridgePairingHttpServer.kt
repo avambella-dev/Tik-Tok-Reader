@@ -66,6 +66,7 @@ internal class LocalBridgePairingHttpServer(
         )
         try {
             if (closed.get() || !exchange.remoteAddress.address.isLoopbackAddress ||
+                !hasExactlyOneHeader(exchange, "Host") ||
                 exchange.requestHeaders.getFirst("Host") != "$HOST:$PORT"
             ) {
                 respond(exchange, 403, "{\"error\":\"forbidden\"}")
@@ -88,7 +89,9 @@ internal class LocalBridgePairingHttpServer(
     }
 
     private fun handlePair(exchange: HttpExchange) {
-        if (exchange.requestHeaders.getFirst("Origin") != ORIGIN ||
+        if (!hasExactlyOneHeader(exchange, "Origin") ||
+            !hasExactlyOneHeader(exchange, "Content-Type") ||
+            exchange.requestHeaders.getFirst("Origin") != ORIGIN ||
             exchange.requestHeaders.getFirst("Content-Type")
                 ?.substringBefore(';')?.trim()
                 ?.equals("application/json", ignoreCase = true) != true ||
@@ -98,6 +101,10 @@ internal class LocalBridgePairingHttpServer(
             return
         }
 
+        if (!hasExactlyOneHeader(exchange, "Content-Length")) {
+            respond(exchange, 411, "{\"error\":\"content_length_required\"}")
+            return
+        }
         val contentLength = exchange.requestHeaders.getFirst("Content-Length")?.toLongOrNull()
         if (contentLength == null || contentLength <= 0L) {
             respond(exchange, 411, "{\"error\":\"content_length_required\"}")
@@ -139,6 +146,9 @@ internal class LocalBridgePairingHttpServer(
         )
         respond(exchange, 200, "{\"ok\":true}")
     }
+
+    private fun hasExactlyOneHeader(exchange: HttpExchange, name: String): Boolean =
+        exchange.requestHeaders[name]?.size == 1
 
     @Synchronized
     private fun allowPairRequest(): Boolean {
