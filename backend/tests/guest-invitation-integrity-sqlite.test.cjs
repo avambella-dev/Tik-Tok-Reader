@@ -8,7 +8,7 @@ function databaseWithMigrations() {
   const db = new DatabaseSync(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
   const dir = path.join(__dirname, "..", "migrations");
-  for (const name of fs.readdirSync(dir).filter(name => /^\\d+_.*\\.sql$/.test(name)).sort()) {
+  for (const name of fs.readdirSync(dir).filter(name => /^\d+_.*\.sql$/.test(name)).sort()) {
     db.exec(fs.readFileSync(path.join(dir, name), "utf8"));
   }
   return db;
