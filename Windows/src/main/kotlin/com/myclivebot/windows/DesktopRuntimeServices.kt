@@ -28,6 +28,17 @@ class DesktopRuntimeServices : AutoCloseable {
 
     fun isBridgeRunning(): Boolean = bridge.isRunning()
 
+    /** Retries the loopback bridge after an asynchronous or startup failure. */
+    @Synchronized
+    fun retryBridge(): Boolean {
+        if (closed) return false
+        if (bridge.isRunning()) return true
+        return runCatching {
+            bridge.start()
+            true
+        }.getOrDefault(false)
+    }
+
     fun createBridgePairingCode(): String? =
         if (bridge.isRunning()) bridge.createPairingCode() else null
 
