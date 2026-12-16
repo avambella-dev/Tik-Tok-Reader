@@ -249,7 +249,9 @@ test("Worker allows FREE login when the paid Discord role is absent", async () =
     }), env);
     assert.equal(callback.status, 200);
     assert.equal(Number(sqlite.prepare("SELECT COUNT(*) AS n FROM accounts").get().n), 1);
-    assert.deepEqual(sqlite.prepare("SELECT plan,status FROM memberships").get(), { plan: "FREE", status: "ACTIVE" });
+    const freeMembership = sqlite.prepare("SELECT plan,status FROM memberships").get();
+    assert.equal(freeMembership.plan, "FREE");
+    assert.equal(freeMembership.status, "ACTIVE");
     assert.equal(sqlite.prepare(
       "SELECT status FROM native_login_attempts WHERE id = ?",
     ).get(startBody.attemptId).status, "VERIFIED");
