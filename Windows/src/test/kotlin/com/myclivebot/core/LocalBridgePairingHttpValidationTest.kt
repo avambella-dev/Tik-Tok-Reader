@@ -101,7 +101,7 @@ class LocalBridgePairingHttpValidationTest {
             assertTrue(statusFor(common + "Origin: https://attacker.example") != 200)
             assertTrue(statusFor(common + "Content-Type: text/plain") != 200)
             assertTrue(statusFor(common + "Host: attacker.example") != 200)
-            assertTrue(auth.isPairingCodeValid(code), "Rejected duplicate headers must not consume the pairing code")
+            assertTrue(auth.consumePairingCode(code) != null, "Rejected duplicate headers must not consume the pairing code")
         } finally {
             pairingServer.close()
             auth.clear()
