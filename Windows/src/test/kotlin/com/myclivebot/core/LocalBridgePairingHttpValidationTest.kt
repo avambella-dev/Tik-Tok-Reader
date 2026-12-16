@@ -9,8 +9,19 @@ import java.net.http.HttpResponse
 import java.time.Duration
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.test.assertFailsWith
 
 class LocalBridgePairingHttpValidationTest {
+    @Test
+    fun closedPairingServerCannotBeRestartedWithShutdownExecutors() {
+        val pairingServer = LocalBridgePairingHttpServer(LocalBridgeAuth())
+        pairingServer.close()
+
+        assertFailsWith<IllegalStateException> {
+            pairingServer.start()
+        }
+    }
+
     @Test
     fun pairingEndpointRejectsUnsupportedMethodContentTypeAndHost() {
         val auth = LocalBridgeAuth()
