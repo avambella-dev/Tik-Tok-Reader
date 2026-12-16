@@ -50,12 +50,21 @@ internal class LocalBridgePairingHttpServer(
 
     @Synchronized
     fun start() {
+        check(!closed.get()) { "Pairing HTTP server is closed" }
         check(server == null) { "Pairing HTTP server already started" }
         val instance = HttpServer.create(InetSocketAddress(InetAddress.getByName(HOST), PORT), 0)
-        instance.executor = executor
-        instance.createContext("/") { exchange -> handle(exchange) }
-        instance.start()
-        server = instance
+        try {
+            instance.executor = executor
+            instance.createContext("/") { exchange -> handle(exchange) }
+            // Publish ownership before start so close()/startup rollback can always
+            // release the bound socket if HttpServer.start() fails.
+            server = instance
+            instance.start()
+        } catch (error: Exception) {
+            if (server === instance) server = null
+            runCatching { instance.stop(0) }
+            throw error
+        }
     }
 
     private fun handle(exchange: HttpExchange) {
