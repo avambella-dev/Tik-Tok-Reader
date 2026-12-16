@@ -64,8 +64,6 @@ class LocalBridgePairingHttpValidationTest {
             auth.clear()
         }
     }
-}
-
 
     @Test
     fun pairingEndpointRejectsDuplicateSecurityHeadersWithoutConsumingCode() {
@@ -107,3 +105,5 @@ class LocalBridgePairingHttpValidationTest {
             auth.clear()
         }
     }
+
+}
