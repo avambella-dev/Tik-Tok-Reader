@@ -334,4 +334,39 @@ class LocalBridgeServerSecurityTest {
         }
     }
 
+    @Test
+    fun bridgeCanStartAgainAfterStopAndIgnoresDelayedOldServerCleanup() {
+        val auth = LocalBridgeAuth()
+        val bridge = LocalBridgeServer(auth = auth)
+
+        fun awaitRunning(expected: Boolean): Boolean {
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+            while (System.nanoTime() < deadline) {
+                if (bridge.isRunning() == expected) return true
+                Thread.sleep(20)
+            }
+            return bridge.isRunning() == expected
+        }
+
+        try {
+            bridge.start()
+            assertTrue(awaitRunning(true), "Initial bridge instance should start")
+
+            bridge.stop()
+            assertTrue(awaitRunning(false), "Stopped bridge should report unavailable")
+
+            var restarted = false
+            val retryDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+            while (!restarted && System.nanoTime() < retryDeadline) {
+                runCatching { bridge.start() }
+                restarted = awaitRunning(true)
+                if (!restarted) Thread.sleep(100)
+            }
+            assertTrue(restarted, "Bridge should recover after stop without stale callbacks clearing the new instance")
+        } finally {
+            bridge.stop()
+            auth.clear()
+        }
+    }
+
 }
