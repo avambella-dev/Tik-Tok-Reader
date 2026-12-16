@@ -456,6 +456,113 @@ async function hasVerifiedDiscordRole(
 ): Promise<boolean> {
   if (!guildId || !requiredRoleId) return false;
   try {
+    const member = await fetchDiscordJson<DiscordGuildMember>(
+      `/users/@me/guilds/${encodeURIComponent(guildId)}/member`,
+      accessToken,
+    );
+    return hasRequiredDiscordRole(member.roles, requiredRoleId);
+  } catch {
+    // Failure to prove the paid role never grants FULL. Identity login remains FREE.
+    return false;
+  }
+}
+
+async function revokeDiscordToken(accessToken: string, env: Env): Promise<void> {
+  const body = new URLSearchParams({ token: accessToken, token_type_hint: "access_token" });
+  const credentials = btoa(`${env.DISCORD_CLIENT_ID}:${env.DISCORD_CLIENT_SECRET}`);
+  try {
+    await fetch("https://discord.com/api/v10/oauth2/token/revoke", {
+      method: "POST",
+      headers: {
+        authorization: `Basic ${credentials}`,
+        "content-type": "application/x-www-form-urlencoded",
+      },
+      body,
+    });
+  } catch {
+    // Never log or return provider credentials. The token is short-lived if revocation fails.
+  }
+}
+
+async function discordOAuthCallback(request: Request, env: Env): Promise<Response> {
+  if (!oauthConfigured(env)) return textResponse("La autenticación no está disponible en este entorno.", 503, true);
+  if (!await allowOAuthRequest(env, request, "discord-callback", 12)) {
+    return textResponse("Demasiados intentos. Espera un minuto e inténtalo de nuevo.", 429, true);
+  }
+
+  const url = new URL(request.url);
+  const state = url.searchParams.get("state");
+  const code = url.searchParams.get("code");
+  const browserBinding = getCookie(request, OAUTH_COOKIE);
+  const issuer = url.searchParams.get("iss");
+
+  if (url.searchParams.has("error")) {
+    return textResponse("No se completó la autorización de Discord.", 400, true);
+  }
+  if (!code || !state || !browserBinding || !isValidDiscordIssuer(issuer)) {
+    return textResponse("Respuesta OAuth inválida.", 400, true);
+  }
+
+  const now = Math.floor(Date.now() / 1000);
+  const stateHash = await hashText(state);
+  const bindingHash = await hashText(browserBinding);
+  const transaction = await env.DB!.prepare(
+    `SELECT code_verifier_ciphertext, login_attempt_id, recovery_id, recovery_action FROM oauth_transactions
+     WHERE provider = 'DISCORD' AND state_hash = ? AND browser_binding_hash = ?
+       AND expires_at > ? AND consumed_at IS NULL`,
+  ).bind(stateHash, bindingHash, now).first<OAuthTransaction>();
+
+  if (!transaction) return textResponse("La sesión de autorización expiró o no es válida.", 400, true);
+
+  const consume = await env.DB!.prepare(
+    `UPDATE oauth_transactions SET consumed_at = ?
+     WHERE provider = 'DISCORD' AND state_hash = ? AND browser_binding_hash = ?
+       AND expires_at > ? AND consumed_at IS NULL`,
+  ).bind(now, stateHash, bindingHash, now).run();
+
+  if (!consume.success || consume.meta?.changes !== 1) {
+    return textResponse("La sesión de autorización ya fue utilizada o expiró.", 400, true);
+  }
+
+  let accessToken: string | null = null;
+  try {
+    const verifier = await decryptVerifier(
+      transaction.code_verifier_ciphertext,
+      env.DISCORD_CLIENT_SECRET!,
+    );
+    const token = await exchangeDiscordCode(code, verifier, env);
+    if (token.token_type!.toLowerCase() !== "bearer") {
+      throw new Error("Invalid Discord token response");
+    }
+    accessToken = token.access_token!;
+
+    const grantedScopes = new Set((token.scope ?? "").split(" "));
+    const roleVerificationConfigured = Boolean(env.DISCORD_GUILD_ID && env.DISCORD_REQUIRED_ROLE_ID);
+    if (!grantedScopes.has("identify") ||
+        (transaction.login_attempt_id && roleVerificationConfigured &&
+         !grantedScopes.has("guilds.members.read"))) {
+      throw new Error("Required Discord scopes were not granted");
+    }
+
+    const user = await fetchDiscordJson<DiscordUser>("/users/@me", accessToken);
+    if (!user.id || !/^\d{17,20}$/.test(user.id)) {
+      throw new Error("Invalid Discord user identity");
+    }
+
+    if (transaction.recovery_id && transaction.recovery_action) {
+      const result = await performDiscordRecoveryAction(
+        env.DB!, transaction.recovery_id, transaction.recovery_action, user.id, now,
+      );
+      const headers = new Headers({
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "no-referrer",
+        "set-cookie": `${OAUTH_COOKIE}=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0`,
+      });
+      return new Response(JSON.stringify({ result: "verified", recovery: result }), { status: 200, headers });
+    }
+
     if (transaction.login_attempt_id) {
       // Identity login is independent of paid-role possession. Only a role
       // returned by Discord's server API can produce a FULL membership.
