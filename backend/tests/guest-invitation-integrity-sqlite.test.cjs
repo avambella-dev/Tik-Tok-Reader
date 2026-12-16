@@ -74,7 +74,7 @@ test("one accepted invitation cannot authorize multiple guest relationships", ()
   ).run();
 
   assert.throws(() => db.prepare(
-    "INSERT INTO guest_relationships (id,principal_account_id,guest_account_id,status,activated_at,invitation_id) VALUES ('rel-2','host','guest-2','ACTIVE',2,'invite-1')",
+    "INSERT INTO guest_relationships (id,principal_account_id,guest_account_id,status,activated_at,invitation_id) VALUES ('rel-2','host','guest','ACTIVE',2,'invite-1')",
   ).run(), /UNIQUE constraint failed/);
   db.close();
 });
