@@ -133,3 +133,38 @@ test("membership synchronization refuses unknown or inactive accounts", async ()
     error => error instanceof DiscordMembershipSyncError && error.code === "INVALID_INPUT",
   );
 });
+
+test("a verified downgrade revokes outstanding FULL lease records atomically", async () => {
+  const { sqlite, database } = createD1Sqlite();
+  const account = await resolveOrCreateDiscordAccount(database, SUBJECT, NOW);
+  const full = await syncDiscordMembership(database, account.accountId, SUBJECT, true, NOW + 1);
+  const deviceId = "device-membership-test";
+  const sessionId = "session-membership-test";
+  const thumbprint = "a".repeat(43);
+
+  sqlite.exec("DROP TRIGGER trg_lease_issuance_integrity");
+  sqlite.prepare(
+    "INSERT INTO devices (id,account_id,public_key_jwk,key_thumbprint,platform,linked_at,last_seen_at) " +
+    "VALUES (?,?,?,?,'ANDROID',?,?)",
+  ).run(deviceId, account.accountId, "{}", thumbprint, NOW, NOW);
+  sqlite.prepare(
+    "INSERT INTO auth_sessions (id,account_id,device_id,refresh_token_hash,created_at,expires_at,last_rotated_at) " +
+    "VALUES (?,?,?,?,?,?,?)",
+  ).run(sessionId, account.accountId, deviceId, "refresh-hash-membership-test", NOW, NOW + 86400, NOW);
+  sqlite.prepare(
+    "INSERT INTO lease_issuance_records " +
+    "(lease_id,account_id,device_id,policy_version,signing_key_id,lease_digest,issued_at,expires_at,revoked_at," +
+    "environment,session_id,membership_id,membership_type,device_key_thumbprint,revocation_reason) " +
+    "VALUES (?,?,?,?,?,?,?,?,NULL,'staging',?,?, 'FULL',?,NULL)",
+  ).run(
+    "lease-membership-test", account.accountId, deviceId, 1, "test-kid",
+    "lease-digest-membership-test", NOW + 1, NOW + 3600, sessionId, full.membershipId, thumbprint,
+  );
+
+  await syncDiscordMembership(database, account.accountId, SUBJECT, false, NOW + 2);
+  const lease = sqlite.prepare(
+    "SELECT revoked_at,revocation_reason FROM lease_issuance_records WHERE lease_id=?",
+  ).get("lease-membership-test");
+  assert.equal(lease.revoked_at, NOW + 2);
+  assert.equal(lease.revocation_reason, "DISCORD_MEMBERSHIP_CHANGED");
+});
