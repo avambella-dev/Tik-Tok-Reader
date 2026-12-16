@@ -84,6 +84,7 @@ class DesktopRuntimeServices : AutoCloseable {
         }.getOrDefault(false)
     }
 
+    @Synchronized
     override fun close() {
         if (closed) return
         closed = true
