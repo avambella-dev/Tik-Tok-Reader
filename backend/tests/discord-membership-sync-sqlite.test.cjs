@@ -168,3 +168,66 @@ test("a verified downgrade revokes outstanding FULL lease records atomically", a
   assert.equal(lease.revoked_at, NOW + 2);
   assert.equal(lease.revocation_reason, "DISCORD_MEMBERSHIP_CHANGED");
 });
+
+
+test("verified FULL-to-FREE downgrade revokes the host guest, guest membership, and guest lease atomically", async () => {
+  const { sqlite, database } = createD1Sqlite();
+  const host = await resolveOrCreateDiscordAccount(database, SUBJECT, NOW);
+  const full = await syncDiscordMembership(database, host.accountId, SUBJECT, true, NOW + 1);
+  const guestId = "guest-account-membership-test";
+  const guestTtrId = "TTRGUEST0001";
+  sqlite.prepare(
+    "INSERT INTO accounts (id,ttr_id,public_alias,status,created_at,updated_at) VALUES (?,?,?,'ACTIVE',?,?)",
+  ).run(guestId, guestTtrId, "Guest", NOW, NOW);
+  sqlite.prepare(
+    "INSERT INTO memberships (id,account_id,provider,provider_subject,plan,status,valid_from,valid_until,last_verified_at,provider_event_version,created_at,updated_at) " +
+    "VALUES ('guest-membership-test',?, 'OWNER_GRANT',NULL,'GUEST','ACTIVE',?,NULL,NULL,0,?,?)",
+  ).run(guestId, NOW, NOW, NOW);
+  sqlite.prepare(
+    "INSERT INTO guest_relationships (id,principal_account_id,guest_account_id,status,activated_at) " +
+    "VALUES ('guest-relationship-test',?,?,'ACTIVE',?)",
+  ).run(host.accountId, guestId, NOW);
+
+  const deviceId = "guest-device-membership-test";
+  const sessionId = "guest-session-membership-test";
+  const thumbprint = "b".repeat(43);
+  sqlite.exec("DROP TRIGGER trg_lease_issuance_integrity");
+  sqlite.prepare(
+    "INSERT INTO devices (id,account_id,public_key_jwk,key_thumbprint,platform,linked_at,last_seen_at) " +
+    "VALUES (?,?,?,?,'ANDROID',?,?)",
+  ).run(deviceId, guestId, "{}", thumbprint, NOW, NOW);
+  sqlite.prepare(
+    "INSERT INTO auth_sessions (id,account_id,device_id,refresh_token_hash,created_at,expires_at,last_rotated_at) " +
+    "VALUES (?,?,?,?,?,?,?)",
+  ).run(sessionId, guestId, deviceId, "guest-refresh-hash", NOW, NOW + 86400, NOW);
+  sqlite.prepare(
+    "INSERT INTO lease_issuance_records " +
+    "(lease_id,account_id,device_id,policy_version,signing_key_id,lease_digest,issued_at,expires_at,revoked_at," +
+    "environment,session_id,membership_id,membership_type,device_key_thumbprint,revocation_reason) " +
+    "VALUES (?,?,?,?,?,?,?,?,NULL,'staging',?,?, 'GUEST',?,NULL)",
+  ).run(
+    "guest-lease-test", guestId, deviceId, 1, "test-kid",
+    "guest-lease-digest", NOW + 1, NOW + 3600, sessionId, "guest-membership-test", thumbprint,
+  );
+
+  await syncDiscordMembership(database, host.accountId, SUBJECT, false, NOW + 2);
+
+  const relationship = sqlite.prepare(
+    "SELECT status,revoked_at FROM guest_relationships WHERE id='guest-relationship-test'",
+  ).get();
+  assert.equal(relationship.status, "REVOKED");
+  assert.equal(relationship.revoked_at, NOW + 2);
+  const membership = sqlite.prepare(
+    "SELECT plan,status FROM memberships WHERE id='guest-membership-test'",
+  ).get();
+  assert.equal(membership.plan, "GUEST");
+  assert.equal(membership.status, "REVOKED");
+  const lease = sqlite.prepare(
+    "SELECT revoked_at,revocation_reason FROM lease_issuance_records WHERE lease_id='guest-lease-test'",
+  ).get();
+  assert.equal(lease.revoked_at, NOW + 2);
+  assert.equal(lease.revocation_reason, "GUEST_HOST_MEMBERSHIP_CHANGED");
+  assert.equal(sqlite.prepare(
+    "SELECT COUNT(*) AS n FROM guest_relationships WHERE principal_account_id=? AND status='ACTIVE'",
+  ).get(host.accountId).n, 0);
+});
