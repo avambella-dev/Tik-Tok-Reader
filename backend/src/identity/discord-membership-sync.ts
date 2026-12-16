@@ -74,7 +74,7 @@ export async function syncDiscordMembership(
       const changed = existing.plan !== plan || existing.status !== "ACTIVE" ||
         existing.provider_subject !== verifiedDiscordSubject;
       try {
-        const results = await db.batch([
+        const statements: BatchStatement[] = [
           db.prepare(
             "UPDATE memberships SET provider_subject=?,plan=?,status='ACTIVE'," +
             "valid_until=NULL,last_verified_at=?,updated_at=? " +
@@ -85,8 +85,33 @@ export async function syncDiscordMembership(
             "UPDATE lease_issuance_records SET revoked_at=?,revocation_reason='DISCORD_MEMBERSHIP_CHANGED' " +
             "WHERE membership_id=? AND revoked_at IS NULL AND expires_at>? AND membership_type<>?",
           ).bind(now, existing.id, now, plan),
-        ]);
-        if (!Array.isArray(results) || results.length !== 2 ||
+        ];
+
+        // Losing FULL must also terminate every guest derived from this host.
+        // Order matters: revoke guest leases and memberships while the active
+        // relationship still identifies the affected guest accounts, then
+        // revoke the relationship. The D1 batch makes the transition atomic.
+        if (existing.plan === "FULL" && plan !== "FULL") {
+          statements.push(
+            db.prepare(
+              "UPDATE lease_issuance_records SET revoked_at=?,revocation_reason='GUEST_HOST_MEMBERSHIP_CHANGED' " +
+              "WHERE membership_type='GUEST' AND revoked_at IS NULL AND expires_at>? AND account_id IN " +
+              "(SELECT guest_account_id FROM guest_relationships WHERE principal_account_id=? AND status='ACTIVE')",
+            ).bind(now, now, accountId),
+            db.prepare(
+              "UPDATE memberships SET status='REVOKED',updated_at=? WHERE plan='GUEST' AND status='ACTIVE' " +
+              "AND account_id IN (SELECT guest_account_id FROM guest_relationships " +
+              "WHERE principal_account_id=? AND status='ACTIVE')",
+            ).bind(now, accountId),
+            db.prepare(
+              "UPDATE guest_relationships SET status='REVOKED',revoked_at=? " +
+              "WHERE principal_account_id=? AND status='ACTIVE'",
+            ).bind(now, accountId),
+          );
+        }
+
+        const results = await db.batch(statements);
+        if (!Array.isArray(results) || results.length !== statements.length ||
             results.some(result => result?.success === false)) {
           throw new Error("D1 membership sync batch failed");
         }
