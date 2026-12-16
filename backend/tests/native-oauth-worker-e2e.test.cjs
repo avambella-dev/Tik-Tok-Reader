@@ -436,3 +436,83 @@ test("OAuth converts D1 rate-limit failures into a generic 503 without leaking d
   assert.equal(response.status, 503);
   assert.equal(body.includes("private database diagnostic"), false);
 });
+
+
+test("Discord role API outage never downgrades an existing FULL membership", async () => {
+  const { sqlite, database } = createD1Sqlite();
+  const accountId = "existing-full-account";
+  sqlite.prepare(
+    "INSERT INTO accounts (id,ttr_id,public_alias,status,created_at,updated_at) VALUES (?,?,?,'ACTIVE',?,?)",
+  ).run(accountId, "TTRFULLACCOUNT", "Existing Full", NOW - 100, NOW - 100);
+  sqlite.prepare(
+    "INSERT INTO external_identities (id,account_id,provider,provider_subject,linked_at,verified_at,unlinked_at) VALUES (?,?, 'DISCORD',?,?,?,NULL)",
+  ).run("existing-discord-identity", accountId, DISCORD_SUBJECT, NOW - 100, NOW - 100);
+  sqlite.prepare(
+    "INSERT INTO memberships (id,account_id,provider,provider_subject,plan,status,valid_from,valid_until,last_verified_at,provider_event_version,created_at,updated_at) VALUES (?,?, 'DISCORD',?,'FULL','ACTIVE',?,NULL,?,0,?,?)",
+  ).run("existing-full-membership", accountId, DISCORD_SUBJECT, NOW - 100, NOW - 100, NOW - 100, NOW - 100);
+
+  const env = {
+    APP_ENV: "staging",
+    DB: database,
+    DISCORD_CLIENT_ID: "discord-client-id-test",
+    DISCORD_CLIENT_SECRET: "discord-client-secret-test",
+    DISCORD_GUILD_ID: "123456789012345678",
+    DISCORD_REQUIRED_ROLE_ID: REQUIRED_ROLE,
+  };
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async input => {
+    const url = String(input);
+    if (url === "https://discord.com/api/v10/oauth2/token") {
+      return Response.json({
+        access_token: ACCESS_TOKEN,
+        token_type: "Bearer",
+        expires_in: 300,
+        scope: "identify guilds.members.read",
+      });
+    }
+    if (url === "https://discord.com/api/v10/users/@me") {
+      return Response.json({ id: DISCORD_SUBJECT });
+    }
+    if (url.includes("/users/@me/guilds/") && url.endsWith("/member")) {
+      return Response.json({ message: "Discord temporarily unavailable" }, { status: 503 });
+    }
+    if (url.endsWith("/token/revoke")) return new Response(null, { status: 200 });
+    throw new Error("Unexpected external request: " + url);
+  };
+
+  try {
+    const pollingSecret = token();
+    const pkceVerifier = token();
+    const start = await worker.fetch(makeRequest("/v1/auth/native/start", {
+      pollingSecret, pkceChallenge: await challenge(pkceVerifier),
+    }), env);
+    assert.equal(start.status, 201);
+    const startBody = await start.json();
+    const browserStart = await worker.fetch(new Request(startBody.authorizationUrl, {
+      method: "GET", headers: { "cf-connecting-ip": "203.0.113.22" },
+    }), env);
+    assert.equal(browserStart.status, 302);
+    const cookie = browserStart.headers.get("set-cookie").split(";")[0];
+    const authorize = new URL(browserStart.headers.get("location"));
+    const callbackUrl = new URL(`https://${HOST}/v1/auth/discord/callback`);
+    callbackUrl.searchParams.set("code", "mock-code");
+    callbackUrl.searchParams.set("state", authorize.searchParams.get("state"));
+    callbackUrl.searchParams.set("iss", "https://discord.com");
+
+    const callback = await worker.fetch(new Request(callbackUrl, {
+      method: "GET", headers: { cookie, "cf-connecting-ip": "203.0.113.22" },
+    }), env);
+    assert.equal(callback.status, 502);
+    const membership = sqlite.prepare(
+      "SELECT plan,status,last_verified_at FROM memberships WHERE id='existing-full-membership'",
+    ).get();
+    assert.equal(membership.plan, "FULL");
+    assert.equal(membership.status, "ACTIVE");
+    assert.equal(membership.last_verified_at, NOW - 100);
+    assert.equal(sqlite.prepare(
+      "SELECT COUNT(*) AS n FROM lease_issuance_records WHERE revocation_reason='DISCORD_MEMBERSHIP_CHANGED'",
+    ).get().n, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
