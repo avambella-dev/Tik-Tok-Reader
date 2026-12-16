@@ -125,7 +125,7 @@ private fun applicationWindow() = androidx.compose.ui.window.application {
     val djMusicState by DjMusicController.state.collectAsState()
     var readerSettings by remember { mutableStateOf(DesktopSettingsStore.load()) }
     var bridgePairingCode by remember { mutableStateOf<String?>(null) }
-    var bridgeRunning by remember { mutableStateOf(bridgeRunning) }
+    var bridgeRunning by remember { mutableStateOf(runtimeServices.isBridgeRunning()) }
     var showBridgeRevokeDialog by remember { mutableStateOf(false) }
     var bridgeRevocationNotice by remember { mutableStateOf<String?>(null) }
     var filteredComments by remember { mutableStateOf(0) }
