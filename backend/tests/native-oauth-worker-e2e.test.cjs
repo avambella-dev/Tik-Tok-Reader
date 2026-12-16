@@ -78,7 +78,7 @@ function makeRequest(pathname, body, headers = {}, method = "POST") {
   });
 }
 
-test("Worker completes native Discord OAuth, creates one FREE identity, and hands off PKCE bootstrap", async () => {
+test("Worker completes native Discord OAuth, grants FULL only for the verified paid role, and hands off PKCE bootstrap", async () => {
   const { sqlite, database } = createD1Sqlite();
   const env = {
     APP_ENV: "staging",
@@ -158,7 +158,7 @@ test("Worker completes native Discord OAuth, creates one FREE identity, and hand
     assert.equal(identity.provider, "DISCORD");
     assert.equal(identity.provider_subject, DISCORD_SUBJECT);
     const membership = sqlite.prepare("SELECT plan, status FROM memberships").get();
-    assert.equal(membership.plan, "FREE");
+    assert.equal(membership.plan, "FULL");
     assert.equal(membership.status, "ACTIVE");
     assert.equal(sqlite.prepare(
       "SELECT status FROM native_login_attempts WHERE id = ?",
@@ -198,7 +198,7 @@ test("Worker completes native Discord OAuth, creates one FREE identity, and hand
   }
 });
 
-test("Worker refuses to create an account when Discord role verification fails", async () => {
+test("Worker allows FREE login when the paid Discord role is absent", async () => {
   const { sqlite, database } = createD1Sqlite();
   const env = {
     APP_ENV: "staging",
@@ -247,11 +247,12 @@ test("Worker refuses to create an account when Discord role verification fails",
     const callback = await worker.fetch(new Request(callbackUrl, {
       method: "GET", headers: { cookie, "cf-connecting-ip": "203.0.113.21" },
     }), env);
-    assert.equal(callback.status, 403);
-    assert.equal(Number(sqlite.prepare("SELECT COUNT(*) AS n FROM accounts").get().n), 0);
+    assert.equal(callback.status, 200);
+    assert.equal(Number(sqlite.prepare("SELECT COUNT(*) AS n FROM accounts").get().n), 1);
+    assert.deepEqual(sqlite.prepare("SELECT plan,status FROM memberships").get(), { plan: "FREE", status: "ACTIVE" });
     assert.equal(sqlite.prepare(
       "SELECT status FROM native_login_attempts WHERE id = ?",
-    ).get(startBody.attemptId).status, "PENDING");
+    ).get(startBody.attemptId).status, "VERIFIED");
   } finally {
     globalThis.fetch = originalFetch;
   }
