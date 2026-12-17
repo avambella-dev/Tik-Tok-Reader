@@ -20,16 +20,26 @@ function account(db, id, ttrId) {
   ).run(id, ttrId, id);
 }
 
+function fullMembership(db, accountId, id = `membership-${accountId}`) {
+  db.prepare(
+    "INSERT INTO memberships (id,account_id,provider,plan,status,valid_from,created_at,updated_at) VALUES (?,?,'DISCORD','FULL','ACTIVE',1,1,1)",
+  ).run(id, accountId);
+}
+
 function invitation(db, id, hostId, guestTtrId, status = "ACCEPTED") {
   db.prepare(
-    "INSERT INTO invitations (id,principal_account_id,invitee_ttr_id,token_hash,status,created_at,expires_at,responded_at) VALUES (?,?,? ,? ,?,1,86401,2)",
-  ).run(id, hostId, guestTtrId, `hash-${id}`, status);
+    "INSERT INTO invitations (id,principal_account_id,invitee_ttr_id,token_hash,status,created_at,expires_at,responded_at) VALUES (?,?,?,?,'PENDING',1,86401,NULL)",
+  ).run(id, hostId, guestTtrId, `hash-${id}`);
+  if (status === "ACCEPTED") {
+    db.prepare("UPDATE invitations SET status='ACCEPTED',responded_at=2 WHERE id=?").run(id);
+  }
 }
 
 test("guest relationship records the accepted invitation that authorized it", () => {
   const db = databaseWithMigrations();
   account(db, "host", "TTRHOST0001");
   account(db, "guest", "TTRGUEST0001");
+  fullMembership(db, "host");
   invitation(db, "invite-1", "host", "TTRGUEST0001");
 
   db.prepare(
@@ -48,6 +58,7 @@ test("guest relationship cannot be bound to a pending or mismatched invitation",
   account(db, "host", "TTRHOST0001");
   account(db, "guest", "TTRGUEST0001");
   account(db, "other-guest", "TTROTHER0001");
+  fullMembership(db, "host");
   invitation(db, "pending", "host", "TTRGUEST0001", "PENDING");
   invitation(db, "wrong-target", "host", "TTROTHER0001");
 
@@ -66,6 +77,7 @@ test("one accepted invitation cannot authorize multiple guest relationships", ()
   account(db, "host", "TTRHOST0001");
   account(db, "guest", "TTRGUEST0001");
   account(db, "guest-2", "TTRGUEST0002");
+  fullMembership(db, "host");
   invitation(db, "invite-1", "host", "TTRGUEST0001");
   invitation(db, "invite-2", "host", "TTRGUEST0002");
 
@@ -83,6 +95,7 @@ test("invitation provenance cannot be changed after relationship creation", () =
   const db = databaseWithMigrations();
   account(db, "host", "TTRHOST0001");
   account(db, "guest", "TTRGUEST0001");
+  fullMembership(db, "host");
   invitation(db, "invite-1", "host", "TTRGUEST0001");
   invitation(db, "invite-2", "host", "TTRGUEST0001");
 
@@ -115,5 +128,65 @@ test("deleting an invitation detaches provenance only through the declared forei
     db.prepare("SELECT invitation_id FROM guest_relationships WHERE id='rel-1'").get().invitation_id,
     null,
   );
+  db.close();
+});
+
+
+test("new invitations require a verified active FULL host and a maximum 24-hour lifetime", () => {
+  const db = databaseWithMigrations();
+  account(db, "free-host", "TTRFREE0001");
+  account(db, "guest", "TTRGUEST0001");
+  assert.throws(() => invitation(db, "free-invite", "free-host", "TTRGUEST0001", "PENDING"),
+    /guest invitation requires active FULL host/);
+
+  account(db, "full-host", "TTRFULL0001");
+  fullMembership(db, "full-host");
+  assert.throws(() => db.prepare(
+    "INSERT INTO invitations (id,principal_account_id,invitee_ttr_id,token_hash,status,created_at,expires_at) VALUES ('long','full-host','TTRGUEST0001','hash-long','PENDING',1,86402)",
+  ).run(), /guest invitation expiry outside policy/);
+  db.close();
+});
+
+test("acceptance rejects expired invitations and hosts who lost FULL before acceptance", () => {
+  const db = databaseWithMigrations();
+  account(db, "host", "TTRHOST0001");
+  account(db, "guest", "TTRGUEST0001");
+  fullMembership(db, "host");
+  invitation(db, "expired", "host", "TTRGUEST0001", "PENDING");
+  assert.throws(() => db.prepare(
+    "UPDATE invitations SET status='ACCEPTED',responded_at=86402 WHERE id='expired'",
+  ).run(), /guest invitation is expired/);
+
+  invitation(db, "lost-role", "host", "TTRGUEST0001", "PENDING");
+  db.prepare("UPDATE memberships SET status='REVOKED' WHERE account_id='host'").run();
+  assert.throws(() => db.prepare(
+    "UPDATE invitations SET status='ACCEPTED',responded_at=3 WHERE id='lost-role'",
+  ).run(), /guest invitation host is not FULL/);
+  db.close();
+});
+
+test("new guest relationships cannot bypass invitation provenance or active FULL host checks", () => {
+  const db = databaseWithMigrations();
+  account(db, "host", "TTRHOST0001");
+  account(db, "guest", "TTRGUEST0001");
+  fullMembership(db, "host");
+  invitation(db, "invite-1", "host", "TTRGUEST0001");
+  assert.throws(() => db.prepare(
+    "INSERT INTO guest_relationships (id,principal_account_id,guest_account_id,status,activated_at) VALUES ('unbound','host','guest','ACTIVE',3)",
+  ).run(), /requires invitation provenance/);
+
+  db.prepare("UPDATE memberships SET status='REVOKED' WHERE account_id='host'").run();
+  assert.throws(() => db.prepare(
+    "INSERT INTO guest_relationships (id,principal_account_id,guest_account_id,status,activated_at,invitation_id) VALUES ('invalid','host','guest','ACTIVE',3,'invite-1')",
+  ).run(), /invitation or host membership invalid/);
+  db.close();
+});
+
+test("active GUEST membership cannot be issued without an active FULL host relationship", () => {
+  const db = databaseWithMigrations();
+  account(db, "guest", "TTRGUEST0001");
+  assert.throws(() => db.prepare(
+    "INSERT INTO memberships (id,account_id,provider,plan,status,valid_from,created_at,updated_at) VALUES ('guest-membership','guest','DISCORD','GUEST','ACTIVE',1,1,1)",
+  ).run(), /requires active FULL host relationship/);
   db.close();
 });
