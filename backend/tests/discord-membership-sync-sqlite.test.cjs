@@ -153,6 +153,27 @@ test("Discord FULL replacement period remains stable and rotates only after veri
   sqlite.close();
 });
 
+test("legacy active FULL memberships receive one stable replacement period on verification", async () => {
+  const { sqlite, database } = createD1Sqlite();
+  const account = await resolveOrCreateDiscordAccount(database, SUBJECT, NOW);
+  const full = await syncDiscordMembership(database, account.accountId, SUBJECT, true, NOW + 1);
+  sqlite.prepare("UPDATE memberships SET provider_period_id=NULL WHERE id=?").run(full.membershipId);
+
+  await syncDiscordMembership(database, account.accountId, SUBJECT, true, NOW + 2);
+  const firstBackfill = sqlite.prepare(
+    "SELECT provider_period_id FROM memberships WHERE id=?",
+  ).get(full.membershipId).provider_period_id;
+  assert.equal(typeof firstBackfill, "string");
+  assert.match(firstBackfill, /^DISCORD_ROLE_GRANT:/);
+
+  await syncDiscordMembership(database, account.accountId, SUBJECT, true, NOW + 3);
+  const secondBackfill = sqlite.prepare(
+    "SELECT provider_period_id FROM memberships WHERE id=?",
+  ).get(full.membershipId).provider_period_id;
+  assert.equal(secondBackfill, firstBackfill);
+  sqlite.close();
+});
+
 test("membership synchronization refuses unknown or inactive accounts", async () => {
   const { database } = createD1Sqlite();
   await assert.rejects(
