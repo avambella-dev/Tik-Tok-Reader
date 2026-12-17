@@ -33,6 +33,7 @@ interface MembershipRow {
   account_id: string;
   provider_subject: string | null;
   plan: DiscordTier;
+  provider_period_id: string | null;
   status: string;
 }
 const SUBJECT = /^\d{17,20}$/;
@@ -43,7 +44,7 @@ async function findTier(
   subject: string,
 ): Promise<MembershipRow | null> {
   return db.prepare(
-    "SELECT id,account_id,provider_subject,plan,status FROM memberships " +
+    "SELECT id,account_id,provider_subject,plan,provider_period_id,status FROM memberships " +
     "WHERE account_id=? AND provider='DISCORD' AND plan IN ('FREE','FULL') " +
     "AND (provider_subject=? OR provider_subject IS NULL) " +
     "ORDER BY CASE WHEN provider_subject=? THEN 0 ELSE 1 END, created_at DESC LIMIT 1",
@@ -76,11 +77,15 @@ export async function syncDiscordMembership(
       try {
         const statements: BatchStatement[] = [
           db.prepare(
-            "UPDATE memberships SET provider_subject=?,plan=?,status='ACTIVE'," +
-            "valid_until=NULL,last_verified_at=?,updated_at=? " +
+            "UPDATE memberships SET provider_subject=?,plan=?," +
+            "provider_period_id=CASE WHEN plan='FULL' AND ?='FREE' THEN NULL " +
+            "WHEN plan<>'FULL' AND ?='FULL' THEN ? ELSE provider_period_id END," +
+            "status='ACTIVE',valid_until=NULL,last_verified_at=?,updated_at=? " +
             "WHERE id=? AND account_id=? AND provider='DISCORD' " +
             "AND (provider_subject IS NULL OR provider_subject=?)",
-          ).bind(verifiedDiscordSubject, plan, now, now, existing.id, accountId, verifiedDiscordSubject),
+          ).bind(verifiedDiscordSubject, plan, plan, plan,
+          `DISCORD_ROLE_GRANT:${existing.id}:${crypto.randomUUID()}`,
+          now, now, existing.id, accountId, verifiedDiscordSubject),
           db.prepare(
             "UPDATE lease_issuance_records SET revoked_at=?,revocation_reason='DISCORD_MEMBERSHIP_CHANGED' " +
             "WHERE membership_id=? AND revoked_at IS NULL AND expires_at>? AND membership_type<>?",
@@ -138,13 +143,15 @@ export async function syncDiscordMembership(
       const results = await db.batch([
         db.prepare(
           "INSERT INTO memberships " +
-          "(id,account_id,provider,provider_subject,plan,status,valid_from,valid_until," +
+          "(id,account_id,provider,provider_subject,plan,provider_period_id,status,valid_from,valid_until," +
           "last_verified_at,provider_event_version,created_at,updated_at) " +
-          "SELECT ?,?,'DISCORD',?,?,'ACTIVE',?,NULL,?,0,?,? " +
+          "SELECT ?,?,'DISCORD',?,?,?,'ACTIVE',?,NULL,?,0,?,? " +
           "WHERE EXISTS (SELECT 1 FROM accounts WHERE id=? AND status='ACTIVE') " +
           "AND NOT EXISTS (SELECT 1 FROM memberships WHERE account_id=? AND provider='DISCORD' " +
           "AND plan IN ('FREE','FULL') AND status='ACTIVE')",
-        ).bind(crypto.randomUUID(), accountId, verifiedDiscordSubject, plan, now, now, now, now, accountId, accountId),
+        ).bind(crypto.randomUUID(), accountId, verifiedDiscordSubject, plan,
+          plan === 'FULL' ? `DISCORD_ROLE_GRANT:${accountId}:${crypto.randomUUID()}` : null,
+          now, now, now, now, accountId, accountId),
       ]);
       if (!Array.isArray(results) || results.length !== 1 || results[0]?.success === false) {
         throw new Error("D1 membership insert failed");
