@@ -75,16 +75,17 @@ export async function syncDiscordMembership(
       const changed = existing.plan !== plan || existing.status !== "ACTIVE" ||
         existing.provider_subject !== verifiedDiscordSubject;
       try {
+        const roleGrantPeriodId = `DISCORD_ROLE_GRANT:${existing.id}:${crypto.randomUUID()}`;
         const statements: BatchStatement[] = [
           db.prepare(
             "UPDATE memberships SET provider_subject=?,plan=?," +
             "provider_period_id=CASE WHEN plan='FULL' AND ?='FREE' THEN NULL " +
+            "WHEN plan='FULL' AND provider_period_id IS NULL AND ?='FULL' THEN ? " +
             "WHEN plan<>'FULL' AND ?='FULL' THEN ? ELSE provider_period_id END," +
             "status='ACTIVE',valid_until=NULL,last_verified_at=?,updated_at=? " +
             "WHERE id=? AND account_id=? AND provider='DISCORD' " +
             "AND (provider_subject IS NULL OR provider_subject=?)",
-          ).bind(verifiedDiscordSubject, plan, plan, plan,
-          `DISCORD_ROLE_GRANT:${existing.id}:${crypto.randomUUID()}`,
+          ).bind(verifiedDiscordSubject, plan, plan, plan, roleGrantPeriodId, plan, roleGrantPeriodId,
           now, now, existing.id, accountId, verifiedDiscordSubject),
           db.prepare(
             "UPDATE lease_issuance_records SET revoked_at=?,revocation_reason='DISCORD_MEMBERSHIP_CHANGED' " +
