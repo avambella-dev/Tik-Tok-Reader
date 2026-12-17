@@ -122,6 +122,37 @@ test("repeated identical role observations are idempotent", async () => {
   ).get(account.accountId).n), 1);
 });
 
+test("Discord FULL replacement period remains stable and rotates only after verified role loss and regain", async () => {
+  const { sqlite, database } = createD1Sqlite();
+  const account = await resolveOrCreateDiscordAccount(database, SUBJECT, NOW);
+  const first = await syncDiscordMembership(database, account.accountId, SUBJECT, true, NOW + 1);
+  const firstPeriod = sqlite.prepare(
+    "SELECT provider_period_id FROM memberships WHERE id=?",
+  ).get(first.membershipId).provider_period_id;
+
+  assert.equal(typeof firstPeriod, "string");
+  assert.match(firstPeriod, /^DISCORD_ROLE_GRANT:/);
+
+  await syncDiscordMembership(database, account.accountId, SUBJECT, true, NOW + 2);
+  const repeatedPeriod = sqlite.prepare(
+    "SELECT provider_period_id FROM memberships WHERE id=?",
+  ).get(first.membershipId).provider_period_id;
+  assert.equal(repeatedPeriod, firstPeriod);
+
+  await syncDiscordMembership(database, account.accountId, SUBJECT, false, NOW + 3);
+  assert.equal(sqlite.prepare(
+    "SELECT provider_period_id FROM memberships WHERE id=?",
+  ).get(first.membershipId).provider_period_id, null);
+
+  await syncDiscordMembership(database, account.accountId, SUBJECT, true, NOW + 4);
+  const renewedPeriod = sqlite.prepare(
+    "SELECT provider_period_id FROM memberships WHERE id=?",
+  ).get(first.membershipId).provider_period_id;
+  assert.equal(typeof renewedPeriod, "string");
+  assert.notEqual(renewedPeriod, firstPeriod);
+  sqlite.close();
+});
+
 test("membership synchronization refuses unknown or inactive accounts", async () => {
   const { database } = createD1Sqlite();
   await assert.rejects(
