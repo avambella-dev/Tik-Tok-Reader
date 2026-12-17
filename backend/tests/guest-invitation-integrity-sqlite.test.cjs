@@ -113,6 +113,7 @@ test("deleting an invitation detaches provenance only through the declared forei
   const db = databaseWithMigrations();
   account(db, "host", "TTRHOST0001");
   account(db, "guest", "TTRGUEST0001");
+  fullMembership(db, "host");
   invitation(db, "invite-1", "host", "TTRGUEST0001");
 
   db.prepare(
@@ -188,5 +189,27 @@ test("active GUEST membership cannot be issued without an active FULL host relat
   assert.throws(() => db.prepare(
     "INSERT INTO memberships (id,account_id,provider,plan,status,valid_from,created_at,updated_at) VALUES ('guest-membership','guest','DISCORD','GUEST','ACTIVE',1,1,1)",
   ).run(), /requires active FULL host relationship/);
+  db.close();
+});
+
+
+test("accepted invitation can authorize exactly one active guest membership", () => {
+  const db = databaseWithMigrations();
+  account(db, "host", "TTRHOST0001");
+  account(db, "guest", "TTRGUEST0001");
+  fullMembership(db, "host");
+  invitation(db, "invite-1", "host", "TTRGUEST0001");
+
+  db.prepare(
+    "INSERT INTO guest_relationships (id,principal_account_id,guest_account_id,status,activated_at,invitation_id) VALUES ('rel-1','host','guest','ACTIVE',2,'invite-1')",
+  ).run();
+  db.prepare(
+    "INSERT INTO memberships (id,account_id,provider,plan,status,valid_from,created_at,updated_at) VALUES ('guest-membership','guest','OWNER_GRANT','GUEST','ACTIVE',2,2,2)",
+  ).run();
+
+  assert.equal(
+    db.prepare("SELECT COUNT(*) AS count FROM memberships WHERE account_id='guest' AND plan='GUEST' AND status='ACTIVE'").get().count,
+    1,
+  );
   db.close();
 });
