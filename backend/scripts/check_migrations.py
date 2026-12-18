@@ -683,6 +683,7 @@ print("Validated guest relationship termination cascade.")
 replacement_period_guards = {
     "trg_guest_replacement_period_insert_authorized",
     "trg_guest_replacement_period_update_integrity",
+    "trg_guest_replacement_period_no_delete",
 }
 existing_replacement_period_guards = {
     row[0] for row in connection.execute(
