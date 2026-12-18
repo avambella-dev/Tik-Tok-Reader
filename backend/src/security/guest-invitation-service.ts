@@ -280,9 +280,10 @@ export async function acceptGuestInvitation(
       db.prepare(
         "UPDATE guest_replacement_periods SET replacements_used=?,updated_at=? " +
         "WHERE id=? AND principal_account_id=? AND provider_period_id=? " +
-        "AND replacements_used=? AND replacements_used<4",
+        "AND replacements_used=? AND replacements_used<4 " +
+        "AND EXISTS (SELECT 1 FROM guest_relationships WHERE id=? AND status='ACTIVE')",
       ).bind(replacementCount + 1, now, periodId, invitation.principal_account_id,
-        hostMembership.provider_period_id, replacementCount),
+        hostMembership.provider_period_id, replacementCount, activeGuest.id),
       db.prepare(
         "UPDATE guest_relationships SET status='REVOKED',revoked_at=? " +
         "WHERE id=? AND status='ACTIVE' AND EXISTS (SELECT 1 FROM guest_replacement_periods " +
@@ -354,7 +355,6 @@ export async function cancelGuestInvitation(
 ): Promise<boolean> {
   assertNow(now); assertUuid(invitationId);
   await requireActiveAccount(db, hostAccountId);
-  await requireFullMembership(db, hostAccountId, now);
   await expirePending(db, invitationId, now);
   const result = await db.prepare(
     "UPDATE invitations SET status='CANCELLED',responded_at=? " +
