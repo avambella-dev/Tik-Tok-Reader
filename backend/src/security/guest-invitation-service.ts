@@ -87,9 +87,10 @@ async function expirePending(db: GuestInvitationDatabase, invitationId: string, 
     "WHERE id=? AND status='PENDING' AND expires_at<=?",
   ).bind(now, invitationId, now).run();
 }
-function assertBatch(results: BatchResult[], expected: number): void {
-  if (!Array.isArray(results) || results.length !== expected ||
-      results.some(result => result?.success === false)) {
+function assertBatch(results: BatchResult[], expectedChanges: number[]): void {
+  if (!Array.isArray(results) || results.length !== expectedChanges.length ||
+      results.some((result, index) => result?.success === false ||
+        result?.meta?.changes !== expectedChanges[index])) {
     throw new GuestInvitationError("GUEST_ACCEPTANCE_FAILED");
   }
 }
@@ -262,6 +263,7 @@ export async function acceptGuestInvitation(
     ).bind(guestAccountId, now, invitationId, now, guestAccountId, guest.ttr_id,
       guestAccountId, now, now),
   ];
+  const expectedChanges: number[] = [1];
   let replacementCount = 0;
   let replacementPeriodId: string | null = null;
   if (replacementRequired) {
@@ -300,6 +302,7 @@ export async function acceptGuestInvitation(
         : [replacementCount + 1, now, periodId, invitation.principal_account_id,
             hostMembership.provider_period_id, replacementCount])),
     );
+    expectedChanges.push(currentPeriod ? 0 : 1, 1);
     if (activeGuest) {
       statements.push(
         db.prepare(
@@ -308,6 +311,7 @@ export async function acceptGuestInvitation(
           "WHERE id=? AND replacements_used=? AND principal_account_id=?)",
         ).bind(now, activeGuest.id, periodId, replacementCount + 1, invitation.principal_account_id),
       );
+      expectedChanges.push(1);
     }
   }
   statements.push(
@@ -334,9 +338,10 @@ export async function acceptGuestInvitation(
         relationship_id: relationshipId, replaced_guest: Boolean(activeGuest) }),
       membershipId, guestAccountId),
   );
+  expectedChanges.push(1, 1, 1);
   try {
     const results = await db.batch(statements);
-    assertBatch(results, statements.length);
+    assertBatch(results, expectedChanges);
     const persisted = await db.prepare(
       "SELECT id FROM guest_relationships WHERE id=? AND status='ACTIVE' AND guest_account_id=?",
     ).bind(relationshipId, guestAccountId).first<{ id: string }>();
