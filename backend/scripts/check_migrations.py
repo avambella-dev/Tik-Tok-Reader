@@ -687,7 +687,7 @@ replacement_period_guards = {
 }
 existing_replacement_period_guards = {
     row[0] for row in connection.execute(
-        "SELECT name FROM sqlite_master WHERE type='trigger' AND name IN (?, ?)",
+        "SELECT name FROM sqlite_master WHERE type='trigger' AND name IN (?, ?, ?)",
         tuple(sorted(replacement_period_guards)),
     )
 }
