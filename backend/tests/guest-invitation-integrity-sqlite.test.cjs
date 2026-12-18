@@ -268,3 +268,63 @@ test("revoked guest relationship cannot be reactivated after host regains FULL",
   );
   db.close();
 });
+
+test("pending invitation identity cannot be redirected or its expiry extended", () => {
+  const db = databaseWithMigrations();
+  account(db, "host", "TTRHOST0001");
+  account(db, "guest", "TTRGUEST0001");
+  account(db, "other-guest", "TTROTHER0001");
+  fullMembership(db, "host");
+  invitation(db, "invite-1", "host", "TTRGUEST0001", "PENDING");
+
+  assert.throws(() => db.prepare(
+    "UPDATE invitations SET invitee_ttr_id='TTROTHER0001' WHERE id='invite-1'",
+  ).run(), /guest invitation identity is immutable/);
+  assert.throws(() => db.prepare(
+    "UPDATE invitations SET token_hash='replacement-token' WHERE id='invite-1'",
+  ).run(), /guest invitation identity is immutable/);
+  assert.throws(() => db.prepare(
+    "UPDATE invitations SET expires_at=172801 WHERE id='invite-1'",
+  ).run(), /guest invitation identity is immutable/);
+  db.close();
+});
+
+test("pending TTR-ID invitation may bind only its matching active account on acceptance", () => {
+  const db = databaseWithMigrations();
+  account(db, "host", "TTRHOST0001");
+  account(db, "guest", "TTRGUEST0001");
+  account(db, "other-guest", "TTROTHER0001");
+  fullMembership(db, "host");
+  invitation(db, "invite-1", "host", "TTRGUEST0001", "PENDING");
+
+  assert.throws(() => db.prepare(
+    "UPDATE invitations SET invitee_account_id='other-guest',status='ACCEPTED',responded_at=2 WHERE id='invite-1'",
+  ).run(), /guest invitation identity is immutable/);
+  db.prepare(
+    "UPDATE invitations SET invitee_account_id='guest',status='ACCEPTED',responded_at=2 WHERE id='invite-1'",
+  ).run();
+  assert.equal(
+    db.prepare("SELECT invitee_account_id,status FROM invitations WHERE id='invite-1'").get().invitee_account_id,
+    "guest",
+  );
+  db.close();
+});
+
+test("terminal invitation states and response timestamps cannot be rewritten", () => {
+  const db = databaseWithMigrations();
+  account(db, "host", "TTRHOST0001");
+  account(db, "guest", "TTRGUEST0001");
+  fullMembership(db, "host");
+  invitation(db, "invite-1", "host", "TTRGUEST0001", "PENDING");
+
+  db.prepare(
+    "UPDATE invitations SET status='REJECTED',responded_at=2 WHERE id='invite-1'",
+  ).run();
+  assert.throws(() => db.prepare(
+    "UPDATE invitations SET status='PENDING',responded_at=NULL WHERE id='invite-1'",
+  ).run(), /guest invitation terminal status is immutable/);
+  assert.throws(() => db.prepare(
+    "UPDATE invitations SET responded_at=3 WHERE id='invite-1'",
+  ).run(), /guest invitation response time is immutable/);
+  db.close();
+});
