@@ -15,6 +15,7 @@ import { handleSecurityNotificationInboxRoute } from "./security/security-notifi
 import { handleSecurityDeliveryReviewRoute } from "./security/security-notification-delivery-review-route";
 import { processSecurityEventOutbox } from "./security/security-event-outbox";
 import { DiscordDmNotificationProvider } from "./security/discord-dm-notification-provider";
+import { handleGuestInvitationRoute } from "./security/guest-invitation-routes";
 
 /**
  * Tik Tok Reader Membership API.
@@ -71,6 +72,7 @@ interface Env {
   RECOVERY_CODE_HMAC_KEY_V3?: string;
   RECOVERY_CODE_HMAC_KEY_V4?: string;
   MEMBERSHIP_LEASE_ENDPOINT_ENABLED?: string;
+  GUEST_INVITATION_ENDPOINT_ENABLED?: string;
   LEASE_SIGNING_PRIVATE_KEY_PEM?: string;
   LEASE_SIGNING_KEY_ID?: string;
   LEASE_ROOT_PUBLIC_KEY_JWK?: string;
@@ -729,6 +731,14 @@ export default {
       }
     }
 
+
+    if (url.pathname.startsWith("/v1/guest/")) {
+      try {
+        return await handleGuestInvitationRoute(request, env, requestId);
+      } catch {
+        return jsonResponse(errorBody("SERVICE_UNAVAILABLE", "El servicio de invitados no está disponible temporalmente."), 503, requestId);
+      }
+    }
 
     if (url.pathname === "/v1/membership/lease") {
       try {
