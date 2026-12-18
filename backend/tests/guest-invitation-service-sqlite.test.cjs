@@ -159,6 +159,23 @@ test("host can cancel pending invite and revoke active guest", async () => {
   sqlite.close();
 });
 
+test("removing a guest does not reset replacement usage in the same FULL provider period", async () => {
+  const { sqlite, db } = createD1();
+  seedAccount(sqlite, "host-removed", "TTRHOST007", "Host Seven");
+  seedAccount(sqlite, "guest-removed-a", "TTRGUEST009", "Guest A");
+  seedAccount(sqlite, "guest-removed-b", "TTRGUEST010", "Guest B");
+  const { now } = seedFullHost(sqlite, "host-removed");
+  const first = await createGuestInvitation(db, "host-removed", "TTRGUEST009", now);
+  await acceptGuestInvitation(db, "guest-removed-a", first.invitationId, now+1);
+  assert.equal(await revokeGuestRelationship(db, "host-removed", now+2), true);
+  const next = await createGuestInvitation(db, "host-removed", "TTRGUEST010", now+3);
+  assert.equal(next.isReplacement, true);
+  await acceptGuestInvitation(db, "guest-removed-b", next.invitationId, now+4);
+  assert.equal(sqlite.prepare("SELECT replacements_used FROM guest_replacement_periods WHERE principal_account_id='host-removed'").get().replacements_used, 1);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM guest_relationships WHERE principal_account_id='host-removed' AND status='ACTIVE'").get().n, 1);
+  sqlite.close();
+});
+
 test("replacement allowance is capped at four per FULL provider period", async () => {
   const { sqlite, db } = createD1();
   seedAccount(sqlite, "host-6", "TTRHOST006", "Host Six");
