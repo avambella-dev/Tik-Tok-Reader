@@ -92,6 +92,7 @@ required_guest_guards = {
     "trg_guest_invitation_single_pending",
     "trg_guest_invitation_single_pending_update",
     "trg_guest_relationship_reactivation_authorized",
+    "trg_guest_relationship_revocation_terminal",
 }
 existing_guest_guards = {
     row[0] for row in connection.execute(
