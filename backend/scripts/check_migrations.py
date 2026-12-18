@@ -86,6 +86,29 @@ if connection.execute(
     sys.exit(1)
 print("Validated single-pending-guest-invitation lifecycle guard.")
 
+required_guest_guards = {
+    "trg_guest_max_one_active_insert",
+    "trg_guest_max_one_active_update",
+    "trg_guest_invitation_single_pending",
+    "trg_guest_invitation_single_pending_update",
+}
+existing_guest_guards = {
+    row[0] for row in connection.execute(
+        "SELECT name FROM sqlite_master WHERE type='trigger' AND name IN ("
+        + ",".join("?" for _ in required_guest_guards)
+        + ")",
+        tuple(sorted(required_guest_guards)),
+    )
+}
+if required_guest_guards - existing_guest_guards:
+    print(
+        "Missing single-guest lifecycle guards: "
+        + ", ".join(sorted(required_guest_guards - existing_guest_guards)),
+        file=sys.stderr,
+    )
+    sys.exit(1)
+print("Validated single-active-guest and single-pending-invitation insert/update guards.")
+
 
 def expect_constraint_failure(label, statement, parameters=()):
     try:
@@ -186,6 +209,27 @@ expect_constraint_failure(
     """INSERT INTO guest_relationships
        (id, principal_account_id, guest_account_id, status, activated_at, invitation_id)
        VALUES ('guest-rel-2', 'acct-owner', 'acct-guest-b', 'ACTIVE', 4, 'pending-invite-1')""",
+)
+connection.execute(
+    "UPDATE guest_relationships SET status = 'SUSPENDED' WHERE id = 'guest-rel-1'"
+)
+connection.execute(
+    """INSERT INTO guest_relationships
+       (id, principal_account_id, guest_account_id, status, activated_at, invitation_id)
+       VALUES ('guest-rel-2', 'acct-owner', 'acct-guest-b', 'ACTIVE', 4, 'pending-invite-1')"""
+)
+expect_constraint_failure(
+    "principal cannot reactivate a second active guest",
+    "UPDATE guest_relationships SET status = 'ACTIVE' WHERE id = 'guest-rel-1'",
+)
+connection.execute(
+    """INSERT INTO invitations
+       (id, principal_account_id, invitee_ttr_id, token_hash, status, created_at, expires_at)
+       VALUES ('pending-invite-3', 'acct-owner', 'TTR-GUEST003', 'pending-hash-3', 'PENDING', 5, 86405)"""
+)
+expect_constraint_failure(
+    "principal cannot reactivate a second pending invitation",
+    "UPDATE invitations SET status = 'PENDING', responded_at = NULL WHERE id = 'guest-invite-1'",
 )
 # Device cap: two active installations are allowed, a third is rejected.
 insert_device("device-1", "acct-owner")
