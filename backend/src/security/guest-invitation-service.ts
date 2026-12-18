@@ -12,7 +12,7 @@ interface Statement {
 interface BatchResult { success?: boolean; meta?: { changes?: number } }
 export interface GuestInvitationDatabase {
   prepare(query: string): Statement;
-  batch(statements: Statement[]): Promise<BatchResult[]>;
+  batch<T = BatchResult>(statements: Statement[]): Promise<T[]>;
 }
 export type GuestInvitationErrorCode =
   | "INVALID_INPUT" | "ACCOUNT_UNAVAILABLE" | "HOST_NOT_FULL"
