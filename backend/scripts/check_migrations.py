@@ -179,8 +179,8 @@ expect_constraint_failure(
 # Guest relationships require an accepted invitation and an active FULL host.
 connection.execute(
     """INSERT INTO memberships
-       (id, account_id, provider, plan, status, valid_from, created_at, updated_at)
-       VALUES ('owner-full-membership', 'acct-owner', 'OWNER_GRANT', 'FULL', 'ACTIVE', 1, 1, 1)"""
+       (id, account_id, provider, provider_period_id, plan, status, valid_from, created_at, updated_at)
+       VALUES ('owner-full-membership', 'acct-owner', 'OWNER_GRANT', 'owner-period-1', 'FULL', 'ACTIVE', 1, 1, 1)"""
 )
 connection.execute(
     """INSERT INTO invitations
@@ -217,6 +217,17 @@ expect_constraint_failure(
 )
 connection.execute(
     "UPDATE guest_relationships SET status = 'SUSPENDED' WHERE id = 'guest-rel-1'"
+)
+connection.execute(
+    """INSERT INTO guest_replacement_periods
+       (id, principal_account_id, provider_period_id, replacements_used,
+        period_started_at, period_ends_at, updated_at)
+       VALUES ('owner-period-counter', 'acct-owner', 'owner-period-1', 0, 1, NULL, 4)"""
+)
+connection.execute(
+    """UPDATE guest_replacement_periods
+       SET replacements_used = 1, updated_at = 5
+       WHERE id = 'owner-period-counter'"""
 )
 connection.execute(
     """INSERT INTO guest_relationships
@@ -698,4 +709,13 @@ if replacement_period_guards - existing_replacement_period_guards:
         file=sys.stderr,
     )
     sys.exit(1)
-print("Validated FULL-period-bound guest replacement counter guards.")
+print("Validated FULL-period-bound guest replacement counter guards.")\n
+replacement_activation_guard = connection.execute(
+    "SELECT 1 FROM sqlite_master WHERE type='trigger' "
+    "AND name='trg_guest_relationship_invitation_insert'"
+).fetchone()
+if replacement_activation_guard is None:
+    print("Missing guest replacement activation counter guard.", file=sys.stderr)
+    sys.exit(1)
+print("Validated replacement counter is required before guest relationship activation.")
+
