@@ -353,3 +353,46 @@ test("an account cannot hold duplicate active GUEST memberships", () => {
   );
   db.close();
 });
+
+
+test("revoking a guest relationship also revokes its active guest membership", () => {
+  const db = databaseWithMigrations();
+  account(db, "host", "TTRHOST0001");
+  account(db, "guest", "TTRGUEST0001");
+  fullMembership(db, "host");
+  invitation(db, "invite-1", "host", "TTRGUEST0001");
+  db.prepare(
+    "INSERT INTO guest_relationships (id,principal_account_id,guest_account_id,status,activated_at,invitation_id) VALUES ('rel-1','host','guest','ACTIVE',2,'invite-1')",
+  ).run();
+  db.prepare(
+    "INSERT INTO memberships (id,account_id,provider,plan,status,valid_from,created_at,updated_at) VALUES ('guest-membership','guest','OWNER_GRANT','GUEST','ACTIVE',2,2,2)",
+  ).run();
+
+  db.prepare("UPDATE guest_relationships SET status='REVOKED',revoked_at=3 WHERE id='rel-1'").run();
+  assert.equal(
+    db.prepare("SELECT status FROM memberships WHERE id='guest-membership'").get().status,
+    "REVOKED",
+  );
+  db.close();
+});
+
+test("suspending a guest relationship also suspends its active guest membership", () => {
+  const db = databaseWithMigrations();
+  account(db, "host", "TTRHOST0001");
+  account(db, "guest", "TTRGUEST0001");
+  fullMembership(db, "host");
+  invitation(db, "invite-1", "host", "TTRGUEST0001");
+  db.prepare(
+    "INSERT INTO guest_relationships (id,principal_account_id,guest_account_id,status,activated_at,invitation_id) VALUES ('rel-1','host','guest','ACTIVE',2,'invite-1')",
+  ).run();
+  db.prepare(
+    "INSERT INTO memberships (id,account_id,provider,plan,status,valid_from,created_at,updated_at) VALUES ('guest-membership','guest','OWNER_GRANT','GUEST','ACTIVE',2,2,2)",
+  ).run();
+
+  db.prepare("UPDATE guest_relationships SET status='SUSPENDED',suspended_at=3 WHERE id='rel-1'").run();
+  assert.equal(
+    db.prepare("SELECT status FROM memberships WHERE id='guest-membership'").get().status,
+    "SUSPENDED",
+  );
+  db.close();
+});
