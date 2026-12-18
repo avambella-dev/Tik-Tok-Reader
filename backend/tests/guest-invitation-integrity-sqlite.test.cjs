@@ -64,11 +64,11 @@ test("guest relationship cannot be bound to a pending or mismatched invitation",
 
   assert.throws(() => db.prepare(
     "INSERT INTO guest_relationships (id,principal_account_id,guest_account_id,status,activated_at,invitation_id) VALUES ('rel-pending','host','guest','ACTIVE',2,'pending')",
-  ).run(), /guest relationship invitation mismatch/);
+  ).run(), /guest relationship invitation or host membership invalid/);
 
   assert.throws(() => db.prepare(
     "INSERT INTO guest_relationships (id,principal_account_id,guest_account_id,status,activated_at,invitation_id) VALUES ('rel-wrong','host','guest','ACTIVE',2,'wrong-target')",
-  ).run(), /guest relationship invitation mismatch/);
+  ).run(), /guest relationship invitation or host membership invalid/);
   db.close();
 });
 
