@@ -232,13 +232,20 @@ test("verified FULL-to-FREE downgrade revokes the host guest, guest membership, 
     "INSERT INTO accounts (id,ttr_id,public_alias,status,created_at,updated_at) VALUES (?,?,?,'ACTIVE',?,?)",
   ).run(guestId, guestTtrId, "Guest", NOW, NOW);
   sqlite.prepare(
+    "INSERT INTO invitations (id,principal_account_id,invitee_account_id,token_hash,status,created_at,expires_at,responded_at) " +
+    "VALUES ('guest-invitation-test',?,?,'guest-invitation-hash','PENDING',?,?,NULL)",
+  ).run(host.accountId, guestId, NOW, NOW + 86400);
+  sqlite.prepare(
+    "UPDATE invitations SET status='ACCEPTED',responded_at=? WHERE id='guest-invitation-test'",
+  ).run(NOW + 1);
+  sqlite.prepare(
+    "INSERT INTO guest_relationships (id,principal_account_id,guest_account_id,status,activated_at,invitation_id) " +
+    "VALUES ('guest-relationship-test',?,?,'ACTIVE',?,'guest-invitation-test')",
+  ).run(host.accountId, guestId, NOW + 1);
+  sqlite.prepare(
     "INSERT INTO memberships (id,account_id,provider,provider_subject,plan,status,valid_from,valid_until,last_verified_at,provider_event_version,created_at,updated_at) " +
     "VALUES ('guest-membership-test',?, 'OWNER_GRANT',NULL,'GUEST','ACTIVE',?,NULL,NULL,0,?,?)",
-  ).run(guestId, NOW, NOW, NOW);
-  sqlite.prepare(
-    "INSERT INTO guest_relationships (id,principal_account_id,guest_account_id,status,activated_at) " +
-    "VALUES ('guest-relationship-test',?,?,'ACTIVE',?)",
-  ).run(host.accountId, guestId, NOW);
+  ).run(guestId, NOW + 1, NOW, NOW);
 
   const deviceId = "guest-device-membership-test";
   const sessionId = "guest-session-membership-test";
