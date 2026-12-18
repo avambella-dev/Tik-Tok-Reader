@@ -678,3 +678,23 @@ if guest_termination_cascade is None:
     print("Missing guest relationship termination cascade.", file=sys.stderr)
     sys.exit(1)
 print("Validated guest relationship termination cascade.")
+
+
+replacement_period_guards = {
+    "trg_guest_replacement_period_insert_authorized",
+    "trg_guest_replacement_period_update_integrity",
+}
+existing_replacement_period_guards = {
+    row[0] for row in connection.execute(
+        "SELECT name FROM sqlite_master WHERE type='trigger' AND name IN (?, ?)",
+        tuple(sorted(replacement_period_guards)),
+    )
+}
+if replacement_period_guards - existing_replacement_period_guards:
+    print(
+        "Missing FULL-period-bound guest replacement counter guards: "
+        + ", ".join(sorted(replacement_period_guards - existing_replacement_period_guards)),
+        file=sys.stderr,
+    )
+    sys.exit(1)
+print("Validated FULL-period-bound guest replacement counter guards.")
