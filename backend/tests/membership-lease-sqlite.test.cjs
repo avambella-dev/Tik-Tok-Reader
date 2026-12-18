@@ -232,11 +232,18 @@ test("GUEST lease requires an active host FULL membership and is capped by host 
   const hostId = await seedAccount(db, "host");
   const guestId = await seedAccount(db, "guest");
   await seedMembership(db, hostId, "FULL", NOW + 1800);
-  await seedMembership(db, guestId, "GUEST", NOW + 7200);
   db.sqlite.prepare(
-    "INSERT INTO guest_relationships (id,principal_account_id,guest_account_id,status,activated_at,suspended_at,revoked_at) " +
-    "VALUES ('guest-link',?,?,'ACTIVE',?,NULL,NULL)"
-  ).run(hostId, guestId, NOW - 10);
+    "INSERT INTO invitations (id,principal_account_id,invitee_account_id,token_hash,status,created_at,expires_at,responded_at) " +
+    "VALUES ('guest-invite',?,?,'guest-invite-hash','PENDING',?,?,NULL)"
+  ).run(hostId, guestId, NOW - 10, NOW + 86400);
+  db.sqlite.prepare(
+    "UPDATE invitations SET status='ACCEPTED',responded_at=? WHERE id='guest-invite'"
+  ).run(NOW - 9);
+  db.sqlite.prepare(
+    "INSERT INTO guest_relationships (id,principal_account_id,guest_account_id,status,activated_at,suspended_at,revoked_at,invitation_id) " +
+    "VALUES ('guest-link',?,?,'ACTIVE',?,NULL,NULL,'guest-invite')"
+  ).run(hostId, guestId, NOW - 9);
+  await seedMembership(db, guestId, "GUEST", NOW + 7200);
   const guestDevice = await seedDeviceAndSession(db, guestId, "guest");
   const signing = await seedSigningKeys(db);
   const lease = await issueMembershipLease(db, signing.env, {
