@@ -142,7 +142,13 @@ export async function createGuestInvitation(
   const activeGuest = await db.prepare(
     "SELECT id,guest_account_id FROM guest_relationships WHERE principal_account_id=? AND status='ACTIVE' LIMIT 1",
   ).bind(hostAccountId).first<ActiveGuestRow>();
-  if (activeGuest) {
+  const priorGuest = await db.prepare(
+    "SELECT id FROM guest_relationships WHERE principal_account_id=? AND activated_at>=? " +
+    "AND (? IS NULL OR activated_at<?) LIMIT 1",
+  ).bind(hostAccountId, membership.valid_from, membership.valid_until, membership.valid_until)
+    .first<{ id: string }>();
+  const replacementRequired = Boolean(activeGuest || priorGuest);
+  if (replacementRequired) {
     if (!membership.provider_period_id) throw new GuestInvitationError("REPLACEMENT_PERIOD_UNAVAILABLE");
     const period = await db.prepare(
       "SELECT replacements_used FROM guest_replacement_periods " +
@@ -175,7 +181,7 @@ export async function createGuestInvitation(
   if (inserted.success === false || inserted.meta?.changes !== 1) {
     throw new GuestInvitationError("INVITATION_WRITE_FAILED");
   }
-  return { invitationId, inviteeTtrId, expiresAt, isReplacement: Boolean(activeGuest) };
+  return { invitationId, inviteeTtrId, expiresAt, isReplacement: replacementRequired };
 }
 
 /** List only invitations addressed to the authenticated account's own TTR ID. */
@@ -234,6 +240,12 @@ export async function acceptGuestInvitation(
   const activeGuest = await db.prepare(
     "SELECT id,guest_account_id FROM guest_relationships WHERE principal_account_id=? AND status='ACTIVE' LIMIT 1",
   ).bind(invitation.principal_account_id).first<ActiveGuestRow>();
+  const priorGuest = await db.prepare(
+    "SELECT id FROM guest_relationships WHERE principal_account_id=? AND activated_at>=? " +
+    "AND (? IS NULL OR activated_at<?) LIMIT 1",
+  ).bind(invitation.principal_account_id, hostMembership.valid_from,
+    hostMembership.valid_until, hostMembership.valid_until).first<{ id: string }>();
+  const replacementRequired = Boolean(activeGuest || priorGuest);
   if (activeGuest?.guest_account_id === guestAccountId) {
     throw new GuestInvitationError("GUEST_ALREADY_LINKED");
   }
@@ -252,7 +264,7 @@ export async function acceptGuestInvitation(
   ];
   let replacementCount = 0;
   let replacementPeriodId: string | null = null;
-  if (activeGuest) {
+  if (replacementRequired) {
     if (!hostMembership.provider_period_id) throw new GuestInvitationError("REPLACEMENT_PERIOD_UNAVAILABLE");
     replacementPeriodId = crypto.randomUUID();
     const currentPeriod = await db.prepare(
@@ -280,16 +292,23 @@ export async function acceptGuestInvitation(
       db.prepare(
         "UPDATE guest_replacement_periods SET replacements_used=?,updated_at=? " +
         "WHERE id=? AND principal_account_id=? AND provider_period_id=? " +
-        "AND replacements_used=? AND replacements_used<4 " +
-        "AND EXISTS (SELECT 1 FROM guest_relationships WHERE id=? AND status='ACTIVE')",
-      ).bind(replacementCount + 1, now, periodId, invitation.principal_account_id,
-        hostMembership.provider_period_id, replacementCount, activeGuest.id),
-      db.prepare(
-        "UPDATE guest_relationships SET status='REVOKED',revoked_at=? " +
-        "WHERE id=? AND status='ACTIVE' AND EXISTS (SELECT 1 FROM guest_replacement_periods " +
-        "WHERE id=? AND replacements_used=? AND principal_account_id=?)",
-      ).bind(now, activeGuest.id, periodId, replacementCount + 1, invitation.principal_account_id),
+        "AND replacements_used=? AND replacements_used<4" +
+        (activeGuest ? " AND EXISTS (SELECT 1 FROM guest_relationships WHERE id=? AND status='ACTIVE')" : ""),
+      ).bind(...(activeGuest
+        ? [replacementCount + 1, now, periodId, invitation.principal_account_id,
+            hostMembership.provider_period_id, replacementCount, activeGuest.id]
+        : [replacementCount + 1, now, periodId, invitation.principal_account_id,
+            hostMembership.provider_period_id, replacementCount])),
     );
+    if (activeGuest) {
+      statements.push(
+        db.prepare(
+          "UPDATE guest_relationships SET status='REVOKED',revoked_at=? " +
+          "WHERE id=? AND status='ACTIVE' AND EXISTS (SELECT 1 FROM guest_replacement_periods " +
+          "WHERE id=? AND replacements_used=? AND principal_account_id=?)",
+        ).bind(now, activeGuest.id, periodId, replacementCount + 1, invitation.principal_account_id),
+      );
+    }
   }
   statements.push(
     db.prepare(
