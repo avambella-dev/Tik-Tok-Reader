@@ -244,3 +244,27 @@ test("suspended guest relationship cannot be reactivated after host loses FULL",
   );
   db.close();
 });
+
+test("revoked guest relationship cannot be reactivated after host regains FULL", () => {
+  const db = databaseWithMigrations();
+  account(db, "host", "TTRHOST0001");
+  account(db, "guest", "TTRGUEST0001");
+  fullMembership(db, "host");
+  invitation(db, "invite-1", "host", "TTRGUEST0001");
+  db.prepare(
+    "INSERT INTO guest_relationships (id,principal_account_id,guest_account_id,status,activated_at,invitation_id) VALUES ('rel-1','host','guest','ACTIVE',2,'invite-1')",
+  ).run();
+
+  db.prepare("UPDATE guest_relationships SET status='REVOKED',revoked_at=3 WHERE id='rel-1'").run();
+  db.prepare("UPDATE memberships SET status='REVOKED' WHERE account_id='host'").run();
+  db.prepare("UPDATE memberships SET status='ACTIVE' WHERE account_id='host'").run();
+
+  assert.throws(() => db.prepare(
+    "UPDATE guest_relationships SET status='ACTIVE',activated_at=4 WHERE id='rel-1'",
+  ).run(), /revoked guest relationship is terminal/);
+  assert.equal(
+    db.prepare("SELECT status FROM guest_relationships WHERE id='rel-1'").get().status,
+    "REVOKED",
+  );
+  db.close();
+});
