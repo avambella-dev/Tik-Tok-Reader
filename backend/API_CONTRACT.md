@@ -35,6 +35,17 @@ Las rutas siguientes tienen adaptadores en el código; cada una conserva sus pro
 - Recuperación: `/v1/account-recovery/*`, `/v1/account-recovery/device/complete` y `/v1/recovery-codes/issue`.
 - Notificaciones de seguridad: `/v1/security/notifications` y `/v1/security/notifications/{notificationId}/read`.
 - Revisión administrativa de entregas: `/v1/admin/security-delivery-review`.
+- Invitaciones GUEST (solo Staging y `GUEST_INVITATION_ENDPOINT_ENABLED=true`): `POST /v1/guest/invitations`, `GET /v1/guest/invitations`, `POST /v1/guest/invitations/{invitationId}/accept`, `/reject`, `/cancel`, `GET /v1/guest/relationship` y `DELETE /v1/guest/relationship`.
+
+### Ciclo GUEST
+
+- El anfitrión debe tener una membresía `FULL` activa y autenticarse con sesión Bearer más solicitud firmada por un dispositivo registrado.
+- La invitación se dirige al `ttr_id` del invitado y expira en 24 horas. El invitado solo ve invitaciones dirigidas a su propio `ttr_id`; la aceptación se realiza desde su propia cuenta autenticada.
+- La API no acepta `accountId`, `plan` ni permisos del cliente como autoridad. El servidor obtiene la cuenta anfitriona/invitada de la sesión verificada.
+- Solo se permite una invitación pendiente y una relación GUEST activa por anfitrión. GUEST conserva permisos FULL excepto `invitations.manage`.
+- Si existe un invitado actual, permanece activo hasta que el nuevo invitado acepte. La aceptación sustituye al anterior en una transacción D1; los triggers revocan sus leases y membresía.
+- El contador de reemplazos se vincula al periodo FULL del proveedor y limita a cuatro reemplazos. Retirar al invitado no reinicia el contador: una nueva invitación dentro del mismo periodo sigue contando como reemplazo.
+- La baja verificada del anfitrión FULL revoca automáticamente la relación GUEST, la membresía y los leases derivados.
 
 Los handlers están sujetos a `APP_ENV=staging`, controles de endpoint y secretos configurados según cada módulo. El refresh, los leases y las rutas de recuperación no deben considerarse operativos hasta completar configuración, despliegue y pruebas contra D1 real.
 
@@ -43,7 +54,6 @@ Las rutas `/v1/*` sin handler explícito siguen respondiendo `501 NOT_IMPLEMENTE
 ## Funciones aún pendientes
 
 - Reconciliación periódica de roles Discord y revocación sin esperar al siguiente inicio de sesión.
-- Creación, consulta, aceptación, rechazo, cancelación y reemplazo de invitaciones GUEST.
 - Integración Android para verificar, almacenar, renovar y aplicar Membership Leases.
 - Activación y validación integral del backend contra Cloudflare D1/Worker de Staging.
 
