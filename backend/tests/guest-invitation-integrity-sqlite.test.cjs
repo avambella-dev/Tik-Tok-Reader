@@ -448,3 +448,26 @@ test("guest replacement counter cannot be created for an unrelated or inactive F
   ).run(startedAt, now), /guest replacement period is not bound to active FULL grant/);
   db.close();
 });
+
+
+test("active guest replacement counter cannot be deleted and reset", () => {
+  const db = databaseWithMigrations();
+  account(db, "host", "TTRHOST0001");
+  const now = Math.floor(Date.now() / 1000);
+  const startedAt = now - 10;
+  db.prepare(
+    "INSERT INTO memberships (id,account_id,provider,provider_subject,plan,provider_period_id,status,valid_from,valid_until,last_verified_at,created_at,updated_at) VALUES ('full-period','host','DISCORD','12345678901234567','FULL','DISCORD_ROLE_GRANT:full-period:period-1','ACTIVE',?,NULL,?,?,?)",
+  ).run(startedAt, now, now, now);
+  db.prepare(
+    "INSERT INTO guest_replacement_periods (id,principal_account_id,provider_period_id,replacements_used,period_started_at,period_ends_at,updated_at) VALUES ('counter-1','host','DISCORD_ROLE_GRANT:full-period:period-1',0,?,NULL,?)",
+  ).run(startedAt, now);
+
+  assert.throws(() => db.prepare(
+    "DELETE FROM guest_replacement_periods WHERE id='counter-1'",
+  ).run(), /active guest replacement period is immutable/);
+  assert.equal(
+    db.prepare("SELECT COUNT(*) AS count FROM guest_replacement_periods WHERE id='counter-1'").get().count,
+    1,
+  );
+  db.close();
+});
