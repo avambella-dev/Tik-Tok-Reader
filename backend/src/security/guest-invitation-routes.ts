@@ -1,5 +1,5 @@
-import { authenticateAndRateLimitDeviceRequest } from "./authenticated-device-request";
-import { authenticateAccessToken } from "./session-service";
+import { authenticateAndRateLimitDeviceRequest, type AuthenticatedDeviceDatabase } from "./authenticated-device-request";
+import { authenticateAccessToken, type SessionDatabase } from "./session-service";
 import {
   acceptGuestInvitation, cancelGuestInvitation, createGuestInvitation,
   getGuestRelationship, listIncomingGuestInvitations, rejectGuestInvitation,
@@ -12,9 +12,7 @@ interface Statement {
   all<T = Record<string, unknown>>(): Promise<{ results?: T[] }>;
   run(): Promise<{ success?: boolean; meta?: { changes?: number } }>;
 }
-type Database = GuestInvitationDatabase & {
-  prepare(query: string): Statement;
-};
+type Database = GuestInvitationDatabase & SessionDatabase & AuthenticatedDeviceDatabase;
 export interface GuestInvitationEnvironment {
   APP_ENV?: string;
   GUEST_INVITATION_ENDPOINT_ENABLED?: string;
