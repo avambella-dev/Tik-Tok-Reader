@@ -178,6 +178,26 @@ test("removing a guest does not reset replacement usage in the same FULL provide
   sqlite.close();
 });
 
+test("database rejects a replacement activation unless the provider-period counter was advanced", async () => {
+  const { sqlite, db } = createD1();
+  seedAccount(sqlite, "host-guard", "TTRHOST008", "Host Guard");
+  seedAccount(sqlite, "guest-guard-a", "TTRGUEST011", "Guest A");
+  seedAccount(sqlite, "guest-guard-b", "TTRGUEST012", "Guest B");
+  const { now } = seedFullHost(sqlite, "host-guard");
+  const first = await createGuestInvitation(db, "host-guard", "TTRGUEST011", now);
+  await acceptGuestInvitation(db, "guest-guard-a", first.invitationId, now+1);
+  await revokeGuestRelationship(db, "host-guard", now+2);
+  const replacement = await createGuestInvitation(db, "host-guard", "TTRGUEST012", now+3);
+  sqlite.prepare("UPDATE invitations SET status='ACCEPTED',invitee_account_id='guest-guard-b',responded_at=? WHERE id=?")
+    .run(now+4, replacement.invitationId);
+  assert.throws(() => sqlite.prepare(
+    "INSERT INTO guest_relationships (id,principal_account_id,guest_account_id,status,activated_at,invitation_id) " +
+    "VALUES ('guard-rel-new','host-guard','guest-guard-b','ACTIVE',?,?)",
+  ).run(now+4, replacement.invitationId), /guest replacement counter must advance/);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM guest_relationships WHERE principal_account_id='host-guard' AND status='ACTIVE'").get().n, 0);
+  sqlite.close();
+});
+
 test("replacement allowance is capped at four per FULL provider period", async () => {
   const { sqlite, db } = createD1();
   seedAccount(sqlite, "host-6", "TTRHOST006", "Host Six");
