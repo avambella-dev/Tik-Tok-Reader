@@ -390,9 +390,11 @@ test("suspending a guest relationship also suspends its active guest membership"
   ).run();
 
   db.prepare("UPDATE guest_relationships SET status='SUSPENDED',suspended_at=3 WHERE id='rel-1'").run();
-  assert.equal(
-    db.prepare("SELECT status FROM memberships WHERE id='guest-membership'").get().status,
-    "SUSPENDED",
-  );
+  const suspendedMembership = db.prepare(
+    "SELECT status,updated_at FROM memberships WHERE id='guest-membership'",
+  ).get();
+  assert.equal(suspendedMembership.status, "SUSPENDED");
+  assert.ok(suspendedMembership.updated_at > 3,
+    "derived membership timestamp must use the actual termination time, not historical activation time");
   db.close();
 });
