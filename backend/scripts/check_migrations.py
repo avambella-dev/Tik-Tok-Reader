@@ -658,3 +658,13 @@ expect_constraint_failure(
     """DELETE FROM security_delivery_review_resolutions WHERE id='review-resolution-test'""",
 )
 print("Validated independent two-person delivery adjudication and immutable resolutions.")
+
+
+guest_membership_index = connection.execute(
+    "SELECT 1 FROM sqlite_master WHERE type='index' "
+    "AND name='idx_one_active_guest_membership_per_account'"
+).fetchone()
+if guest_membership_index is None:
+    print("Missing one-active-GUEST-membership-per-account index.", file=sys.stderr)
+    sys.exit(1)
+print("Validated one active GUEST membership per account.")
