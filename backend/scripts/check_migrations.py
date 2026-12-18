@@ -78,6 +78,14 @@ if missing:
 
 print(f"Validated {len(MIGRATIONS)} migration(s) and {len(required)} required tables.")
 
+# Keep the pending-invitation invariant explicit and independently inspectable.
+if connection.execute(
+    "SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='trg_guest_invitation_single_pending'"
+).fetchone() is None:
+    print("Missing single-pending-guest-invitation lifecycle guard.", file=sys.stderr)
+    sys.exit(1)
+print("Validated single-pending-guest-invitation lifecycle guard.")
+
 
 def expect_constraint_failure(label, statement, parameters=()):
     try:
