@@ -86,6 +86,9 @@ test("one accepted invitation cannot authorize multiple guest relationships", ()
   db.prepare(
     "INSERT INTO guest_relationships (id,principal_account_id,guest_account_id,status,activated_at,invitation_id) VALUES ('rel-1','host','guest','ACTIVE',2,'invite-1')",
   ).run();
+  // Free the active-guest slot so this assertion specifically exercises the
+  // independent one-invitation-to-one-relationship provenance constraint.
+  db.prepare("UPDATE guest_relationships SET status='SUSPENDED' WHERE id='rel-1'").run();
 
   assert.throws(() => db.prepare(
     "INSERT INTO guest_relationships (id,principal_account_id,guest_account_id,status,activated_at,invitation_id) VALUES ('rel-2','host','guest','ACTIVE',2,'invite-1')",
