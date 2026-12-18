@@ -6,6 +6,8 @@ const { DatabaseSync } = require("node:sqlite");
 const { webcrypto } = require("node:crypto");
 globalThis.crypto = webcrypto;
 
+const { handleGuestInvitationRoute } = require("../.test-build/security/guest-invitation-routes.js");
+
 const {
   createGuestInvitation,
   listIncomingGuestInvitations,
@@ -195,4 +197,40 @@ test("replacement allowance is capped at four per FULL provider period", async (
     error => error instanceof GuestInvitationError && error.code === "REPLACEMENT_LIMIT_REACHED",
   );
   sqlite.close();
+});
+
+test("guest HTTP routes remain disabled unless explicitly enabled in staging", async () => {
+  const request = new Request("https://tik-tok-reader-membership-staging.rxxsk8.workers.dev/v1/guest/invitations", {
+    method: "GET",
+  });
+  const disabled = await handleGuestInvitationRoute(request, {
+    APP_ENV: "staging", GUEST_INVITATION_ENDPOINT_ENABLED: "false",
+  }, "request-test");
+  assert.equal(disabled.status, 404);
+  const wrongEnvironment = await handleGuestInvitationRoute(request, {
+    APP_ENV: "production", GUEST_INVITATION_ENDPOINT_ENABLED: "true",
+  }, "request-test");
+  assert.equal(wrongEnvironment.status, 404);
+});
+
+test("guest HTTP routes reject unknown methods and query-string variants before authentication", async () => {
+  const unknownMethod = new Request("https://tik-tok-reader-membership-staging.rxxsk8.workers.dev/v1/guest/invitations", {
+    method: "PUT",
+  });
+  const unknown = await handleGuestInvitationRoute(unknownMethod, {
+    APP_ENV: "staging", GUEST_INVITATION_ENDPOINT_ENABLED: "true",
+    DEVICE_RATE_LIMIT_PEPPER: "p".repeat(32),
+    DB: {},
+  }, "request-test");
+  assert.equal(unknown.status, 404);
+
+  const query = new Request("https://tik-tok-reader-membership-staging.rxxsk8.workers.dev/v1/guest/invitations?unexpected=1", {
+    method: "GET",
+  });
+  const queryResponse = await handleGuestInvitationRoute(query, {
+    APP_ENV: "staging", GUEST_INVITATION_ENDPOINT_ENABLED: "true",
+    DEVICE_RATE_LIMIT_PEPPER: "p".repeat(32),
+    DB: {},
+  }, "request-test");
+  assert.equal(queryResponse.status, 404);
 });
