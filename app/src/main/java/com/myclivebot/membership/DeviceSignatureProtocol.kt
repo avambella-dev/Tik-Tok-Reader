@@ -52,7 +52,7 @@ object DeviceSignatureProtocol {
             "TikTokReader device registration v1", challengeId, challenge,
             keyThumbprint, platform, label, appVersion
         )
-        val json = fields.joinToString(prefix = "[", postfix = ",$timestamp,${quote(idempotencyKey)}]") { quote(it) }
+        val json = fields.joinToString(separator = ",", prefix = "[", postfix = ",$timestamp,${quote(idempotencyKey)}]") { quote(it) }
         return json.toByteArray(StandardCharsets.UTF_8)
     }
 
