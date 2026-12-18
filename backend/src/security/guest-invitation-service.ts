@@ -269,12 +269,14 @@ export async function acceptGuestInvitation(
         "(id,principal_account_id,provider_period_id,replacements_used,period_started_at,period_ends_at,updated_at) " +
         "SELECT ?,?,?,0,?,?,? WHERE EXISTS (SELECT 1 FROM memberships WHERE id=? AND account_id=? " +
         "AND plan='FULL' AND status='ACTIVE' AND provider_period_id=? AND valid_from=? " +
-        "AND valid_until IS ? AND valid_from<=? AND (valid_until IS NULL OR valid_until>?)) " +
+        "AND valid_until IS ? AND valid_from<=? AND (valid_until IS NULL OR valid_until>?) " +
+        "AND EXISTS (SELECT 1 FROM invitations WHERE id=? AND status='ACCEPTED' " +
+        "AND invitee_account_id=? AND responded_at=?)) " +
         "ON CONFLICT(principal_account_id,provider_period_id) DO NOTHING",
       ).bind(periodId, invitation.principal_account_id, hostMembership.provider_period_id,
         hostMembership.valid_from, hostMembership.valid_until, now, hostMembership.id,
         invitation.principal_account_id, hostMembership.provider_period_id, hostMembership.valid_from,
-        hostMembership.valid_until, now, now),
+        hostMembership.valid_until, now, now, invitationId, guestAccountId, now),
       db.prepare(
         "UPDATE guest_replacement_periods SET replacements_used=?,updated_at=? " +
         "WHERE id=? AND principal_account_id=? AND provider_period_id=? " +
