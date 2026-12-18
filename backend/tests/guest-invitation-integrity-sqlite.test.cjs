@@ -328,3 +328,28 @@ test("terminal invitation states and response timestamps cannot be rewritten", (
   ).run(), /guest invitation response time is immutable/);
   db.close();
 });
+
+
+test("an account cannot hold duplicate active GUEST memberships", () => {
+  const db = databaseWithMigrations();
+  account(db, "host", "TTRHOST0001");
+  account(db, "guest", "TTRGUEST0001");
+  fullMembership(db, "host");
+  invitation(db, "invite-1", "host", "TTRGUEST0001");
+  db.prepare(
+    "INSERT INTO guest_relationships (id,principal_account_id,guest_account_id,status,activated_at,invitation_id) VALUES ('rel-1','host','guest','ACTIVE',2,'invite-1')",
+  ).run();
+
+  db.prepare(
+    "INSERT INTO memberships (id,account_id,provider,plan,status,valid_from,created_at,updated_at) VALUES ('guest-membership-1','guest','OWNER_GRANT','GUEST','ACTIVE',2,2,2)",
+  ).run();
+  assert.throws(() => db.prepare(
+    "INSERT INTO memberships (id,account_id,provider,plan,status,valid_from,created_at,updated_at) VALUES ('guest-membership-2','guest','OWNER_GRANT','GUEST','ACTIVE',2,2,2)",
+  ).run(), /UNIQUE constraint failed: memberships.account_id/);
+
+  assert.equal(
+    db.prepare("SELECT COUNT(*) AS count FROM memberships WHERE account_id='guest' AND plan='GUEST' AND status='ACTIVE'").get().count,
+    1,
+  );
+  db.close();
+});
