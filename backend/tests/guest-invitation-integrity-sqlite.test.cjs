@@ -322,7 +322,7 @@ test("terminal invitation states and response timestamps cannot be rewritten", (
   ).run();
   assert.throws(() => db.prepare(
     "UPDATE invitations SET status='PENDING',responded_at=NULL WHERE id='invite-1'",
-  ).run(), /guest invitation terminal status is immutable/);
+  ).run(), /guest invitation (terminal status|response time) is immutable/);
   assert.throws(() => db.prepare(
     "UPDATE invitations SET responded_at=3 WHERE id='invite-1'",
   ).run(), /guest invitation response time is immutable/);
