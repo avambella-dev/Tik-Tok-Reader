@@ -398,3 +398,53 @@ test("suspending a guest relationship also suspends its active guest membership"
     "derived membership timestamp must use the actual termination time, not historical activation time");
   db.close();
 });
+
+
+test("guest replacement counter is bound to the exact active FULL provider period", () => {
+  const db = databaseWithMigrations();
+  account(db, "host", "TTRHOST0001");
+  const now = Math.floor(Date.now() / 1000);
+  const startedAt = now - 10;
+  db.prepare(
+    "INSERT INTO memberships (id,account_id,provider,provider_subject,plan,provider_period_id,status,valid_from,valid_until,last_verified_at,created_at,updated_at) VALUES ('full-period','host','DISCORD','12345678901234567','FULL','DISCORD_ROLE_GRANT:full-period:period-1','ACTIVE',?,NULL,?,?,?)",
+  ).run(startedAt, now, now, now);
+
+  db.prepare(
+    "INSERT INTO guest_replacement_periods (id,principal_account_id,provider_period_id,replacements_used,period_started_at,period_ends_at,updated_at) VALUES ('counter-1','host','DISCORD_ROLE_GRANT:full-period:period-1',0,?,NULL,?)",
+  ).run(startedAt, now);
+
+  db.prepare(
+    "UPDATE guest_replacement_periods SET replacements_used=1,updated_at=? WHERE id='counter-1'",
+  ).run(now + 1);
+  assert.equal(
+    db.prepare("SELECT replacements_used FROM guest_replacement_periods WHERE id='counter-1'").get().replacements_used,
+    1,
+  );
+  assert.throws(() => db.prepare(
+    "UPDATE guest_replacement_periods SET replacements_used=3,updated_at=? WHERE id='counter-1'",
+  ).run(now + 2), /guest replacement counter transition invalid/);
+  assert.throws(() => db.prepare(
+    "UPDATE guest_replacement_periods SET replacements_used=0,updated_at=? WHERE id='counter-1'",
+  ).run(now + 2), /guest replacement counter transition invalid/);
+  db.close();
+});
+
+test("guest replacement counter cannot be created for an unrelated or inactive FULL period", () => {
+  const db = databaseWithMigrations();
+  account(db, "host", "TTRHOST0001");
+  const now = Math.floor(Date.now() / 1000);
+  const startedAt = now - 10;
+  db.prepare(
+    "INSERT INTO memberships (id,account_id,provider,provider_subject,plan,provider_period_id,status,valid_from,valid_until,last_verified_at,created_at,updated_at) VALUES ('full-period','host','DISCORD','12345678901234567','FULL','DISCORD_ROLE_GRANT:full-period:period-1','ACTIVE',?,NULL,?,?,?)",
+  ).run(startedAt, now, now, now);
+
+  assert.throws(() => db.prepare(
+    "INSERT INTO guest_replacement_periods (id,principal_account_id,provider_period_id,replacements_used,period_started_at,period_ends_at,updated_at) VALUES ('bad-counter','host','another-period',0,?,NULL,?)",
+  ).run(startedAt, now), /guest replacement period is not bound to active FULL grant/);
+
+  db.prepare("UPDATE memberships SET status='REVOKED' WHERE id='full-period'").run();
+  assert.throws(() => db.prepare(
+    "INSERT INTO guest_replacement_periods (id,principal_account_id,provider_period_id,replacements_used,period_started_at,period_ends_at,updated_at) VALUES ('inactive-counter','host','DISCORD_ROLE_GRANT:full-period:period-1',0,?,NULL,?)",
+  ).run(startedAt, now), /guest replacement period is not bound to active FULL grant/);
+  db.close();
+});
