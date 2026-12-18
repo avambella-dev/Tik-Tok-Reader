@@ -235,7 +235,7 @@ test("GUEST lease requires an active host FULL membership and is capped by host 
   db.sqlite.prepare(
     "INSERT INTO invitations (id,principal_account_id,invitee_account_id,token_hash,status,created_at,expires_at,responded_at) " +
     "VALUES ('guest-invite',?,?,'guest-invite-hash','PENDING',?,?,NULL)"
-  ).run(hostId, guestId, NOW - 10, NOW + 86400);
+  ).run(hostId, guestId, NOW - 10, NOW + 86390);
   db.sqlite.prepare(
     "UPDATE invitations SET status='ACCEPTED',responded_at=? WHERE id='guest-invite'"
   ).run(NOW - 9);
