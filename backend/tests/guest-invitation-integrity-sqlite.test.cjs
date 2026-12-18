@@ -58,16 +58,18 @@ test("guest relationship cannot be bound to a pending or mismatched invitation",
   account(db, "host", "TTRHOST0001");
   account(db, "guest", "TTRGUEST0001");
   account(db, "other-guest", "TTROTHER0001");
+  account(db, "host-2", "TTRHOST0002");
   fullMembership(db, "host");
+  fullMembership(db, "host-2");
   invitation(db, "pending", "host", "TTRGUEST0001", "PENDING");
-  invitation(db, "wrong-target", "host", "TTROTHER0001");
+  invitation(db, "wrong-target", "host-2", "TTROTHER0001");
 
   assert.throws(() => db.prepare(
     "INSERT INTO guest_relationships (id,principal_account_id,guest_account_id,status,activated_at,invitation_id) VALUES ('rel-pending','host','guest','ACTIVE',2,'pending')",
   ).run(), /guest relationship invitation or host membership invalid/);
 
   assert.throws(() => db.prepare(
-    "INSERT INTO guest_relationships (id,principal_account_id,guest_account_id,status,activated_at,invitation_id) VALUES ('rel-wrong','host','guest','ACTIVE',2,'wrong-target')",
+    "INSERT INTO guest_relationships (id,principal_account_id,guest_account_id,status,activated_at,invitation_id) VALUES ('rel-wrong','host-2','guest','ACTIVE',2,'wrong-target')",
   ).run(), /guest relationship invitation or host membership invalid/);
   db.close();
 });
@@ -152,14 +154,16 @@ test("acceptance rejects expired invitations and hosts who lost FULL before acce
   const db = databaseWithMigrations();
   account(db, "host", "TTRHOST0001");
   account(db, "guest", "TTRGUEST0001");
+  account(db, "host-2", "TTRHOST0002");
   fullMembership(db, "host");
+  fullMembership(db, "host-2");
   invitation(db, "expired", "host", "TTRGUEST0001", "PENDING");
   assert.throws(() => db.prepare(
     "UPDATE invitations SET status='ACCEPTED',responded_at=86402 WHERE id='expired'",
   ).run(), /guest invitation is expired/);
 
-  invitation(db, "lost-role", "host", "TTRGUEST0001", "PENDING");
-  db.prepare("UPDATE memberships SET status='REVOKED' WHERE account_id='host'").run();
+  invitation(db, "lost-role", "host-2", "TTRGUEST0001", "PENDING");
+  db.prepare("UPDATE memberships SET status='REVOKED' WHERE account_id='host-2'").run();
   assert.throws(() => db.prepare(
     "UPDATE invitations SET status='ACCEPTED',responded_at=3 WHERE id='lost-role'",
   ).run(), /guest invitation host is not FULL/);
