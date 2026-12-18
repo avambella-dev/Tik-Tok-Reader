@@ -140,48 +140,42 @@ expect_constraint_failure(
        VALUES ('identity-2', 'acct-guest-a', 'DISCORD', 'discord-user-1', 1, 1)""",
 )
 
-# A principal may have two active guests, but not a third.
+# Guest relationships require an accepted invitation and an active FULL host.
 connection.execute(
-    """INSERT INTO guest_relationships
-       (id, principal_account_id, guest_account_id, status, activated_at)
-       VALUES ('guest-rel-1', 'acct-owner', 'acct-guest-a', 'ACTIVE', 1)"""
+    """INSERT INTO memberships
+       (id, account_id, provider, plan, status, valid_from, created_at, updated_at)
+       VALUES ('owner-full-membership', 'acct-owner', 'OWNER_GRANT', 'FULL', 'ACTIVE', 1, 1, 1)"""
 )
-connection.execute(
-    """INSERT INTO guest_relationships
-       (id, principal_account_id, guest_account_id, status, activated_at)
-       VALUES ('guest-rel-2', 'acct-owner', 'acct-guest-b', 'ACTIVE', 1)"""
-)
-expect_constraint_failure(
-    "principal cannot have more than two active guests",
-    """INSERT INTO guest_relationships
-       (id, principal_account_id, guest_account_id, status, activated_at)
-       VALUES ('guest-rel-3', 'acct-owner', 'acct-guest-c', 'ACTIVE', 1)""",
-)
-expect_constraint_failure(
-    "guest cannot belong to two active principals",
-    """INSERT INTO guest_relationships
-       (id, principal_account_id, guest_account_id, status, activated_at)
-       VALUES ('guest-rel-4', 'acct-principal-b', 'acct-guest-a', 'ACTIVE', 1)""",
-)
-
-# A principal may have two pending invitations, but not a third.
 connection.execute(
     """INSERT INTO invitations
-       (id, principal_account_id, invitee_ttr_id, token_hash, status, created_at, expires_at)
-       VALUES ('invite-1', 'acct-owner', 'TTR-INVITEE001', 'hash-1', 'PENDING', 1, 2)"""
+       (id, principal_account_id, invitee_account_id, token_hash, status, created_at, expires_at)
+       VALUES ('guest-invite-1', 'acct-owner', 'acct-guest-a', 'guest-hash-1', 'PENDING', 1, 86401)"""
+)
+connection.execute(
+    "UPDATE invitations SET status = 'ACCEPTED', responded_at = 2 WHERE id = 'guest-invite-1'"
+)
+connection.execute(
+    """INSERT INTO guest_relationships
+       (id, principal_account_id, guest_account_id, status, activated_at, invitation_id)
+       VALUES ('guest-rel-1', 'acct-owner', 'acct-guest-a', 'ACTIVE', 2, 'guest-invite-1')"""
 )
 connection.execute(
     """INSERT INTO invitations
        (id, principal_account_id, invitee_ttr_id, token_hash, status, created_at, expires_at)
-       VALUES ('invite-2', 'acct-owner', 'TTR-INVITEE002', 'hash-2', 'PENDING', 1, 2)"""
+       VALUES ('pending-invite-1', 'acct-owner', 'TTR-GUEST002', 'pending-hash-1', 'PENDING', 3, 86403)"""
 )
 expect_constraint_failure(
-    "principal cannot have more than two pending invitations",
+    "principal cannot have more than one pending invitation",
     """INSERT INTO invitations
        (id, principal_account_id, invitee_ttr_id, token_hash, status, created_at, expires_at)
-       VALUES ('invite-3', 'acct-owner', 'TTR-INVITEE003', 'hash-3', 'PENDING', 1, 2)""",
+       VALUES ('pending-invite-2', 'acct-owner', 'TTR-GUEST003', 'pending-hash-2', 'PENDING', 3, 86403)""",
 )
-
+expect_constraint_failure(
+    "principal cannot have more than one active guest",
+    """INSERT INTO guest_relationships
+       (id, principal_account_id, guest_account_id, status, activated_at, invitation_id)
+       VALUES ('guest-rel-2', 'acct-owner', 'acct-guest-b', 'ACTIVE', 3, 'guest-invite-1')""",
+)
 # Device cap: two active installations are allowed, a third is rejected.
 insert_device("device-1", "acct-owner")
 insert_device("device-2", "acct-owner")
