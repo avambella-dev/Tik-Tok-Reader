@@ -709,7 +709,8 @@ if replacement_period_guards - existing_replacement_period_guards:
         file=sys.stderr,
     )
     sys.exit(1)
-print("Validated FULL-period-bound guest replacement counter guards.")\n
+print("Validated FULL-period-bound guest replacement counter guards.")
+
 replacement_activation_guard = connection.execute(
     "SELECT 1 FROM sqlite_master WHERE type='trigger' "
     "AND name='trg_guest_relationship_invitation_insert'"
