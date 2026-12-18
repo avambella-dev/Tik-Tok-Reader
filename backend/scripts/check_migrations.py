@@ -668,3 +668,13 @@ if guest_membership_index is None:
     print("Missing one-active-GUEST-membership-per-account index.", file=sys.stderr)
     sys.exit(1)
 print("Validated one active GUEST membership per account.")
+
+
+guest_termination_cascade = connection.execute(
+    "SELECT 1 FROM sqlite_master WHERE type='trigger' "
+    "AND name='trg_guest_relationship_termination_cascades'"
+).fetchone()
+if guest_termination_cascade is None:
+    print("Missing guest relationship termination cascade.", file=sys.stderr)
+    sys.exit(1)
+print("Validated guest relationship termination cascade.")
