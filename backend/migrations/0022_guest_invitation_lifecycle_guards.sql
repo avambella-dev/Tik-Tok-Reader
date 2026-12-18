@@ -20,7 +20,6 @@ BEGIN
     JOIN memberships m ON m.account_id = a.id
     WHERE a.id = NEW.principal_account_id
       AND a.status = 'ACTIVE'
-      AND m.provider = 'DISCORD'
       AND m.plan = 'FULL'
       AND m.status = 'ACTIVE'
       AND m.valid_from <= NEW.created_at
@@ -41,7 +40,6 @@ BEGIN
     JOIN memberships m ON m.account_id = h.id
     WHERE h.id = NEW.principal_account_id
       AND h.status = 'ACTIVE'
-      AND m.provider = 'DISCORD'
       AND m.plan = 'FULL'
       AND m.status = 'ACTIVE'
       AND m.valid_from <= NEW.responded_at
@@ -86,8 +84,7 @@ BEGIN
          i.invitee_account_id = NEW.guest_account_id
          OR (i.invitee_account_id IS NULL AND i.invitee_ttr_id = g.ttr_id)
        )
-       AND m.provider = 'DISCORD'
-       AND m.plan = 'FULL'
+        AND m.plan = 'FULL'
        AND m.status = 'ACTIVE'
        AND m.valid_from <= NEW.activated_at
        AND (m.valid_until IS NULL OR m.valid_until > NEW.activated_at)
@@ -106,7 +103,6 @@ BEGIN
      WHERE g.guest_account_id = NEW.account_id
        AND g.status = 'ACTIVE'
        AND h.status = 'ACTIVE'
-       AND hm.provider = 'DISCORD'
        AND hm.plan = 'FULL'
        AND hm.status = 'ACTIVE'
        AND hm.valid_from <= NEW.valid_from
@@ -126,7 +122,6 @@ BEGIN
      WHERE g.guest_account_id = NEW.account_id
        AND g.status = 'ACTIVE'
        AND h.status = 'ACTIVE'
-       AND hm.provider = 'DISCORD'
        AND hm.plan = 'FULL'
        AND hm.status = 'ACTIVE'
        AND hm.valid_from <= NEW.valid_from
