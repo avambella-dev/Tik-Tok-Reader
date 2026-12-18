@@ -170,11 +170,14 @@ expect_constraint_failure(
        (id, principal_account_id, invitee_ttr_id, token_hash, status, created_at, expires_at)
        VALUES ('pending-invite-2', 'acct-owner', 'TTR-GUEST003', 'pending-hash-2', 'PENDING', 3, 86403)""",
 )
+connection.execute(
+    "UPDATE invitations SET status = 'ACCEPTED', responded_at = 4 WHERE id = 'pending-invite-1'"
+)
 expect_constraint_failure(
     "principal cannot have more than one active guest",
     """INSERT INTO guest_relationships
        (id, principal_account_id, guest_account_id, status, activated_at, invitation_id)
-       VALUES ('guest-rel-2', 'acct-owner', 'acct-guest-b', 'ACTIVE', 3, 'guest-invite-1')""",
+       VALUES ('guest-rel-2', 'acct-owner', 'acct-guest-b', 'ACTIVE', 4, 'pending-invite-1')""",
 )
 # Device cap: two active installations are allowed, a third is rejected.
 insert_device("device-1", "acct-owner")
