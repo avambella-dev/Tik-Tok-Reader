@@ -33,8 +33,8 @@ class SessionRefreshClient(
         withContext(Dispatchers.IO) {
         val activeCredentials = (tokenStore.read() as? SessionTokenStore.ReadResult.Available)?.credentials
             ?: return@withContext Result.Failure("SESSION_NOT_AVAILABLE", 0)
-        if (activeCredentials.deviceId != activeCredentials.deviceId ||
-            activeCredentials.familyId != activeCredentials.familyId) {
+        if (activeCredentials.deviceId != credentials.deviceId ||
+            activeCredentials.familyId != credentials.familyId) {
             return@withContext Result.Failure("SESSION_CONTEXT_CHANGED", 0)
         }
         val now = System.currentTimeMillis() / 1000
