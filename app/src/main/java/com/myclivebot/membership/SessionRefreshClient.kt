@@ -36,7 +36,12 @@ class SessionRefreshClient(
         try {
             val jwk = keyStore.getOrCreatePublicJwk()
             val thumbprint = DeviceSignatureProtocol.p256JwkThumbprint(jwk.x, jwk.y)
-            val idempotencyKey = randomBase64Url(24)
+            val idempotencyKey = credentials.pendingRefreshIdempotencyKey ?: randomBase64Url(24)
+            if (credentials.pendingRefreshIdempotencyKey == null) {
+                check(tokenStore.save(credentials.copy(pendingRefreshIdempotencyKey = idempotencyKey))) {
+                    "Unable to persist refresh idempotency key"
+                }
+            }
             val nonce = randomBase64Url(32)
             val requestId = UUID.randomUUID().toString()
             val timestamp = System.currentTimeMillis() / 1000
@@ -91,6 +96,7 @@ class SessionRefreshClient(
                     accessExpiresAt = session.getLong("accessExpiresAt"),
                     refreshIdleExpiresAt = session.getLong("refreshIdleExpiresAt"),
                     absoluteExpiresAt = session.getLong("absoluteExpiresAt"),
+                    pendingRefreshIdempotencyKey = null,
                 )
                 require(updated.sessionId.matches(UUID_PATTERN) &&
                     updated.accessToken.matches(TOKEN_PATTERN) &&
