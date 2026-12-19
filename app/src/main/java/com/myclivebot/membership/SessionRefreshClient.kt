@@ -43,8 +43,7 @@ class SessionRefreshClient(
             return@withContext Result.Failure("SESSION_EXPIRED_LOCALLY", 0)
         }
         try {
-            val jwk = keyStore.getOrCreatePublicJwk()
-            val thumbprint = DeviceSignatureProtocol.p256JwkThumbprint(jwk.x, jwk.y)
+            keyStore.getExistingPublicJwk()
             val idempotencyKey = activeCredentials.pendingRefreshIdempotencyKey ?: randomBase64Url(24)
             if (activeCredentials.pendingRefreshIdempotencyKey == null) {
                 check(tokenStore.save(activeCredentials.copy(pendingRefreshIdempotencyKey = idempotencyKey))) {
