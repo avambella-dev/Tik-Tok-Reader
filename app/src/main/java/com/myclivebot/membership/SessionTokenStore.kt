@@ -38,9 +38,9 @@ class SessionTokenStore(context: Context) {
 
     sealed class ReadResult {
         data class Available(val credentials: Credentials) : ReadResult()
-        data object Empty : ReadResult()
-        data object Expired : ReadResult()
-        data object CorruptOrKeyUnavailable : ReadResult()
+        object Empty : ReadResult()
+        object Expired : ReadResult()
+        object CorruptOrKeyUnavailable : ReadResult()
     }
 
     @Synchronized
@@ -78,8 +78,7 @@ class SessionTokenStore(context: Context) {
             if (!credentials.isValid()) {
                 clear()
                 ReadResult.CorruptOrKeyUnavailable
-            } else if (credentials.accessExpiresAt <= nowSeconds ||
-                credentials.refreshIdleExpiresAt <= nowSeconds ||
+            } else if (credentials.refreshIdleExpiresAt <= nowSeconds ||
                 credentials.absoluteExpiresAt <= nowSeconds) {
                 clear()
                 ReadResult.Expired
@@ -126,7 +125,7 @@ class SessionTokenStore(context: Context) {
     private fun Credentials.isValid(): Boolean =
         deviceId.matches(UUID) && familyId.matches(UUID) && sessionId.matches(UUID) &&
             accessToken.matches(TOKEN) && refreshToken.matches(TOKEN) &&
-            accessExpiresAt > 0 && refreshIdleExpiresAt > accessExpiresAt &&
+            accessExpiresAt > 0 && refreshIdleExpiresAt >= accessExpiresAt &&
             absoluteExpiresAt >= refreshIdleExpiresAt
 
     private fun getOrCreateKey(): SecretKey {
