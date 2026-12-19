@@ -55,4 +55,17 @@ class DeviceSignatureProtocolTest {
             DeviceSignatureProtocol.decodeBase64Url("abc=")
         }
     }
+    @Test fun p256CoordinatesAreUnsignedAndExactly32Bytes() {
+        val encoded = AndroidDeviceKeyStore.fixedWidthUnsigned(java.math.BigInteger("127"))
+        assertEquals(32, encoded.size)
+        assertEquals(127, encoded.last().toInt() and 0xff)
+        assertEquals(31, encoded.dropLast(1).count { it == 0.toByte() })
+    }
+
+    @Test fun p256CoordinateRejectsValuesWiderThan32Bytes() {
+        assertThrows(IllegalArgumentException::class.java) {
+            AndroidDeviceKeyStore.fixedWidthUnsigned(java.math.BigInteger.ONE.shiftLeft(256))
+        }
+    }
+
 }
