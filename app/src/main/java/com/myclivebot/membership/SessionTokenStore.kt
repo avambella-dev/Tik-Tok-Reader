@@ -34,6 +34,7 @@ class SessionTokenStore(context: Context) {
         val accessExpiresAt: Long,
         val refreshIdleExpiresAt: Long,
         val absoluteExpiresAt: Long,
+        val pendingRefreshIdempotencyKey: String? = null,
     )
 
     sealed class ReadResult {
@@ -50,7 +51,7 @@ class SessionTokenStore(context: Context) {
             val iv = ByteArray(GCM_IV_BYTES).also(random::nextBytes)
             val cipher = Cipher.getInstance(TRANSFORMATION)
             cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
-            cipher.updateAAD(AAD)
+            cipher.updateAAD(AAD.toByteArray(Charsets.UTF_8))
             val encrypted = cipher.doFinal(encode(credentials).toByteArray(Charsets.UTF_8))
             preferences.edit()
                 .putString(KEY_IV, Base64.encodeToString(iv, Base64.NO_WRAP))
@@ -72,7 +73,7 @@ class SessionTokenStore(context: Context) {
             require(iv.size == GCM_IV_BYTES && ciphertext.size >= MIN_CIPHERTEXT_BYTES)
             val cipher = Cipher.getInstance(TRANSFORMATION)
             cipher.init(Cipher.DECRYPT_MODE, getExistingKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
-            cipher.updateAAD(AAD)
+            cipher.updateAAD(AAD.toByteArray(Charsets.UTF_8))
             val plaintext = cipher.doFinal(ciphertext).toString(Charsets.UTF_8)
             val credentials = decode(plaintext)
             if (!credentials.isValid()) {
@@ -105,11 +106,12 @@ class SessionTokenStore(context: Context) {
         .put("accessExpiresAt", value.accessExpiresAt)
         .put("refreshIdleExpiresAt", value.refreshIdleExpiresAt)
         .put("absoluteExpiresAt", value.absoluteExpiresAt)
+        .put("pendingRefreshIdempotencyKey", value.pendingRefreshIdempotencyKey)
         .toString()
 
     private fun decode(value: String): Credentials {
         val json = JSONObject(value)
-        require(json.length() == 8)
+        require(json.length() == 8 || json.length() == 9)
         return Credentials(
             deviceId = json.getString("deviceId"),
             familyId = json.getString("familyId"),
@@ -119,6 +121,10 @@ class SessionTokenStore(context: Context) {
             accessExpiresAt = json.getLong("accessExpiresAt"),
             refreshIdleExpiresAt = json.getLong("refreshIdleExpiresAt"),
             absoluteExpiresAt = json.getLong("absoluteExpiresAt"),
+            pendingRefreshIdempotencyKey = if (json.has("pendingRefreshIdempotencyKey") &&
+                !json.isNull("pendingRefreshIdempotencyKey")) {
+                json.getString("pendingRefreshIdempotencyKey")
+            } else null,
         )
     }
 
@@ -126,7 +132,9 @@ class SessionTokenStore(context: Context) {
         deviceId.matches(UUID) && familyId.matches(UUID) && sessionId.matches(UUID) &&
             accessToken.matches(TOKEN) && refreshToken.matches(TOKEN) &&
             accessExpiresAt > 0 && refreshIdleExpiresAt >= accessExpiresAt &&
-            absoluteExpiresAt >= refreshIdleExpiresAt
+            absoluteExpiresAt >= refreshIdleExpiresAt &&
+            (pendingRefreshIdempotencyKey == null ||
+                pendingRefreshIdempotencyKey.matches(Regex("^[A-Za-z0-9_-]{22,128}$")))
 
     private fun getOrCreateKey(): SecretKey {
         val keyStore = loadKeyStore()
