@@ -64,9 +64,13 @@ class SessionTokenStore(context: Context) {
 
     @Synchronized
     fun read(nowSeconds: Long = System.currentTimeMillis() / 1000): ReadResult {
-        val ivText = preferences.getString(KEY_IV, null) ?: return ReadResult.Empty
+        val ivText = preferences.getString(KEY_IV, null)
         val ciphertextText = preferences.getString(KEY_CIPHERTEXT, null)
-            ?: return ReadResult.CorruptOrKeyUnavailable
+        if (ivText == null && ciphertextText == null) return ReadResult.Empty
+        if (ivText == null || ciphertextText == null) {
+            clear()
+            return ReadResult.CorruptOrKeyUnavailable
+        }
         return try {
             val iv = Base64.decode(ivText, Base64.NO_WRAP)
             val ciphertext = Base64.decode(ciphertextText, Base64.NO_WRAP)
