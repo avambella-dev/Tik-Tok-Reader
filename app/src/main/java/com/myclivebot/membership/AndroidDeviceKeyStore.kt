@@ -49,6 +49,22 @@ class AndroidDeviceKeyStore(
             throw IllegalStateException("Android Keystore device key is incomplete")
         }
 
+        return readPublicJwk()
+    }
+
+    /** Reads the already enrolled identity without ever generating a replacement key. */
+    @Synchronized
+    fun getExistingPublicJwk(): PublicJwk {
+        val keyStore = loadKeyStore()
+        val privateKey = keyStore.getKey(alias, null)
+        val certificate = keyStore.getCertificate(alias)
+        if (privateKey == null || certificate == null) {
+            throw IllegalStateException("Android Keystore device key is unavailable or incomplete")
+        }
+        return readPublicJwk()
+    }
+
+    private fun readPublicJwk(): PublicJwk {
         val publicKey = loadKeyStore().getCertificate(alias)?.publicKey as? ECPublicKey
             ?: throw IllegalStateException("Android Keystore public key is unavailable")
         return PublicJwk(
