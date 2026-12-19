@@ -2,6 +2,8 @@ package com.myclivebot.membership
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -27,18 +29,25 @@ class SessionRefreshClient(
 
     suspend fun refresh(
         credentials: SessionTokenStore.Credentials,
-    ): Result = withContext(Dispatchers.IO) {
+    ): Result = refreshMutex.withLock {
+        withContext(Dispatchers.IO) {
+        val activeCredentials = (tokenStore.read() as? SessionTokenStore.ReadResult.Available)?.credentials
+            ?: return@withContext Result.Failure("SESSION_NOT_AVAILABLE", 0)
+        if (activeCredentials.deviceId != activeCredentials.deviceId ||
+            activeCredentials.familyId != activeCredentials.familyId) {
+            return@withContext Result.Failure("SESSION_CONTEXT_CHANGED", 0)
+        }
         val now = System.currentTimeMillis() / 1000
-        if (credentials.refreshIdleExpiresAt <= now || credentials.absoluteExpiresAt <= now) {
+        if (activeCredentials.refreshIdleExpiresAt <= now || activeCredentials.absoluteExpiresAt <= now) {
             tokenStore.clear()
             return@withContext Result.Failure("SESSION_EXPIRED_LOCALLY", 0)
         }
         try {
             val jwk = keyStore.getOrCreatePublicJwk()
             val thumbprint = DeviceSignatureProtocol.p256JwkThumbprint(jwk.x, jwk.y)
-            val idempotencyKey = credentials.pendingRefreshIdempotencyKey ?: randomBase64Url(24)
-            if (credentials.pendingRefreshIdempotencyKey == null) {
-                check(tokenStore.save(credentials.copy(pendingRefreshIdempotencyKey = idempotencyKey))) {
+            val idempotencyKey = activeCredentials.pendingRefreshIdempotencyKey ?: randomBase64Url(24)
+            if (activeCredentials.pendingRefreshIdempotencyKey == null) {
+                check(tokenStore.save(activeCredentials.copy(pendingRefreshIdempotencyKey = idempotencyKey))) {
                     "Unable to persist refresh idempotency key"
                 }
             }
@@ -46,7 +55,7 @@ class SessionRefreshClient(
             val requestId = UUID.randomUUID().toString()
             val timestamp = System.currentTimeMillis() / 1000
             val body = JSONObject()
-                .put("refreshToken", credentials.refreshToken)
+                .put("refreshToken", activeCredentials.refreshToken)
                 .put("idempotencyKey", idempotencyKey)
                 .toString()
             val bodyBytes = body.toByteArray(Charsets.UTF_8)
@@ -57,14 +66,14 @@ class SessionRefreshClient(
                 timestamp = timestamp,
                 nonce = nonce,
                 requestId = requestId,
-                deviceId = credentials.deviceId,
+                deviceId = activeCredentials.deviceId,
             )
             val signature = keyStore.signDeviceRequest(payload)
             val request = Request.Builder()
                 .url(STAGING_ORIGIN + ROUTE_PATH)
                 .post(bodyBytes.toRequestBody(JSON))
                 .header("Accept", "application/json")
-                .header("X-TTR-Device-Id", credentials.deviceId)
+                .header("X-TTR-Device-Id", activeCredentials.deviceId)
                 .header("X-TTR-Timestamp", timestamp.toString())
                 .header("X-TTR-Nonce", nonce)
                 .header("X-TTR-Request-Id", requestId)
@@ -88,8 +97,8 @@ class SessionRefreshClient(
                 val root = JSONObject(responseText)
                 val session = root.getJSONObject("session")
                 val updated = SessionTokenStore.Credentials(
-                    deviceId = credentials.deviceId,
-                    familyId = credentials.familyId,
+                    deviceId = activeCredentials.deviceId,
+                    familyId = activeCredentials.familyId,
                     sessionId = session.getString("sessionId"),
                     accessToken = session.getString("accessToken"),
                     refreshToken = session.getString("refreshToken"),
@@ -112,10 +121,13 @@ class SessionRefreshClient(
         }
     }
 
+    }
+
     private fun randomBase64Url(size: Int): String =
         ByteArray(size).also(random::nextBytes).let(DeviceSignatureProtocol::base64Url)
 
     companion object {
+        private val refreshMutex = Mutex()
         private const val ROUTE_PATH = "/v1/sessions/refresh"
         private const val STAGING_ORIGIN = NativeAuthClient.STAGING_ORIGIN
         private val JSON = "application/json; charset=utf-8".toMediaType()
