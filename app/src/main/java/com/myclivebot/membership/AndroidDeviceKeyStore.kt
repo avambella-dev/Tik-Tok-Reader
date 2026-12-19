@@ -52,8 +52,8 @@ class AndroidDeviceKeyStore(
         val publicKey = loadKeyStore().getCertificate(alias)?.publicKey as? ECPublicKey
             ?: throw IllegalStateException("Android Keystore public key is unavailable")
         return PublicJwk(
-            x = DeviceSignatureProtocol.base64Url(fixedWidthUnsigned(publicKey.w affineX)),
-            y = DeviceSignatureProtocol.base64Url(fixedWidthUnsigned(publicKey.w affineY)),
+            x = DeviceSignatureProtocol.base64Url(fixedWidthUnsigned(publicKey.w.affineX)),
+            y = DeviceSignatureProtocol.base64Url(fixedWidthUnsigned(publicKey.w.affineY)),
         )
     }
 
