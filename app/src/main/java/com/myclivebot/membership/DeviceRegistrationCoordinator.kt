@@ -1,0 +1,59 @@
+package com.myclivebot.membership
+
+/**
+ * Completes device enrollment without losing the only recoverable copy of a
+ * newly issued session. The pending request is cleared only after encrypted
+ * session credentials have been durably committed.
+ *
+ * This coordinator is deliberately UI- and MainActivity-independent.
+ */
+class DeviceRegistrationCoordinator(
+    private val registrationClient: DeviceRegistrationClient,
+    private val pendingStore: PendingRegistrationStore,
+    private val sessionStore: SessionTokenStore,
+) {
+    suspend fun registerAndPersist(
+        login: NativeAuthClient.FinalizedLogin,
+        label: String,
+        appVersion: String,
+    ): DeviceRegistrationClient.Result<SessionTokenStore.Credentials> {
+        // A previous call may have reached the server while its response was lost.
+        // Replay that exact request before attempting a new enrollment.
+        val pending = registrationClient.retryPending(pendingStore)
+        val registered = when (pending) {
+            is DeviceRegistrationClient.Result.Success -> pending.value
+            is DeviceRegistrationClient.Result.Failure -> return pending
+            null -> when (val fresh = registrationClient.register(
+                login = login,
+                label = label,
+                appVersion = appVersion,
+                pendingStore = pendingStore,
+            )) {
+                is DeviceRegistrationClient.Result.Success -> fresh.value
+                is DeviceRegistrationClient.Result.Failure -> return fresh
+            }
+        }
+
+        val credentials = SessionTokenStore.Credentials(
+            deviceId = registered.deviceId,
+            familyId = registered.familyId,
+            sessionId = registered.sessionId,
+            accessToken = registered.accessToken,
+            refreshToken = registered.refreshToken,
+            accessExpiresAt = registered.accessExpiresAt,
+            refreshIdleExpiresAt = registered.refreshIdleExpiresAt,
+            absoluteExpiresAt = registered.absoluteExpiresAt,
+        )
+        if (!sessionStore.save(credentials)) {
+            // Keep the encrypted pending request so a retry can recover the
+            // same server response instead of consuming another bootstrap.
+            return DeviceRegistrationClient.Result.Failure(
+                "SESSION_STORAGE_FAILED",
+                0,
+            )
+        }
+
+        pendingStore.clear()
+        return DeviceRegistrationClient.Result.Success(credentials)
+    }
+}
