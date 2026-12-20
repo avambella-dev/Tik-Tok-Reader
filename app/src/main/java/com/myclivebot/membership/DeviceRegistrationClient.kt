@@ -38,6 +38,7 @@ class DeviceRegistrationClient(
         login: NativeAuthClient.FinalizedLogin,
         label: String,
         appVersion: String,
+        pendingStore: PendingRegistrationStore,
     ): Result<RegisteredDevice> = withContext(Dispatchers.IO) {
         if (!label.matches(DEVICE_LABEL) || !appVersion.matches(APP_VERSION)) {
             return@withContext Result.Failure("INVALID_LOCAL_INPUT", 0)
@@ -84,28 +85,52 @@ class DeviceRegistrationClient(
                 .put("signature", signature)
                 .toString()
 
-            execute("/v1/devices/register/complete", registrationBody) { json ->
-                RegisteredDevice(
-                    deviceId = json.getString("deviceId"),
-                    familyId = json.getString("familyId"),
-                    sessionId = json.getString("sessionId"),
-                    accessToken = json.getString("accessToken"),
-                    refreshToken = json.getString("refreshToken"),
-                    accessExpiresAt = json.getLong("accessExpiresAt"),
-                    refreshIdleExpiresAt = json.getLong("refreshIdleExpiresAt"),
-                    absoluteExpiresAt = json.getLong("absoluteExpiresAt"),
-                ).also {
-                    require(it.deviceId.matches(UUID) && it.familyId.matches(UUID) &&
-                        it.sessionId.matches(UUID) && it.accessToken.matches(TOKEN) &&
-                        it.refreshToken.matches(TOKEN) && it.accessExpiresAt > now &&
-                        it.refreshIdleExpiresAt > it.accessExpiresAt &&
-                        it.absoluteExpiresAt >= it.refreshIdleExpiresAt)
-                }
+            if (!pendingStore.save(registrationBody)) {
+                return@withContext Result.Failure("PENDING_REGISTRATION_STORAGE_FAILED", 0)
             }
+            val result = execute("/v1/devices/register/complete", registrationBody) { json ->
+                parseRegisteredDevice(json, now)
+            }
+            if (result is Result.Success) pendingStore.clear()
+            result
         } catch (_: Exception) {
             Result.Failure("LOCAL_PROTOCOL_OR_KEY_ERROR", 0)
         }
     }
+
+    /**
+     * Replays the exact encrypted request after process death or a lost response.
+     * The backend idempotency cache is short-lived, so expired pending requests
+     * are discarded by PendingRegistrationStore rather than regenerated.
+     */
+    suspend fun retryPending(
+        pendingStore: PendingRegistrationStore,
+    ): Result<RegisteredDevice>? = withContext(Dispatchers.IO) {
+        val pending = pendingStore.read() ?: return@withContext null
+        val result = execute("/v1/devices/register/complete", pending.body) { json ->
+            parseRegisteredDevice(json, System.currentTimeMillis() / 1000)
+        }
+        if (result is Result.Success) pendingStore.clear()
+        result
+    }
+
+    private fun parseRegisteredDevice(json: JSONObject, now: Long): RegisteredDevice =
+        RegisteredDevice(
+            deviceId = json.getString("deviceId"),
+            familyId = json.getString("familyId"),
+            sessionId = json.getString("sessionId"),
+            accessToken = json.getString("accessToken"),
+            refreshToken = json.getString("refreshToken"),
+            accessExpiresAt = json.getLong("accessExpiresAt"),
+            refreshIdleExpiresAt = json.getLong("refreshIdleExpiresAt"),
+            absoluteExpiresAt = json.getLong("absoluteExpiresAt"),
+        ).also {
+            require(it.deviceId.matches(UUID) && it.familyId.matches(UUID) &&
+                it.sessionId.matches(UUID) && it.accessToken.matches(TOKEN) &&
+                it.refreshToken.matches(TOKEN) && it.accessExpiresAt > now &&
+                it.refreshIdleExpiresAt > it.accessExpiresAt &&
+                it.absoluteExpiresAt >= it.refreshIdleExpiresAt)
+        }
 
     private data class RegistrationChallenge(
         val challengeId: String,
