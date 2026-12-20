@@ -80,6 +80,10 @@ class PendingRegistrationStore(context: Context) {
     }
 
     @Synchronized
+    fun hasPendingRecord(): Boolean =
+        preferences.contains(KEY_IV) || preferences.contains(KEY_CIPHERTEXT)
+
+    @Synchronized
     fun clear() {
         preferences.edit().clear().commit()
     }
