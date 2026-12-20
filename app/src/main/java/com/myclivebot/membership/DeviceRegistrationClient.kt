@@ -91,7 +91,6 @@ class DeviceRegistrationClient(
             val result = execute("/v1/devices/register/complete", registrationBody) { json ->
                 parseRegisteredDevice(json, now)
             }
-            if (result is Result.Success) pendingStore.clear()
             result
         } catch (_: Exception) {
             Result.Failure("LOCAL_PROTOCOL_OR_KEY_ERROR", 0)
@@ -110,7 +109,6 @@ class DeviceRegistrationClient(
         val result = execute("/v1/devices/register/complete", pending.body) { json ->
             parseRegisteredDevice(json, System.currentTimeMillis() / 1000)
         }
-        if (result is Result.Success) pendingStore.clear()
         result
     }
 
