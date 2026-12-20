@@ -95,7 +95,11 @@ async function verify(jwk: PublicP256Jwk, signature: string, message: string): P
   } catch { return false; }
 }
 function assertBatch(results: Result[]): void {
-  if (!Array.isArray(results) || results.length !== 8 || results.some(r => r?.success === false)) {
+  // Every statement is a required part of the enrollment transaction.
+  // D1 can report success for a conditional statement that changed zero rows;
+  // accepting that would risk returning tokens without all linked records.
+  if (!Array.isArray(results) || results.length !== 8 ||
+      results.some(r => r?.success === false || r?.meta?.changes !== 1)) {
     throw new RegistrationError("REGISTRATION_FAILED");
   }
 }
