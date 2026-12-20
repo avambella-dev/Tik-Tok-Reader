@@ -108,7 +108,7 @@ async function hasCompleteRegistration(
   db: DeviceRegistrationDatabase,
   ids: {
     requestId: string; accountId: string; deviceId: string; keyThumbprint: string;
-    familyId: string; sessionId: string; challengeId: string; bootstrapId: string; now: number;
+    familyId: string; sessionId: string; challengeId: string; bootstrapId: string;
   },
 ): Promise<boolean> {
   const state = await db.prepare(
@@ -124,16 +124,16 @@ async function hasCompleteRegistration(
     "(SELECT COUNT(*) FROM auth_sessions s WHERE s.id=? AND s.account_id=? AND s.device_id=? " +
       "AND s.family_id=? AND s.revoked_at IS NULL) AS session_count," +
     "(SELECT COUNT(*) FROM device_challenges c WHERE c.id=? AND c.account_id=? AND c.purpose='REGISTER' " +
-      "AND c.consumed_at=? AND c.bootstrap_credential_id=?) AS challenge_count," +
-    "(SELECT COUNT(*) FROM native_bootstrap_credentials b WHERE b.id=? AND b.account_id=? AND b.consumed_at=?) AS bootstrap_count"
+      "AND c.consumed_at IS NOT NULL AND c.bootstrap_credential_id=?) AS challenge_count," +
+    "(SELECT COUNT(*) FROM native_bootstrap_credentials b WHERE b.id=? AND b.account_id=? AND b.consumed_at IS NOT NULL) AS bootstrap_count"
   ).bind(
     ids.requestId, ids.accountId, ids.deviceId, ids.familyId,
     ids.deviceId, ids.accountId, ids.keyThumbprint,
     ids.deviceId, ids.accountId, ids.keyThumbprint,
     ids.familyId, ids.accountId, ids.deviceId,
     ids.sessionId, ids.accountId, ids.deviceId, ids.familyId,
-    ids.challengeId, ids.accountId, ids.now, ids.bootstrapId,
-    ids.bootstrapId, ids.accountId, ids.now,
+    ids.challengeId, ids.accountId, ids.bootstrapId,
+    ids.bootstrapId, ids.accountId,
   ).first<{
     request_count: number; device_count: number; key_count: number; family_count: number;
     session_count: number; challenge_count: number; bootstrap_count: number;
@@ -219,9 +219,16 @@ export async function completeRegistration(
       throw new RegistrationError("CHALLENGE_NOT_AVAILABLE");
     }
     try {
-      return await decryptIdempotentResponse<RegistrationResult>(prior.response_ciphertext, encryptionKey, {
+      const recovered = await decryptIdempotentResponse<RegistrationResult>(prior.response_ciphertext, encryptionKey, {
         familyId: prior.family_id, rotationRequestId: prior.id, requestDigest, expiresAt: prior.expires_at,
       });
+      const complete = await hasCompleteRegistration(db, {
+        requestId: prior.id, accountId: binding.account_id, deviceId: recovered.deviceId,
+        keyThumbprint, familyId: recovered.familyId, sessionId: recovered.sessionId,
+        challengeId: input.challengeId, bootstrapId: binding.bootstrap_credential_id,
+      });
+      if (!complete) throw new RegistrationError("REGISTRATION_FAILED");
+      return recovered;
     } catch { throw new RegistrationError("REGISTRATION_FAILED"); }
   }
   if (binding.bootstrap_consumed_at !== null || binding.bootstrap_expires_at <= now) {
@@ -320,7 +327,7 @@ export async function completeRegistration(
         const complete = await hasCompleteRegistration(db, {
           requestId: raced.id, accountId: binding.account_id, deviceId: recovered.deviceId,
           keyThumbprint, familyId: recovered.familyId, sessionId: recovered.sessionId,
-          challengeId: input.challengeId, bootstrapId: binding.bootstrap_credential_id, now,
+          challengeId: input.challengeId, bootstrapId: binding.bootstrap_credential_id,
         });
         if (!complete) throw new RegistrationError("REGISTRATION_FAILED");
         return recovered;
