@@ -340,7 +340,7 @@ export async function completeRegistration(
   }
   const committed = await hasCompleteRegistration(db, {
     requestId, accountId: binding.account_id, deviceId, keyThumbprint, familyId, sessionId,
-    challengeId: input.challengeId, bootstrapId: binding.bootstrap_credential_id, now,
+    challengeId: input.challengeId, bootstrapId: binding.bootstrap_credential_id,
   });
   if (!committed) throw new RegistrationError("REGISTRATION_FAILED");
   return response;
