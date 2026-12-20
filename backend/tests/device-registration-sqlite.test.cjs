@@ -223,6 +223,43 @@ test("database failure rolls back bootstrap/challenge consumption and all device
   assert.equal(db.sqlite.prepare("SELECT consumed_at FROM device_challenges WHERE id=?").get(state.challenge.challengeId).consumed_at, null);
 });
 
+test("zero-row auth session insert aborts the entire registration batch", async t => {
+  const db = createDb(); t.after(() => db.close());
+  const state = await setup(db, "zero-row");
+  const originalBatch = db.batch.bind(db);
+  db.batch = async statements => {
+    db.sqlite.exec("BEGIN IMMEDIATE");
+    try {
+      const results = statements.map((item, index) => {
+        // Simulate a conditional D1 statement succeeding with zero affected rows.
+        if (index === 6) return { success: true, meta: { changes: 0 } };
+        const result = db.sqlite.prepare(item._sql).run(...item._values());
+        return { success: true, meta: { changes: Number(result.changes) } };
+      });
+      db.sqlite.exec("COMMIT");
+      return results;
+    } catch (error) {
+      db.sqlite.exec("ROLLBACK");
+      throw error;
+    }
+  };
+
+  await assert.rejects(
+    completeRegistration(db, ENCRYPTION_KEY, state.input, NOW + 3),
+    error => error instanceof RegistrationError && error.code === "REGISTRATION_FAILED",
+  );
+  assert.equal(count(db, "devices", state.accountId), 0);
+  assert.equal(count(db, "device_key_history"), 0);
+  assert.equal(count(db, "session_families"), 0);
+  assert.equal(count(db, "auth_sessions"), 0);
+  assert.equal(count(db, "device_registration_requests", state.accountId), 0);
+  assert.equal(db.sqlite.prepare("SELECT consumed_at FROM native_bootstrap_credentials WHERE id=?")
+    .get(state.bootstrapId).consumed_at, null);
+  assert.equal(db.sqlite.prepare("SELECT consumed_at FROM device_challenges WHERE id=?")
+    .get(state.challenge.challengeId).consumed_at, null);
+  db.batch = originalBatch;
+});
+
 test("completed registration fails closed if response ciphertext is modified", async t => {
   const db = createDb(); t.after(() => db.close());
   const state = await setup(db, "seven");
