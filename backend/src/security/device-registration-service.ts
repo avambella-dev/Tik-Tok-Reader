@@ -104,6 +104,45 @@ function assertBatch(results: Result[]): void {
   }
 }
 
+async function hasCompleteRegistration(
+  db: DeviceRegistrationDatabase,
+  ids: {
+    requestId: string; accountId: string; deviceId: string; keyThumbprint: string;
+    familyId: string; sessionId: string; challengeId: string; bootstrapId: string; now: number;
+  },
+): Promise<boolean> {
+  const state = await db.prepare(
+    "SELECT " +
+    "(SELECT COUNT(*) FROM device_registration_requests r WHERE r.id=? AND r.account_id=? " +
+      "AND r.status='COMPLETED' AND r.device_id=? AND r.family_id=? AND r.response_ciphertext IS NOT NULL) AS request_count," +
+    "(SELECT COUNT(*) FROM devices d WHERE d.id=? AND d.account_id=? AND d.status='ACTIVE' " +
+      "AND d.revoked_at IS NULL AND d.key_thumbprint=?) AS device_count," +
+    "(SELECT COUNT(*) FROM device_key_history k JOIN devices d ON d.id=k.device_id " +
+      "WHERE d.id=? AND d.account_id=? AND k.status='ACTIVE' AND k.key_thumbprint=?) AS key_count," +
+    "(SELECT COUNT(*) FROM session_families f WHERE f.id=? AND f.account_id=? AND f.device_id=? " +
+      "AND f.revoked_at IS NULL) AS family_count," +
+    "(SELECT COUNT(*) FROM auth_sessions s WHERE s.id=? AND s.account_id=? AND s.device_id=? " +
+      "AND s.family_id=? AND s.revoked_at IS NULL) AS session_count," +
+    "(SELECT COUNT(*) FROM device_challenges c WHERE c.id=? AND c.account_id=? AND c.purpose='REGISTER' " +
+      "AND c.consumed_at=? AND c.bootstrap_credential_id=?) AS challenge_count," +
+    "(SELECT COUNT(*) FROM native_bootstrap_credentials b WHERE b.id=? AND b.account_id=? AND b.consumed_at=?) AS bootstrap_count"
+  ).bind(
+    ids.requestId, ids.accountId, ids.deviceId, ids.familyId,
+    ids.deviceId, ids.accountId, ids.keyThumbprint,
+    ids.deviceId, ids.accountId, ids.keyThumbprint,
+    ids.familyId, ids.accountId, ids.deviceId,
+    ids.sessionId, ids.accountId, ids.deviceId, ids.familyId,
+    ids.challengeId, ids.accountId, ids.now, ids.bootstrapId,
+    ids.bootstrapId, ids.accountId, ids.now,
+  ).first<{
+    request_count: number; device_count: number; key_count: number; family_count: number;
+    session_count: number; challenge_count: number; bootstrap_count: number;
+  }>();
+  return !!state && state.request_count === 1 && state.device_count === 1 &&
+    state.key_count === 1 && state.family_count === 1 && state.session_count === 1 &&
+    state.challenge_count === 1 && state.bootstrap_count === 1;
+}
+
 export async function createRegistrationChallenge(
   db: DeviceRegistrationDatabase, bootstrap: string, now = Math.floor(Date.now() / 1000),
 ): Promise<RegistrationChallenge> {
@@ -275,9 +314,16 @@ export async function completeRegistration(
     if (raced && raced.request_digest !== requestDigest) throw new RegistrationError("IDEMPOTENCY_CONFLICT");
     if (raced?.status === "COMPLETED" && raced.response_ciphertext && raced.family_id && raced.expires_at > now) {
       try {
-        return await decryptIdempotentResponse<RegistrationResult>(raced.response_ciphertext, encryptionKey, {
+        const recovered = await decryptIdempotentResponse<RegistrationResult>(raced.response_ciphertext, encryptionKey, {
           familyId: raced.family_id, rotationRequestId: raced.id, requestDigest, expiresAt: raced.expires_at,
         });
+        const complete = await hasCompleteRegistration(db, {
+          requestId: raced.id, accountId: binding.account_id, deviceId: recovered.deviceId,
+          keyThumbprint, familyId: recovered.familyId, sessionId: recovered.sessionId,
+          challengeId: input.challengeId, bootstrapId: binding.bootstrap_credential_id, now,
+        });
+        if (!complete) throw new RegistrationError("REGISTRATION_FAILED");
+        return recovered;
       } catch { throw new RegistrationError("REGISTRATION_FAILED"); }
     }
     const count = await db.prepare("SELECT COUNT(*) AS n FROM devices WHERE account_id=? AND status='ACTIVE' AND revoked_at IS NULL")
@@ -285,9 +331,10 @@ export async function completeRegistration(
     if ((count?.n ?? 0) >= 2) throw new RegistrationError("DEVICE_LIMIT_REACHED");
     throw new RegistrationError("REGISTRATION_FAILED");
   }
-  const committed = await db.prepare("SELECT id FROM device_registration_requests WHERE id=? AND status='COMPLETED' " +
-    "AND device_id=? AND family_id=? AND response_ciphertext IS NOT NULL")
-    .bind(requestId, deviceId, familyId).first<{ id: string }>();
+  const committed = await hasCompleteRegistration(db, {
+    requestId, accountId: binding.account_id, deviceId, keyThumbprint, familyId, sessionId,
+    challengeId: input.challengeId, bootstrapId: binding.bootstrap_credential_id, now,
+  });
   if (!committed) throw new RegistrationError("REGISTRATION_FAILED");
   return response;
 }
