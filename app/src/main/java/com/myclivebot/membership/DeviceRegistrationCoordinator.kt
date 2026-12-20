@@ -19,7 +19,14 @@ class DeviceRegistrationCoordinator(
     ): DeviceRegistrationClient.Result<SessionTokenStore.Credentials> {
         // A previous call may have reached the server while its response was lost.
         // Replay that exact request before attempting a new enrollment.
+        val hadPendingRecord = pendingStore.hasPendingRecord()
         val pending = registrationClient.retryPending(pendingStore)
+        if (hadPendingRecord && pending == null) {
+            return DeviceRegistrationClient.Result.Failure(
+                "PENDING_REGISTRATION_EXPIRED_OR_UNAVAILABLE",
+                0,
+            )
+        }
         val registered = when (pending) {
             is DeviceRegistrationClient.Result.Success -> pending.value
             is DeviceRegistrationClient.Result.Failure -> return pending
