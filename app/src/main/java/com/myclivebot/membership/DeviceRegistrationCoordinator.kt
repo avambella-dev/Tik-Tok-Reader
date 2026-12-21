@@ -20,6 +20,32 @@ class DeviceRegistrationCoordinator(
         // A previous call may have reached the server while its response was lost.
         // Replay that exact request before attempting a new enrollment.
         val hadPendingRecord = pendingStore.hasPendingRecord()
+        if (hadPendingRecord) {
+            val savedRequest = pendingStore.read()
+                ?: return DeviceRegistrationClient.Result.Failure(
+                    "PENDING_REGISTRATION_EXPIRED_OR_UNAVAILABLE",
+                    0,
+                )
+            // Never attach a previous account's recovered session to a new login.
+            // The exact bootstrap credential is part of the encrypted request and
+            // is compared before any replay or session persistence.
+            val pendingBootstrap = runCatching {
+                org.json.JSONObject(savedRequest.body).getString("bootstrapCredential")
+            }.getOrNull()
+            if (pendingBootstrap == null) {
+                pendingStore.clear()
+                return DeviceRegistrationClient.Result.Failure(
+                    "PENDING_REGISTRATION_EXPIRED_OR_UNAVAILABLE",
+                    0,
+                )
+            }
+            if (pendingBootstrap != login.bootstrapCredential) {
+                return DeviceRegistrationClient.Result.Failure(
+                    "PENDING_REGISTRATION_ACCOUNT_MISMATCH",
+                    0,
+                )
+            }
+        }
         val pending = registrationClient.retryPending(pendingStore)
         if (hadPendingRecord && pending == null) {
             return DeviceRegistrationClient.Result.Failure(
