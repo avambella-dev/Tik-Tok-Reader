@@ -29,21 +29,23 @@ class DeviceRegistrationCoordinator(
             // Never attach a previous account's recovered session to a new login.
             // The exact bootstrap credential is part of the encrypted request and
             // is compared before any replay or session persistence.
-            val pendingBootstrap = runCatching {
-                org.json.JSONObject(savedRequest.body).getString("bootstrapCredential")
-            }.getOrNull()
-            if (pendingBootstrap == null) {
-                pendingStore.clear()
-                return DeviceRegistrationClient.Result.Failure(
-                    "PENDING_REGISTRATION_EXPIRED_OR_UNAVAILABLE",
-                    0,
-                )
-            }
-            if (pendingBootstrap != login.bootstrapCredential) {
-                return DeviceRegistrationClient.Result.Failure(
-                    "PENDING_REGISTRATION_ACCOUNT_MISMATCH",
-                    0,
-                )
+            when (classifyPendingRegistrationAccount(
+                savedRequest.body,
+                login.bootstrapCredential,
+            )) {
+                PendingRegistrationAccountCheck.MATCH -> Unit
+                PendingRegistrationAccountCheck.MALFORMED -> {
+                    pendingStore.clear()
+                    return DeviceRegistrationClient.Result.Failure(
+                        "PENDING_REGISTRATION_EXPIRED_OR_UNAVAILABLE",
+                        0,
+                    )
+                }
+                PendingRegistrationAccountCheck.MISMATCH ->
+                    return DeviceRegistrationClient.Result.Failure(
+                        "PENDING_REGISTRATION_ACCOUNT_MISMATCH",
+                        0,
+                    )
             }
         }
         val pending = registrationClient.retryPending(pendingStore)
@@ -88,5 +90,28 @@ class DeviceRegistrationCoordinator(
 
         pendingStore.clear()
         return DeviceRegistrationClient.Result.Success(credentials)
+    }
+}
+
+
+internal enum class PendingRegistrationAccountCheck {
+    MATCH,
+    MISMATCH,
+    MALFORMED,
+}
+
+/** Pure account-binding check, kept separate so the safety boundary is unit-testable. */
+internal fun classifyPendingRegistrationAccount(
+    encryptedRequestBody: String,
+    currentBootstrapCredential: String,
+): PendingRegistrationAccountCheck {
+    val pendingBootstrap = runCatching {
+        org.json.JSONObject(encryptedRequestBody).getString("bootstrapCredential")
+    }.getOrNull() ?: return PendingRegistrationAccountCheck.MALFORMED
+
+    return if (pendingBootstrap == currentBootstrapCredential) {
+        PendingRegistrationAccountCheck.MATCH
+    } else {
+        PendingRegistrationAccountCheck.MISMATCH
     }
 }
