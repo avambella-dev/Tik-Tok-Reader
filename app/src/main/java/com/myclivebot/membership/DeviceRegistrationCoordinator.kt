@@ -94,6 +94,9 @@ class DeviceRegistrationCoordinator(
 }
 
 
+private val BOOTSTRAP_FIELD = Regex("\\\"bootstrapCredential\\\"\\s*:\\s*\\\"([A-Za-z0-9_-]{43})\\\"")
+private val BOOTSTRAP_CREDENTIAL = Regex("^[A-Za-z0-9_-]{43}$")
+
 internal enum class PendingRegistrationAccountCheck {
     MATCH,
     MISMATCH,
@@ -105,9 +108,14 @@ internal fun classifyPendingRegistrationAccount(
     encryptedRequestBody: String,
     currentBootstrapCredential: String,
 ): PendingRegistrationAccountCheck {
-    val pendingBootstrap = runCatching {
-        org.json.JSONObject(encryptedRequestBody).getString("bootstrapCredential")
-    }.getOrNull() ?: return PendingRegistrationAccountCheck.MALFORMED
+    // The request body is generated locally and encrypted before storage.
+    // Avoid android.jar org.json stubs so this security check is JVM-testable.
+    val matches = BOOTSTRAP_FIELD.findAll(encryptedRequestBody).toList()
+    if (matches.size != 1) return PendingRegistrationAccountCheck.MALFORMED
+    val pendingBootstrap = matches.single().groupValues[1]
+    if (!pendingBootstrap.matches(BOOTSTRAP_CREDENTIAL)) {
+        return PendingRegistrationAccountCheck.MALFORMED
+    }
 
     return if (pendingBootstrap == currentBootstrapCredential) {
         PendingRegistrationAccountCheck.MATCH
