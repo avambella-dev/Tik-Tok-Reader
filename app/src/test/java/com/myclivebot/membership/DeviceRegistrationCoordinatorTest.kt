@@ -1,6 +1,5 @@
 package com.myclivebot.membership
 
-import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -8,10 +7,7 @@ class DeviceRegistrationCoordinatorTest {
     @Test
     fun pendingRequestForSameAccountCanBeRetried() {
         val credential = "A".repeat(43)
-        val body = JSONObject()
-            .put("bootstrapCredential", credential)
-            .put("idempotencyKey", "same-request-key")
-            .toString()
+        val body = """{"bootstrapCredential":"$credential","idempotencyKey":"same-request-key"}"""
 
         assertEquals(
             PendingRegistrationAccountCheck.MATCH,
@@ -23,10 +19,7 @@ class DeviceRegistrationCoordinatorTest {
     fun pendingRequestForDifferentAccountIsRejected() {
         val previousAccountCredential = "A".repeat(43)
         val currentAccountCredential = "B".repeat(43)
-        val body = JSONObject()
-            .put("bootstrapCredential", previousAccountCredential)
-            .put("idempotencyKey", "same-request-key")
-            .toString()
+        val body = """{"bootstrapCredential":"$previousAccountCredential","idempotencyKey":"same-request-key"}"""
 
         assertEquals(
             PendingRegistrationAccountCheck.MISMATCH,
@@ -36,16 +29,31 @@ class DeviceRegistrationCoordinatorTest {
 
     @Test
     fun malformedPendingRequestIsNotTreatedAsSameAccount() {
+        val credential = "A".repeat(43)
         assertEquals(
             PendingRegistrationAccountCheck.MALFORMED,
             classifyPendingRegistrationAccount(
                 """{"idempotencyKey":"missing-bootstrap"}""",
-                "A".repeat(43),
+                credential,
             ),
         )
         assertEquals(
             PendingRegistrationAccountCheck.MALFORMED,
-            classifyPendingRegistrationAccount("not-json", "A".repeat(43)),
+            classifyPendingRegistrationAccount("not-json", credential),
+        )
+        assertEquals(
+            PendingRegistrationAccountCheck.MALFORMED,
+            classifyPendingRegistrationAccount(
+                """{"bootstrapCredential":"$credential","bootstrapCredential":"$credential"}""",
+                credential,
+            ),
+        )
+        assertEquals(
+            PendingRegistrationAccountCheck.MALFORMED,
+            classifyPendingRegistrationAccount(
+                """{"bootstrapCredential":"short"}""",
+                credential,
+            ),
         )
     }
 }
