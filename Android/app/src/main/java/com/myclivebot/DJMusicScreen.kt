@@ -522,111 +522,24 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
             }
         }
 
-        Surface(color = Color.Transparent, shape = RoundedCornerShape(0.dp), shadowElevation = 0.dp, border = BorderStroke(0.dp, Color.Transparent)) {
-            Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = Color(0xFF0F0F0F),
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, Color(0xFF222222))
+        ) {
+            Column(Modifier.fillMaxWidth().padding(0.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(stringResource(R.string.dj_in_studio), color = palette.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
-                        Text(stringResource(R.string.dj_current_playback), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        Text("Reproduciendo", color = Color(0xFF8E8E93), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Reproducción actual", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     }
-                    Surface(color = palette.primary.copy(alpha = .12f), shape = RoundedCornerShape(50), border = BorderStroke(1.dp, palette.glassBorder)) {
-                        Text(if (playerPlaying) "EN VIVO" else "EN ESPERA", color = palette.secondary, modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp), style = MaterialTheme.typography.labelSmall)
-                    }
-                }
-                val current = state.currentTrack
-                if (current == null) {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        color = Color.Transparent,
-                        shape = RoundedCornerShape(0.dp),
-                        border = BorderStroke(0.dp, Color.Transparent)
-                    ) {
-                        Column(Modifier.fillMaxWidth().padding(vertical = 24.dp, horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Default.PlayCircle, contentDescription = null, tint = palette.secondary.copy(alpha = .8f), modifier = Modifier.size(38.dp))
-                            Text(stringResource(R.string.dj_silent_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            Text(stringResource(R.string.dj_silent_desc), color = palette.muted, style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                } else {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        AsyncImage(
-                            model = current.thumbnailUrl.ifBlank { "https://i.ytimg.com/vi/${current.videoId}/hqdefault.jpg" },
-                            contentDescription = stringResource(R.string.dj_cover_art, current.title),
-                            modifier = Modifier.size(92.dp, 64.dp).clip(RoundedCornerShape(17.dp)).border(1.dp, palette.glassBorder, RoundedCornerShape(17.dp))
-                        )
-                        Column(Modifier.weight(1f).padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text(stringResource(R.string.dj_playing_now), color = palette.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                            Text(current.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, fontWeight = FontWeight.Bold)
-                            Text(stringResource(R.string.dj_added_by, current.requestedBy), color = palette.muted, style = MaterialTheme.typography.bodySmall)
-                        }
-                        IconButton(onClick = { DjMusicController.skip() }) {
-                            Icon(Icons.Default.SkipNext, contentDescription = stringResource(R.string.dj_next_song), tint = palette.secondary)
-                        }
+                    Surface(color = Color(0xFF1C1C1C), shape = RoundedCornerShape(50), border = BorderStroke(1.dp, Color(0xFF333333))) {
+                        Text(if (playerPlaying) "Reproduciendo" else "En pausa", color = Color(0xFF8E8E93), modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp), style = MaterialTheme.typography.labelSmall)
                     }
                 }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = {
-                        val nextMuted = !state.muted
-                        DjMusicController.setMuted(nextMuted)
-                        playerView?.evaluateJavascript("setMuted($nextMuted)", null)
-                    }) {
-                        Icon(
-                            if (state.muted) Icons.Default.VolumeOff else Icons.Default.VolumeUp,
-                            contentDescription = if (state.muted) "Activar sonido" else "Silenciar",
-                            tint = palette.secondary
-                        )
-                    }
-                    Slider(
-                        value = state.volume.toFloat(),
-                        onValueChange = {
-                            DjMusicController.setVolume(it.toInt())
-                            playerView?.evaluateJavascript("setVolume(${it.toInt()})", null)
-                        },
-                        valueRange = 0f..100f,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text("${state.volume}%", color = palette.muted, style = MaterialTheme.typography.labelSmall)
-                }
-
-                Text(stringResource(R.string.dj_player_controls), color = palette.muted, style = MaterialTheme.typography.labelSmall)
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    FilledTonalButton(
-                        onClick = { playerView?.evaluateJavascript("seekBy(-10)", null) },
-                        enabled = current != null && playerReady,
-                        modifier = Modifier.size(width = 72.dp, height = 48.dp),
-                        contentPadding = PaddingValues(0.dp),
-                        shape = RoundedCornerShape(24.dp)
-                    ) { Text("−10 s", style = MaterialTheme.typography.labelLarge) }
-
-                    FilledIconButton(
-                        onClick = { playerView?.evaluateJavascript("playPause()", null) },
-                        enabled = current != null && playerReady,
-                        modifier = Modifier.size(64.dp),
-                        shape = RoundedCornerShape(32.dp)
-                    ) {
-                        Icon(
-                            if (playerPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                            contentDescription = if (playerPlaying) "Pausar" else "Reproducir",
-                            modifier = Modifier.size(34.dp)
-                        )
-                    }
-
-                    FilledTonalButton(
-                        onClick = { playerView?.evaluateJavascript("seekBy(10)", null) },
-                        enabled = current != null && playerReady,
-                        modifier = Modifier.size(width = 72.dp, height = 48.dp),
-                        contentPadding = PaddingValues(0.dp),
-                        shape = RoundedCornerShape(24.dp)
-                    ) { Text("+10 s", style = MaterialTheme.typography.labelLarge) }
-                }
-                Text(stringResource(R.string.dj_youtube_player), color = palette.muted, style = MaterialTheme.typography.labelSmall)
                 Box(
-                    modifier = Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(14.dp))
+                    modifier = Modifier.fillMaxWidth().height(200.dp).background(Color(0xFF161616)).clip(RoundedCornerShape(12.dp))
                 ) {
                     AndroidView(
                         modifier = Modifier.fillMaxSize(),
@@ -704,7 +617,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                                 view.loadUrl("about:blank")
                             } else {
                                 val muteJs = if (state.muted) "e.target.mute();" else "e.target.unMute();" 
-                                val html = "<!doctype html><html><head><meta name='referrer' content='strict-origin-when-cross-origin'></head><body style='margin:0;background:#000'><div id='player'></div><script src='https://www.youtube.com/iframe_api'></script><script>var player;function onYouTubeIframeAPIReady(){player=new YT.Player('player',{width:'100%',height:'220',videoId:'" + track.videoId + "',playerVars:{autoplay:1,playsinline:1,controls:1,rel:0,enablejsapi:1,origin:'https://com.myclivebot'},events:{onReady:function(e){e.target.setVolume(" + state.volume + ");" + muteJs + "TikLBotMusicPlayer.onPlayerReady();e.target.playVideo();},onStateChange:function(e){if(e.data===0)TikLBotMusicPlayer.onPlayerEnded();TikLBotMusicPlayer.onPlayerState(e.data);},onError:function(e){TikLBotMusicPlayer.onPlayerError(e.data);},onAutoplayBlocked:function(){TikLBotMusicPlayer.onAutoplayBlocked();}}});}function setVolume(v){if(player)player.setVolume(v);}function setMuted(v){if(player){if(v)player.mute();else player.unMute();}}function playPause(){if(player){if(player.getPlayerState()===1)player.pauseVideo();else{player.unMute();player.playVideo();}}}function seekBy(s){if(player)player.seekTo(Math.max(0,player.getCurrentTime()+s),true);}</script></body></html>"
+                                val html = "<!doctype html><html><head><meta name='referrer' content='strict-origin-when-cross-origin'></head><body style='margin:0;background:#000'><div id='player'></div><script src='https://www.youtube.com/iframe_api'></script><script>var player;function onYouTubeIframeAPIReady(){player=new YT.Player('player',{width:'100%',height:'200',videoId:'" + track.videoId + "',playerVars:{autoplay:1,playsinline:1,controls:1,rel:0,enablejsapi:1,origin:'https://com.myclivebot'},events:{onReady:function(e){e.target.setVolume(" + state.volume + ");" + muteJs + "TikLBotMusicPlayer.onPlayerReady();e.target.playVideo();},onStateChange:function(e){if(e.data===0)TikLBotMusicPlayer.onPlayerEnded();TikLBotMusicPlayer.onPlayerState(e.data);},onError:function(e){TikLBotMusicPlayer.onPlayerError(e.data);},onAutoplayBlocked:function(){TikLBotMusicPlayer.onAutoplayBlocked();}}});}function setVolume(v){if(player)player.setVolume(v);}function setMuted(v){if(player){if(v)player.mute();else player.unMute();}}function playPause(){if(player){if(player.getPlayerState()===1)player.pauseVideo();else{player.unMute();player.playVideo();}}}function seekBy(s){if(player)player.seekTo(Math.max(0,player.getCurrentTime()+s),true);}</script></body></html>"
                                 view.loadDataWithBaseURL("https://com.myclivebot/", html, "text/html", "UTF-8", null)
                             }
                         } else {
@@ -723,15 +636,109 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "Tik Tok Reader",
-                                color = Color.White,
-                                fontSize = 28.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = 1.2.sp
+                                text = "Reproductor oficial de YouTube",
+                                color = Color(0xFF8E8E93),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }
                 }
+                val current = state.currentTrack
+                if (current == null) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = Color.Transparent,
+                        shape = RoundedCornerShape(0.dp),
+                        border = BorderStroke(0.dp, Color.Transparent)
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(vertical = 24.dp, horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Default.PlayCircle, contentDescription = null, tint = palette.secondary.copy(alpha = .8f), modifier = Modifier.size(38.dp))
+                            Text(stringResource(R.string.dj_silent_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.dj_silent_desc), color = palette.muted, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                } else {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        AsyncImage(
+                            model = current.thumbnailUrl.ifBlank { "https://i.ytimg.com/vi/${current.videoId}/hqdefault.jpg" },
+                            contentDescription = stringResource(R.string.dj_cover_art, current.title),
+                            modifier = Modifier.size(92.dp, 64.dp).clip(RoundedCornerShape(17.dp)).border(1.dp, palette.glassBorder, RoundedCornerShape(17.dp))
+                        )
+                        Column(Modifier.weight(1f).padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text(stringResource(R.string.dj_playing_now), color = palette.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                            Text(current.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.dj_added_by, current.requestedBy), color = palette.muted, style = MaterialTheme.typography.bodySmall)
+                        }
+                        IconButton(onClick = { DjMusicController.skip() }) {
+                            Icon(Icons.Default.SkipNext, contentDescription = stringResource(R.string.dj_next_song), tint = palette.secondary)
+                        }
+                    }
+                }
+
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = {
+                        val nextMuted = !state.muted
+                        DjMusicController.setMuted(nextMuted)
+                        playerView?.evaluateJavascript("setMuted($nextMuted)", null)
+                    }) {
+                        Icon(
+                            if (state.muted) Icons.Default.VolumeOff else Icons.Default.VolumeUp,
+                            contentDescription = if (state.muted) "Activar sonido" else "Silenciar",
+                            tint = palette.secondary
+                        )
+                    }
+                    Slider(
+                        value = state.volume.toFloat(),
+                        onValueChange = {
+                            DjMusicController.setVolume(it.toInt())
+                            playerView?.evaluateJavascript("setVolume(${it.toInt()})", null)
+                        },
+                        valueRange = 0f..100f,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text("${state.volume}%", color = palette.muted, style = MaterialTheme.typography.labelSmall)
+                }
+
+                Text("Controles", color = Color(0xFF8E8E93), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(start = 16.dp, top = 2.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    FilledTonalButton(
+                        onClick = { playerView?.evaluateJavascript("seekBy(-10)", null) },
+                        enabled = current != null && playerReady,
+                        modifier = Modifier.size(48.dp),
+                        contentPadding = PaddingValues(0.dp),
+                        shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.filledTonalButtonColors(containerColor = Color(0xFF0F0F0F), contentColor = Color.White, disabledContainerColor = Color(0xFF0F0F0F), disabledContentColor = Color(0xFF555555))
+                    ) { Text("−10 s", style = MaterialTheme.typography.labelSmall) }
+
+                    FilledIconButton(
+                        onClick = { playerView?.evaluateJavascript("playPause()", null) },
+                        enabled = current != null && playerReady,
+                        modifier = Modifier.size(56.dp),
+                        shape = RoundedCornerShape(50),
+                        colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.White, contentColor = Color.Black, disabledContainerColor = Color(0xFF333333), disabledContentColor = Color(0xFF777777))
+                    ) {
+                        Icon(
+                            if (playerPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            contentDescription = if (playerPlaying) "Pausar" else "Reproducir",
+                            modifier = Modifier.size(34.dp)
+                        )
+                    }
+
+                    FilledTonalButton(
+                        onClick = { playerView?.evaluateJavascript("seekBy(10)", null) },
+                        enabled = current != null && playerReady,
+                        modifier = Modifier.size(width = 72.dp, height = 48.dp),
+                        contentPadding = PaddingValues(0.dp),
+                        shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.filledTonalButtonColors(containerColor = Color(0xFF0F0F0F), contentColor = Color.White, disabledContainerColor = Color(0xFF0F0F0F), disabledContentColor = Color(0xFF555555))
+                    ) { Text("+10 s", style = MaterialTheme.typography.labelSmall) }
+                }
+
             }
         }
 
