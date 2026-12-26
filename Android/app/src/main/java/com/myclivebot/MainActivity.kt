@@ -59,6 +59,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -105,6 +106,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import java.io.File
 import org.json.JSONObject
 import org.json.JSONArray
@@ -261,17 +264,20 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        StartupTrace.mark("MainActivity.onCreate.begin")
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        StartupTrace.mark("MainActivity.onCreate.afterSuper")
         enableImmersiveFullscreen()
         // A cold launch clears old session history asynchronously in onStart.
         // The foreground LIVE service itself is never stopped or modified.
         clearHistoryOnFirstStart = savedInstanceState == null
         setContent {
             var showBrandSplash by remember { mutableStateOf(true) }
+            var homeReady by remember { mutableStateOf(false) }
             Box(Modifier.fillMaxSize()) {
-                if (!showBrandSplash) {
-                    BotApp(
+                BotApp(
+                    onHomeReady = { homeReady = true },
                     externalStatus = readerStatus.value,
                     liveComments = liveComments,
                     liveStats = panelStats.value,
@@ -408,16 +414,16 @@ class MainActivity : ComponentActivity() {
                                 }
                         }
                     }
-                    )
-                }
+                )
                 if (showBrandSplash) {
                     IntroAnimation(
-                        appLista = true,
+                        appLista = homeReady,
                         onTerminado = { showBrandSplash = false }
                     )
                 }
             }
         }
+        StartupTrace.mark("MainActivity.setContent.submitted")
     }
 
     override fun onResume() {
@@ -530,6 +536,7 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 private fun BotApp(
+    onHomeReady: () -> Unit,
     externalStatus: String,
     liveComments: SnapshotStateList<LiveCommentUi>,
     liveStats: LiveSessionStatsSnapshot,
@@ -546,6 +553,12 @@ private fun BotApp(
     onDeleteVoice: (String, (String?) -> Unit) -> Unit
 ) {
     val context = LocalContext.current
+    val backgroundScope = rememberCoroutineScope()
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        StartupTrace.mark("Home.firstFrame")
+        onHomeReady()
+    }
     val prefs = remember { context.getSharedPreferences("tiklbot_preferences", Context.MODE_PRIVATE) }
     var showInitialSetup by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -588,13 +601,17 @@ private fun BotApp(
     var profileMenuExpanded by remember { mutableStateOf(false) }
     var connectionsMenuExpanded by remember { mutableStateOf(false) }
     val recentLiveStatuses = remember { mutableStateMapOf<String, Boolean?>() }
+    val profileLookupSemaphore = remember { Semaphore(2) }
     val normalizedProfileUsername = username.trim().removePrefix("@").substringBefore("/").trim()
     val cachedProfileAvatar = recentAvatarUrls[normalizedProfileUsername]
     val selectedProfileAvatar = recentAvatarUrls[selectedProfileUsername]
     val selectedProfileLive = recentLiveStatuses[selectedProfileUsername]
     LaunchedEffect(selectedProfileUsername) {
         prefs.edit().putString("selected_profile", selectedProfileUsername).apply()
-        if (selectedProfileUsername.isNotBlank()) recentLiveStatuses[selectedProfileUsername] = TikTokProfileLookup.fetchLiveStatus(selectedProfileUsername)
+        if (selectedProfileUsername.isNotBlank()) {
+            val live = profileLookupSemaphore.withPermit { TikTokProfileLookup.fetchLiveStatus(selectedProfileUsername) }
+            recentLiveStatuses[selectedProfileUsername] = live
+        }
     }
     LaunchedEffect(normalizedProfileUsername, profileSearchNonce) {
         profileAvatarUrl = cachedProfileAvatar
@@ -605,8 +622,14 @@ private fun BotApp(
         } else {
             profileLookupBusy = true
             delay(450)
-            launch { profileIsLive = TikTokProfileLookup.fetchLiveStatus(normalizedProfileUsername) }
-            val fetchedAvatar = TikTokProfileLookup.fetchAvatarUrl(normalizedProfileUsername)
+            launch {
+                profileIsLive = profileLookupSemaphore.withPermit {
+                    TikTokProfileLookup.fetchLiveStatus(normalizedProfileUsername)
+                }
+            }
+            val fetchedAvatar = profileLookupSemaphore.withPermit {
+                TikTokProfileLookup.fetchAvatarUrl(normalizedProfileUsername)
+            }
             if (!fetchedAvatar.isNullOrBlank()) {
                 profileAvatarUrl = fetchedAvatar
                 prefs.edit().putString("profile_avatar_cache_$normalizedProfileUsername", fetchedAvatar).apply()
@@ -621,12 +644,17 @@ private fun BotApp(
             profileLookupBusy = false
         }
     }
-    LaunchedEffect(recentUsernames) {
+    LaunchedEffect(recentUsernames, selectedProfileUsername) {
         recentUsernames.forEach { recent ->
+            if (recent.equals(selectedProfileUsername, ignoreCase = true)) return@forEach
             launch {
-                recentLiveStatuses[recent] = TikTokProfileLookup.fetchLiveStatus(recent)
+                recentLiveStatuses[recent] = profileLookupSemaphore.withPermit {
+                    TikTokProfileLookup.fetchLiveStatus(recent)
+                }
                 if (recentAvatarUrls[recent].isNullOrBlank()) {
-                    val avatar = TikTokProfileLookup.fetchAvatarUrl(recent)
+                    val avatar = profileLookupSemaphore.withPermit {
+                        TikTokProfileLookup.fetchAvatarUrl(recent)
+                    }
                     if (!avatar.isNullOrBlank()) {
                         recentAvatarUrls = recentAvatarUrls + (recent to avatar)
                         prefs.edit().putStringSet("recent_user_avatars", recentAvatarUrls.map { (name, url) -> "$name\t$url" }.toSet()).apply()
@@ -651,7 +679,11 @@ private fun BotApp(
     }
     fun removeRecentProfile(cleanUsername: String) {
         recentUsernames = recentUsernames.filterNot { it.equals(cleanUsername, true) }
-        recentAvatarUrls[cleanUsername]?.let { context.imageLoader.diskCache?.remove(it) }
+        recentAvatarUrls[cleanUsername]?.let { avatar ->
+            backgroundScope.launch(Dispatchers.IO) {
+                context.imageLoader.diskCache?.remove(avatar)
+            }
+        }
         recentAvatarUrls = recentAvatarUrls.filterKeys { !it.equals(cleanUsername, true) }
         recentLiveStatuses.remove(cleanUsername)
         val nextSelected = if (selectedProfileUsername.equals(cleanUsername, true)) recentUsernames.firstOrNull().orEmpty() else selectedProfileUsername
@@ -710,7 +742,12 @@ private fun BotApp(
     var tikTokVoiceId by remember { mutableStateOf(prefs.getString("tiktok_voice_id", TikTokTtsVoiceCatalog.DEFAULT_VOICE_ID) ?: TikTokTtsVoiceCatalog.DEFAULT_VOICE_ID) }
     var apiVoiceMenuExpanded by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Detenido") }
-    var voiceInstalled by remember(voiceId) { mutableStateOf(PiperSpeechEngine.isVoiceInstalled(context, voiceId)) }
+    var voiceInstalled by remember(voiceId) { mutableStateOf(false) }
+    LaunchedEffect(voiceId) {
+        voiceInstalled = withContext(Dispatchers.IO) {
+            PiperSpeechEngine.isVoiceInstalled(context, voiceId)
+        }
+    }
     val selectedProviderReady = speechProvider != "piper" || voiceInstalled
     var downloading by remember { mutableStateOf(false) }
     var voiceError by remember { mutableStateOf("") }
