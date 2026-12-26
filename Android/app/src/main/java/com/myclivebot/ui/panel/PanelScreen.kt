@@ -1,240 +1,223 @@
 package com.myclivebot.ui.panel
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.VolumeMute
-import androidx.compose.material.icons.filled.VolumeOff
-import androidx.compose.material.icons.filled.VolumeUp
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.sp
 import com.myclivebot.LiveHistoryRecord
-import com.myclivebot.R
 import com.myclivebot.core.LiveSessionStatsSnapshot
-import com.myclivebot.core.ReaderSettings
-import com.myclivebot.LocalAppThemeColors
-import com.myclivebot.ui.components.GlassCard
+import com.myclivebot.ui.home.LiveCommentUi
 
 @Composable
 fun PanelScreen(
+    liveComments: List<LiveCommentUi>,
     liveStats: LiveSessionStatsSnapshot,
     liveHistory: List<LiveHistoryRecord>,
-    showPanelHistory: Boolean,
-    onPanelHistoryChange: (Boolean) -> Unit,
-    volume: Float,
-    onVolumeChange: (Float) -> Unit,
-    speed: Float,
-    onSpeedChange: (Float) -> Unit,
     voiceMuted: Boolean,
     onToggleMuted: () -> Unit,
-    selectedProviderReady: Boolean,
-    downloading: Boolean,
-    buildReaderSettings: () -> ReaderSettings,
-    onTestVoice: (ReaderSettings) -> Unit,
+    onOpenVoiceSheet: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val appTheme = LocalAppThemeColors.current
+    var selectedTab by remember { mutableStateOf("Chat") }
+    val border = Color(0xFF222222)
+    val card = Color(0xFF0F0F0F)
+    val secondary = Color(0xFF8E8E93)
+
     Column(
-                            modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+        modifier.fillMaxSize()
+            .background(Color.Black)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Surface(
+                onClick = onToggleMuted,
+                modifier = Modifier.weight(1f).height(44.dp),
+                shape = RoundedCornerShape(12.dp),
+                color = card,
+                border = androidx.compose.foundation.BorderStroke(1.dp, border)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        if (voiceMuted) "Activar voz" else "Silenciar",
+                        color = Color.White,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+            Surface(
+                onClick = onOpenVoiceSheet,
+                modifier = Modifier.weight(1f).height(44.dp),
+                shape = RoundedCornerShape(12.dp),
+                color = card,
+                border = androidx.compose.foundation.BorderStroke(1.dp, border)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                    Text("Voz", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Actividad", color = secondary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                color = card,
+                border = androidx.compose.foundation.BorderStroke(1.dp, border)
+            ) {
+                Row(Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf("Chat", "Donadores", "Likes", "Historial").forEach { tab ->
+                        val selected = selectedTab == tab
+                        Surface(
+                            onClick = { selectedTab = tab },
+                            modifier = Modifier.weight(1f).height(36.dp),
+                            shape = RoundedCornerShape(9.dp),
+                            color = if (selected) Color.White else Color.Transparent
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Icon(Icons.Default.Tune, contentDescription = null, tint = appTheme.secondary, modifier = Modifier.size(24.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(stringResource(R.string.settings_panel_title), color = appTheme.secondary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                                    Text(stringResource(R.string.settings_panel_desc), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                                }
-                            }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                FilterChip(
-                                    selected = !showPanelHistory,
-                                    onClick = { onPanelHistoryChange(false) },
-                                    label = { Text("En vivo") },
-                                    leadingIcon = { Icon(Icons.Default.GraphicEq, null) }
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    tab,
+                                    color = if (selected) Color.Black else secondary,
+                                    fontSize = 13.sp,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                    maxLines = 1
                                 )
-                                FilterChip(
-                                    selected = showPanelHistory,
-                                    onClick = { onPanelHistoryChange(true) },
-                                    label = { Text("Historial") },
-                                    leadingIcon = { Icon(Icons.Default.History, null) }
-                                )
-                            }
-                            if (showPanelHistory) {
-                                if (liveHistory.isEmpty()) {
-                                    GlassCard {
-                                        Column(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            Icon(Icons.Default.History, null, tint = appTheme.secondary, modifier = Modifier.size(34.dp))
-                                            Text("Todavía no hay transmisiones guardadas", fontWeight = FontWeight.SemiBold)
-                                            Text("Cuando detengas un LIVE, sus estadísticas aparecerán aquí.", color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
-                                        }
-                                    }
-                                } else {
-                                    liveHistory.forEach { session ->
-                                        GlassCard {
-                                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-                                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                                        Text("@${session.username.ifBlank { "LIVE" }}", fontWeight = FontWeight.Bold, color = appTheme.secondary)
-                                                        Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(session.startedAt)), color = appTheme.muted, style = MaterialTheme.typography.labelSmall)
-                                                    }
-                                                    Text("FINALIZADO", color = appTheme.muted, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                                                }
-                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                                    Column { Text("Comentarios", color = appTheme.muted, style = MaterialTheme.typography.labelSmall); Text(String.format(java.util.Locale.US, "%,d", session.commentsReceived), fontWeight = FontWeight.Bold) }
-                                                    Column { Text("Seguidores", color = appTheme.muted, style = MaterialTheme.typography.labelSmall); Text(String.format(java.util.Locale.US, "%,d", session.newFollowers), fontWeight = FontWeight.Bold) }
-                                                    Column { Text("Compartidos", color = appTheme.muted, style = MaterialTheme.typography.labelSmall); Text(String.format(java.util.Locale.US, "%,d", session.shares), fontWeight = FontWeight.Bold) }
-                                                }
-                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                                    Column { Text("Likes", color = appTheme.muted, style = MaterialTheme.typography.labelSmall); Text(String.format(java.util.Locale.US, "%,d", session.totalLikes), fontWeight = FontWeight.Bold) }
-                                                    Column { Text("Diamantes", color = appTheme.muted, style = MaterialTheme.typography.labelSmall); Text(String.format(java.util.Locale.US, "%,d", session.totalDiamonds), fontWeight = FontWeight.Bold) }
-                                                }
-                                                if (session.recentFollowers.isNotEmpty()) {
-                                                    Text("ÚLTIMOS SEGUIDORES", color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                                                    Text(session.recentFollowers.joinToString("  ·  "), style = MaterialTheme.typography.bodySmall)
-                                                }
-                                                if (session.topLikes.isNotEmpty()) {
-                                                    Text("TOP DE LIKES", color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                                                    session.topLikes.forEachIndexed { index, liker ->
-                                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                            Text("#${index + 1}", color = appTheme.secondary, fontWeight = FontWeight.Bold)
-                                                            Text(liker.displayName, modifier = Modifier.weight(1f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                                                            Text(String.format(java.util.Locale.US, "%,d", liker.total), fontWeight = FontWeight.Bold)
-                                                        }
-                                                    }
-                                                }
-                                                if (session.topDonors.isNotEmpty()) {
-                                                    Text("TOP DONADORES", color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                                                    session.topDonors.asReversed().forEachIndexed { index, donor ->
-                                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                            Text("#${session.topDonors.size - index}", color = appTheme.secondary, fontWeight = FontWeight.Bold)
-                                                            Text(donor.displayName, modifier = Modifier.weight(1f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                                                            Text(String.format(java.util.Locale.US, "%,d", donor.total), fontWeight = FontWeight.Bold)
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            } else {
-                            GlassCard {
-                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text(stringResource(R.string.panel_volume), fontWeight = FontWeight.SemiBold)
-                                            Spacer(Modifier.weight(1f))
-                                            Text("${(volume * 100).toInt()}%", color = LocalAppThemeColors.current.secondary, fontWeight = FontWeight.Bold)
-                                        }
-                                        Slider(value = volume, onValueChange = onVolumeChange, valueRange = 0f..1f)
-                                    }
-                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text(stringResource(R.string.panel_reading_speed), fontWeight = FontWeight.SemiBold)
-                                            Spacer(Modifier.weight(1f))
-                                            Text(String.format(java.util.Locale.US, "%.2fx", speed), color = LocalAppThemeColors.current.secondary, fontWeight = FontWeight.Bold)
-                                        }
-                                        Slider(value = speed, onValueChange = onSpeedChange, valueRange = 0.65f..1.5f)
-                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                            Text(stringResource(R.string.panel_slow), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.labelSmall)
-                                            Text(stringResource(R.string.panel_fast), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.labelSmall)
-                                        }
-                                    }
-                                    OutlinedButton(
-                                        onClick = onToggleMuted,
-                                        modifier = Modifier.fillMaxWidth().height(44.dp),
-                                        shape = RoundedCornerShape(15.dp)
-                                    ) {
-                                        Icon(if (voiceMuted) Icons.Default.VolumeOff else Icons.Default.VolumeMute, null)
-                                        Text(if (voiceMuted) "  " + stringResource(R.string.panel_enable_voice) else "  " + stringResource(R.string.panel_mute_voice))
-                                    }
-                                    OutlinedButton(
-                                        onClick = { onTestVoice(buildReaderSettings()) },
-                                        modifier = Modifier.fillMaxWidth().height(44.dp),
-                                        enabled = selectedProviderReady && !downloading,
-                                        shape = RoundedCornerShape(15.dp)
-                                    ) {
-                                        Icon(Icons.Default.VolumeUp, null)
-                                        Text("  " + stringResource(R.string.panel_test_voice))
-                                    }
-                                }
-                            }
-                            GlassCard {
-                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = LocalAppThemeColors.current.secondary)
-                                        Text("TOP 10 DONADORES", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                                        Text("Diamantes", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.labelSmall)
-                                    }
-                                    if (liveStats.topDonors.isEmpty()) {
-                                        Text("Los donadores aparecerán aquí cuando envíen regalos durante el LIVE.", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
-                                    } else {
-                                        liveStats.topDonors.reversed().forEachIndexed { index, entry ->
-                                            Row(
-                                                Modifier.fillMaxWidth().padding(vertical = 3.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                            ) {
-                                                Text("#${liveStats.topDonors.size - index}", color = LocalAppThemeColors.current.secondary, fontWeight = FontWeight.Black, modifier = Modifier.width(32.dp))
-                                                Text(entry.displayName, modifier = Modifier.weight(1f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                                                Text(String.format(java.util.Locale.US, "%,d", entry.total), color = LocalAppThemeColors.current.secondary, fontWeight = FontWeight.Bold)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            GlassCard {
-                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Default.Favorite, contentDescription = null, tint = Color(0xFFE5E5E5))
-                                        Text("TOP DE LIKES", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                                        Text("Total: ${String.format(java.util.Locale.US, "%,d", liveStats.totalLikes)}", color = LocalAppThemeColors.current.secondary, fontWeight = FontWeight.Bold)
-                                    }
-                                    if (liveStats.topLikes.isEmpty()) {
-                                        Text("Los likes por usuario aparecerán aquí durante el LIVE.", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
-                                    } else {
-                                        liveStats.topLikes.forEachIndexed { index, entry ->
-                                            Row(
-                                                Modifier.fillMaxWidth().padding(vertical = 3.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                            ) {
-                                                Text("#${index + 1}", color = LocalAppThemeColors.current.secondary, fontWeight = FontWeight.Black, modifier = Modifier.width(32.dp))
-                                                Text(entry.displayName, modifier = Modifier.weight(1f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                                                Text(String.format(java.util.Locale.US, "%,d", entry.total), color = LocalAppThemeColors.current.secondary, fontWeight = FontWeight.Bold)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
                             }
                         }
+                    }
+                }
+            }
+
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = card,
+                border = androidx.compose.foundation.BorderStroke(1.dp, border)
+            ) {
+                Column(Modifier.fillMaxWidth()) {
+                    when (selectedTab) {
+                        "Chat" -> {
+                            val entries = liveComments.asReversed().take(8)
+                            if (entries.isEmpty()) {
+                                Text("Los comentarios recibidos aparecerán aquí.", Modifier.fillMaxWidth().padding(16.dp), color = secondary, fontSize = 13.sp)
+                            } else entries.forEachIndexed { index, comment ->
+                                ActivityRow(
+                                    initial = comment.username.trim().firstOrNull()?.uppercase() ?: "?",
+                                    title = comment.username.ifBlank { "Usuario" },
+                                    subtitle = comment.message,
+                                    secondary = secondary
+                                )
+                                if (index != entries.lastIndex) HorizontalDivider(Modifier.padding(start = 62.dp), color = border)
+                            }
+                        }
+                        "Donadores" -> {
+                            val entries = liveStats.topDonors
+                            if (entries.isEmpty()) {
+                                Text("Los donadores aparecerán aquí cuando envíen regalos.", Modifier.fillMaxWidth().padding(16.dp), color = secondary, fontSize = 13.sp)
+                            } else entries.forEachIndexed { index, entry ->
+                                ActivityRow(
+                                    initial = entry.displayName.trim().firstOrNull()?.uppercase() ?: "?",
+                                    title = entry.displayName,
+                                    trailing = "${entry.total} diamantes",
+                                    secondary = secondary
+                                )
+                                if (index != entries.lastIndex) HorizontalDivider(Modifier.padding(start = 62.dp), color = border)
+                            }
+                        }
+                        "Likes" -> {
+                            val entries = liveStats.topLikes
+                            if (entries.isEmpty()) {
+                                Text("La actividad de likes aparecerá aquí durante el LIVE.", Modifier.fillMaxWidth().padding(16.dp), color = secondary, fontSize = 13.sp)
+                            } else entries.forEachIndexed { index, entry ->
+                                ActivityRow(
+                                    initial = entry.displayName.trim().firstOrNull()?.uppercase() ?: "?",
+                                    title = entry.displayName,
+                                    trailing = "${entry.total} likes",
+                                    secondary = secondary
+                                )
+                                if (index != entries.lastIndex) HorizontalDivider(Modifier.padding(start = 62.dp), color = border)
+                            }
+                        }
+                        else -> {
+                            val entries = liveHistory.take(8)
+                            if (entries.isEmpty()) {
+                                Text("Las transmisiones finalizadas aparecerán aquí.", Modifier.fillMaxWidth().padding(16.dp), color = secondary, fontSize = 13.sp)
+                            } else entries.forEachIndexed { index, session ->
+                                ActivityRow(
+                                    initial = session.username.trim().firstOrNull()?.uppercase() ?: "L",
+                                    title = "@${session.username.ifBlank { "LIVE" }}",
+                                    subtitle = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(session.startedAt)),
+                                    trailing = "${session.commentsReceived} comentarios",
+                                    secondary = secondary
+                                )
+                                if (index != entries.lastIndex) HorizontalDivider(Modifier.padding(start = 62.dp), color = border)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActivityRow(
+    initial: String,
+    title: String,
+    subtitle: String? = null,
+    trailing: String? = null,
+    secondary: Color
+) {
+    Row(
+        Modifier.fillMaxWidth().height(56.dp).padding(start = 14.dp, end = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            Modifier.size(36.dp).clip(CircleShape).background(Color(0xFF1C1C1C)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(initial, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
+            Text(title, color = if (subtitle == null) Color.White else secondary, fontSize = if (subtitle == null) 15.sp else 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (subtitle != null && trailing == null) {
+                Text(subtitle, color = Color.White, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            } else if (subtitle != null) {
+                Text(subtitle, color = secondary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        if (trailing != null) {
+            Text(trailing, color = secondary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
 }

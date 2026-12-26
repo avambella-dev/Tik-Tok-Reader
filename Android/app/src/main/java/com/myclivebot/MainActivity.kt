@@ -723,6 +723,8 @@ private fun BotApp(
     var showSettings by remember { mutableStateOf(false) }
     var showDjMusic by remember { mutableStateOf(false) }
     var showPanel by remember { mutableStateOf(false) }
+    var showVoiceControls by remember { mutableStateOf(false) }
+    val voiceSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showPanelHistory by remember { mutableStateOf(false) }
     var selectedHomeActivityTab by remember { mutableStateOf("Chat") }
     var selectedSettingsCategory by remember { mutableStateOf<String?>(null) }
@@ -1231,6 +1233,90 @@ private fun BotApp(
             ) { padding ->
                 // Respect status/navigation bars and the measured bottom navigation height.
                 Box(Modifier.fillMaxSize().padding(padding)) {
+                    if (showVoiceControls) {
+                        ModalBottomSheet(
+                            onDismissRequest = { showVoiceControls = false },
+                            sheetState = voiceSheetState,
+                            containerColor = Color(0xFF0F0F0F),
+                            contentColor = Color.White,
+                            scrimColor = Color.Black.copy(alpha = 0.64f),
+                            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                            dragHandle = {
+                                Box(
+                                    Modifier.padding(top = 12.dp, bottom = 2.dp)
+                                        .size(width = 36.dp, height = 4.dp)
+                                        .clip(RoundedCornerShape(2.dp))
+                                        .background(Color(0xFF333333))
+                                )
+                            }
+                        ) {
+                            Column(
+                                Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp),
+                                verticalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                Text("Voz", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("Volumen", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("${(volume * 100).toInt()}%", color = Color(0xFF8E8E93), fontSize = 13.sp)
+                                }
+                                Slider(
+                                    value = volume,
+                                    onValueChange = {
+                                        volume = it
+                                        prefs.edit().putFloat("volume", it).apply()
+                                    },
+                                    valueRange = 0f..1f
+                                )
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("Velocidad de lectura", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(String.format(java.util.Locale.US, "%.2fx", speed), color = Color(0xFF8E8E93), fontSize = 13.sp)
+                                }
+                                Slider(
+                                    value = speed,
+                                    onValueChange = {
+                                        speed = it
+                                        prefs.edit().putFloat("speed", it).apply()
+                                    },
+                                    valueRange = 0.65f..1.5f
+                                )
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("Lenta", color = Color(0xFF8E8E93), fontSize = 12.sp)
+                                    Text("Rápida", color = Color(0xFF8E8E93), fontSize = 12.sp)
+                                }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Surface(
+                                        onClick = {
+                                            voiceMuted = !voiceMuted
+                                            prefs.edit().putBoolean("voice_muted", voiceMuted).apply()
+                                            onSetMuted(voiceMuted)
+                                        },
+                                        modifier = Modifier.weight(1f).height(44.dp),
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = Color(0xFF0F0F0F),
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF333333))
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Text(if (voiceMuted) "Activar voz" else "Silenciar voz", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                        }
+                                    }
+                                    Surface(
+                                        onClick = { onTestVoice(buildReaderSettings()) },
+                                        modifier = Modifier.weight(1f).height(44.dp),
+                                        enabled = selectedProviderReady && !downloading,
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = Color.White,
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White)
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                                            Icon(Icons.Default.VolumeUp, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
+                                            Spacer(Modifier.width(7.dp))
+                                            Text("Probar voz", color = Color.Black, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                     if (showComingSoonDialog) {
                         AlertDialog(
                             onDismissRequest = { showComingSoonDialog = false },
@@ -1259,20 +1345,16 @@ private fun BotApp(
                         Spacer(Modifier.fillMaxSize())
                     } else if (showPanel) {
                         PanelScreen(
+                            liveComments = liveComments,
                             liveStats = liveStats,
                             liveHistory = liveHistory,
-                            showPanelHistory = showPanelHistory,
-                            onPanelHistoryChange = { showPanelHistory = it },
-                            volume = volume,
-                            onVolumeChange = { volume = it },
-                            speed = speed,
-                            onSpeedChange = { speed = it },
                             voiceMuted = voiceMuted,
-                            onToggleMuted = { voiceMuted = !voiceMuted; onSetMuted(voiceMuted) },
-                            selectedProviderReady = selectedProviderReady,
-                            downloading = downloading,
-                            buildReaderSettings = { buildReaderSettings() },
-                            onTestVoice = onTestVoice
+                            onToggleMuted = {
+                                voiceMuted = !voiceMuted
+                                prefs.edit().putBoolean("voice_muted", voiceMuted).apply()
+                                onSetMuted(voiceMuted)
+                            },
+                            onOpenVoiceSheet = { showVoiceControls = true }
                         )
                     } else if (!showSettings) {
                         Box(Modifier.fillMaxSize()) {
