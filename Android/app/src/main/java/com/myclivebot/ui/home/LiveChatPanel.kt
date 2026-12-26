@@ -50,7 +50,7 @@ import kotlinx.coroutines.launch
 internal data class LiveCommentUi(val id: String, val username: String, val message: String, val avatarUrl: String?, val replyToDisplayName: String?, val receivedAt: Long, val isModerator: Boolean = false, val isFollower: Boolean = false, val skipped: Boolean = false)
 
 @Composable
-fun LiveChatPanel(
+internal fun LiveChatPanel(
     liveComments: SnapshotStateList<LiveCommentUi>,
     onSkipComment: (String) -> Unit,
     onClearChat: () -> Unit,

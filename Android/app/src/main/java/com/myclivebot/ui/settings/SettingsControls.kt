@@ -43,7 +43,7 @@ import com.myclivebot.R
 internal data class CustomCommandEntry(val title: String, val trigger: String, val response: String)
 
 @Composable
-fun CustomCommandEditor(
+internal fun CustomCommandEditor(
     commands: List<CustomCommandEntry>,
     onCommandsChange: (List<CustomCommandEntry>) -> Unit
 ) {
