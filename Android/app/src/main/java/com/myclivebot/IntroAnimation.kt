@@ -123,7 +123,9 @@ internal fun IntroAnimation(appLista: Boolean, onTerminado: () -> Unit) {
                 }
                 player.setVolume(.7f, .7f)
                 player.setOnPreparedListener { prepared ->
-                    if (!disposed && !released) {\n                        runCatching { prepared.start() }.onFailure { releasePlayer() }\n                    }
+                    if (!disposed && !released) {
+                        runCatching { prepared.start() }.onFailure { releasePlayer() }
+                    }
                 }
                 player.setOnCompletionListener { releasePlayer() }
                 player.setOnErrorListener { _, _, _ ->
