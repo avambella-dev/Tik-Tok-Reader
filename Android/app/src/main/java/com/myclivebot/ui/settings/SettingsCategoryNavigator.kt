@@ -1,6 +1,7 @@
 package com.myclivebot.ui.settings
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -43,6 +44,35 @@ data class SettingsCategory(
     val description: String,
     val icon: ImageVector
 )
+
+
+@Composable
+internal fun SettingsListRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier,
+    value: String? = null,
+    onClick: () -> Unit
+) {
+    val appTheme = LocalAppThemeColors.current
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Icon(icon, contentDescription = null, tint = appTheme.secondary, modifier = Modifier.size(22.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, fontWeight = FontWeight.SemiBold)
+            Text(value ?: subtitle, color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
+        }
+        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = appTheme.muted)
+    }
+}
 
 @Composable
 fun SettingsCategoryNavigator(
@@ -98,30 +128,20 @@ fun SettingsCategoryNavigator(
                     it.description.contains(settingsSearchQuery, true)
             }
             filteredCategories.forEach { category ->
-                Column(
-                    Modifier.fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable {
-                            onSelectedSettingsCategoryChange(category.id)
-                            onShowAppearanceSubpageChange(false)
-                            onSettingsSearchQueryChange("")
-                        }
-                        .padding(vertical = 11.dp)
-                ) {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Icon(category.icon, contentDescription = null, tint = appTheme.secondary, modifier = Modifier.size(23.dp))
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(category.title, fontWeight = FontWeight.SemiBold)
-                            Text(category.description, color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
-                        }
-                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = appTheme.muted)
+                SettingsListRow(
+                    icon = category.icon,
+                    title = category.title,
+                    subtitle = category.description,
+                    onClick = {
+                        onSelectedSettingsCategoryChange(category.id)
+                        onShowAppearanceSubpageChange(false)
+                        onSettingsSearchQueryChange("")
                     }
-                }
-                HorizontalDivider(color = Color.White.copy(alpha = .075f))
+                )
+                HorizontalDivider(
+                    modifier = Modifier.padding(start = 35.dp),
+                    color = Color.White.copy(alpha = .075f)
+                )
             }
             if (filteredCategories.isEmpty()) {
                 Text(stringResource(R.string.settings_no_categories), color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
