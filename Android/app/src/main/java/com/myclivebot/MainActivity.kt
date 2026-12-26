@@ -278,6 +278,7 @@ class MainActivity : ComponentActivity() {
             Box(Modifier.fillMaxSize()) {
                 BotApp(
                     onHomeReady = { homeReady = true },
+                    startupWorkEnabled = !showBrandSplash,
                     externalStatus = readerStatus.value,
                     liveComments = liveComments,
                     liveStats = panelStats.value,
@@ -537,6 +538,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun BotApp(
     onHomeReady: () -> Unit,
+    startupWorkEnabled: Boolean,
     externalStatus: String,
     liveComments: SnapshotStateList<LiveCommentUi>,
     liveStats: LiveSessionStatsSnapshot,
@@ -606,14 +608,16 @@ private fun BotApp(
     val cachedProfileAvatar = recentAvatarUrls[normalizedProfileUsername]
     val selectedProfileAvatar = recentAvatarUrls[selectedProfileUsername]
     val selectedProfileLive = recentLiveStatuses[selectedProfileUsername]
-    LaunchedEffect(selectedProfileUsername) {
+    LaunchedEffect(startupWorkEnabled, selectedProfileUsername) {
+        if (!startupWorkEnabled) return@LaunchedEffect
         prefs.edit().putString("selected_profile", selectedProfileUsername).apply()
         if (selectedProfileUsername.isNotBlank()) {
             val live = profileLookupSemaphore.withPermit { TikTokProfileLookup.fetchLiveStatus(selectedProfileUsername) }
             recentLiveStatuses[selectedProfileUsername] = live
         }
     }
-    LaunchedEffect(normalizedProfileUsername, profileSearchNonce) {
+    LaunchedEffect(startupWorkEnabled, normalizedProfileUsername, profileSearchNonce) {
+        if (!startupWorkEnabled) return@LaunchedEffect
         profileAvatarUrl = cachedProfileAvatar
             ?: normalizedProfileUsername.takeIf { it.isNotBlank() }?.let { prefs.getString("profile_avatar_cache_$it", null) }
         profileIsLive = null
@@ -644,7 +648,8 @@ private fun BotApp(
             profileLookupBusy = false
         }
     }
-    LaunchedEffect(recentUsernames, selectedProfileUsername) {
+    LaunchedEffect(startupWorkEnabled, recentUsernames, selectedProfileUsername) {
+        if (!startupWorkEnabled) return@LaunchedEffect
         recentUsernames.forEach { recent ->
             if (recent.equals(selectedProfileUsername, ignoreCase = true)) return@forEach
             launch {
