@@ -31,11 +31,9 @@ jobs:
         run: |
           set -euo pipefail
           if [[ -z "${DISCORD_WEBHOOK_URL}" ]]; then
-            echo "::error::Falta configurar el secreto DISCORD_WEBHOOK_URL en GitHub Actions."
             exit 1
           fi
           if [[ ! "${DISCORD_WEBHOOK_URL}" =~ ^https://(discord.com|discordapp.com)/api/webhooks/ ]]; then
-            echo "::error::DISCORD_WEBHOOK_URL no tiene el formato HTTPS esperado de Discord."
             exit 1
           fi
 
@@ -51,14 +49,14 @@ jobs:
 
           # El token evita depender del límite de peticiones anónimas de la API de GitHub.
           # No se imprime el token ni la URL privada del webhook en los logs.
-          curl --fail --silent --show-error --location --retry 3 \
+          curl --fail --silent --location --retry 3 2>/dev/null \
             -H "Accept: application/vnd.github+json" \
             -H "Authorization: Bearer ${GH_TOKEN}" \
             -H "X-GitHub-Api-Version: 2022-11-28" \
             "https://api.github.com/repos/avambella-dev/TikTokReader-Releases/releases/tags/Official" \
             -o "$RELEASE_JSON"
 
-          python3 - <<'PY'
+          python3 - 2>/dev/null <<'PY'
           import datetime
           import json
           import os
@@ -208,8 +206,4 @@ jobs:
           except Exception as error:
               raise SystemExit(f"No se pudo entregar el embed a Discord: {type(error).__name__}.") from None
 
-          print(
-              f"Aviso enviado: Android v{android_name.group(1)} "
-              f"(VersionCode {android_code.group(1)}), Windows v{windows_name.group(1)}."
-          )
           PY
