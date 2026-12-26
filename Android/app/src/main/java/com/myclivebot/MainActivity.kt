@@ -87,6 +87,7 @@ import com.myclivebot.ui.settings.SettingSwitch
 import com.myclivebot.ui.settings.EditableStringList
 import com.myclivebot.ui.settings.CustomCommandEditor
 import com.myclivebot.ui.settings.CustomCommandEntry
+import com.myclivebot.ui.settings.SettingsCategoryNavigator
 import com.myclivebot.ui.home.LiveCommentUi
 import com.myclivebot.ui.home.LiveChatPanel
 import com.myclivebot.core.ChatCommandParser
@@ -108,8 +109,6 @@ import kotlinx.coroutines.delay
 import java.io.File
 import org.json.JSONObject
 import org.json.JSONArray
-
-private data class SettingsCategory(val id: String, val title: String, val description: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
 
 private fun tikTokAvatarImageRequest(context: Context, url: String?): ImageRequest? {
     val safeUrl = url?.trim()?.takeIf { it.startsWith("https://") } ?: return null
@@ -1496,81 +1495,14 @@ private fun BotApp(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                     item {
-                        val categories = listOf(
-                            SettingsCategory("display_language", stringResource(R.string.settings_display), stringResource(R.string.settings_display_desc), Icons.Default.Palette),
-                            SettingsCategory("storage", stringResource(R.string.settings_storage), stringResource(R.string.settings_storage_desc), Icons.Default.Storage),
-                            SettingsCategory("app", stringResource(R.string.settings_app), stringResource(R.string.settings_app_desc), Icons.Default.Settings),
-                            SettingsCategory("voice_provider", stringResource(R.string.settings_voice), stringResource(R.string.settings_voice_desc), Icons.Default.RecordVoiceOver),
-                            SettingsCategory("live", stringResource(R.string.settings_live), stringResource(R.string.settings_live_desc), Icons.Default.Forum)
+                        SettingsCategoryNavigator(
+                            selectedSettingsCategory = selectedSettingsCategory,
+                            onSelectedSettingsCategoryChange = { selectedSettingsCategory = it },
+                            showAppearanceSubpage = showAppearanceSubpage,
+                            onShowAppearanceSubpageChange = { showAppearanceSubpage = it },
+                            settingsSearchQuery = settingsSearchQuery,
+                            onSettingsSearchQueryChange = { settingsSearchQuery = it }
                         )
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            if (selectedSettingsCategory == null) {
-                                Text(stringResource(R.string.settings_label), color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                                Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                                OutlinedTextField(
-                                    value = settingsSearchQuery,
-                                    onValueChange = { settingsSearchQuery = it },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    singleLine = true,
-                                    shape = RoundedCornerShape(15.dp),
-                                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                                    placeholder = { Text(stringResource(R.string.settings_search)) },
-                                    trailingIcon = {
-                                        if (settingsSearchQuery.isNotBlank()) IconButton(onClick = { settingsSearchQuery = "" }) {
-                                            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.settings_clear_search))
-                                        }
-                                    }
-                                )
-                                categories.filter {
-                                    settingsSearchQuery.isBlank() ||
-                                        it.title.contains(settingsSearchQuery, true) ||
-                                        it.description.contains(settingsSearchQuery, true)
-                                }.forEach { category ->
-                                    Column(
-                                        Modifier.fillMaxWidth()
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .clickable { selectedSettingsCategory = category.id; showAppearanceSubpage = false; settingsSearchQuery = "" }
-                                            .padding(vertical = 11.dp)
-                                    ) {
-                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                            Icon(category.icon, contentDescription = null, tint = appTheme.secondary, modifier = Modifier.size(23.dp))
-                                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                                Text(category.title, fontWeight = FontWeight.SemiBold)
-                                                Text(category.description, color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
-                                            }
-                                            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = appTheme.muted)
-                                        }
-                                    }
-                                    HorizontalDivider(color = Color.White.copy(alpha = .075f))
-                                }
-                                if (categories.none { settingsSearchQuery.isBlank() || it.title.contains(settingsSearchQuery, true) || it.description.contains(settingsSearchQuery, true) }) {
-                                    Text(stringResource(R.string.settings_no_categories), color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
-                                }
-                            } else {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    IconButton(onClick = {
-                                        if (selectedSettingsCategory == "display_language" && showAppearanceSubpage) {
-                                            showAppearanceSubpage = false
-                                        } else {
-                                            selectedSettingsCategory = null
-                                            showAppearanceSubpage = false
-                                            settingsSearchQuery = ""
-                                        }
-                                    }) {
-                                        Icon(Icons.Default.ArrowBack, contentDescription = stringResource(if (showAppearanceSubpage) R.string.settings_back_display else R.string.settings_back_categories))
-                                    }
-                                    Column(Modifier.weight(1f)) {
-                                        Text(stringResource(R.string.settings_label), color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                                        Text(
-                                            if (showAppearanceSubpage) stringResource(R.string.settings_appearance)
-                                            else categories.firstOrNull { it.id == selectedSettingsCategory }?.title.orEmpty(),
-                                            style = MaterialTheme.typography.titleLarge,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                }
-                            }
-                        }
                     }
                     if (selectedSettingsCategory == "display_language" && !showAppearanceSubpage) {
                         item {
