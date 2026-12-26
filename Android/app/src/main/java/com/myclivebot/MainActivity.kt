@@ -1240,8 +1240,8 @@ private fun BotApp(
                     } else if (showPanel) {
                         Column(
                             Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                                .padding(horizontal = 20.dp, vertical = 18.dp),
-                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Icon(Icons.Default.Tune, contentDescription = null, tint = appTheme.secondary, modifier = Modifier.size(24.dp))
@@ -1643,8 +1643,8 @@ private fun BotApp(
                     } else {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                     item {
                         val categories = listOf(
