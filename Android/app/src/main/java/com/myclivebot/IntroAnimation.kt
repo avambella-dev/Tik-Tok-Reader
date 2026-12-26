@@ -140,8 +140,9 @@ internal fun IntroAnimation(appLista: Boolean, onTerminado: () -> Unit) {
     val terminar by rememberUpdatedState(onTerminado)
 
     LaunchedEffect(partes) {
-        if (partes == null) return@LaunchedEffect
-        if (partes.isEmpty()) {
+        val rutasPreparadas = partes
+        if (rutasPreparadas == null) return@LaunchedEffect
+        if (rutasPreparadas.isEmpty()) {
             terminar()
             return@LaunchedEffect
         }
@@ -171,6 +172,8 @@ internal fun IntroAnimation(appLista: Boolean, onTerminado: () -> Unit) {
         letterSpacing = (-0.5).sp
     )
 
+    val rutasDibujo = partes.orEmpty()
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -189,13 +192,13 @@ internal fun IntroAnimation(appLista: Boolean, onTerminado: () -> Unit) {
                 .width((anchoPantalla * .58f).coerceAtMost(240f).dp)
                 .aspectRatio(3612f / 2950f)
         ) {
-            if (partes.size == 7) {
+            if (rutasDibujo.size == 7) {
                 val k = size.width / 3612f
                 withTransform({
                     scale(k, k, Offset.Zero)
                     translate(-240f, -560f)
                 }) {
-                    val (diadema, vasoIzq, vasoDer, padIzq, padDer) = partes
+                    val (diadema, vasoIzq, vasoDer, padIzq, padDer) = rutasDibujo
                 val d = fase(ms, 0, 500, Caer)
                 pieza(diadema, alfa = d, dy = -.35f * (1 - d), escala = .9f + .1f * d)
 
@@ -207,7 +210,7 @@ internal fun IntroAnimation(appLista: Boolean, onTerminado: () -> Unit) {
                 pieza(padIzq, alfa = a, dx = -1.8f * (1 - a))
                 pieza(padDer, alfa = a, dx = 1.8f * (1 - a))
 
-                val onda = partes[5]
+                val onda = rutasDibujo[5]
                 val caja = onda.bounds
                 val dibujo = fase(ms, 550, 550, EaseOutCss)
                 var latido = 0f
@@ -224,7 +227,7 @@ internal fun IntroAnimation(appLista: Boolean, onTerminado: () -> Unit) {
                 }
 
                 val l = fase(ms, 1000, 400, Pop)
-                    pieza(partes[6], alfa = l, escala = l)
+                    pieza(rutasDibujo[6], alfa = l, escala = l)
                 }
             }
         }
