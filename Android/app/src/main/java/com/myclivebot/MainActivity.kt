@@ -2371,7 +2371,7 @@ private fun BotApp(
                                 letterSpacing = .4.sp
                             )
                             Text(
-                                "TIK TOK READER  •  v0.13.23",
+                                "TIK TOK READER  •  v0.13.24",
                                 color = LocalAppThemeColors.current.muted.copy(alpha = .7f),
                                 style = MaterialTheme.typography.labelSmall,
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
