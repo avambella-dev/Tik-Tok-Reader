@@ -249,157 +249,158 @@ class MainActivity : ComponentActivity() {
         // A cold launch clears old session history asynchronously in onStart.
         // The foreground LIVE service itself is never stopped or modified.
         clearHistoryOnFirstStart = savedInstanceState == null
-        if (Build.VERSION.SDK_INT >= 33) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         setContent {
             var showBrandSplash by remember { mutableStateOf(true) }
-            var appReady by remember { mutableStateOf(false) }
             Box(Modifier.fillMaxSize()) {
-            BotApp(
-                externalStatus = readerStatus.value,
-                liveComments = liveComments,
-                liveStats = panelStats.value,
-                liveHistory = liveHistory,
-                externalMuted = voiceMutedFromService.value,
-                onStart = { username, settings ->
-                    liveComments.clear()
-                    liveCommentIds.clear()
-                    val intent = Intent(this@MainActivity, BotForegroundService::class.java)
-                        .setAction(BotForegroundService.ACTION_START)
-                        .putExtra(BotForegroundService.EXTRA_USERNAME, username)
-                        .putExtra(BotForegroundService.EXTRA_READ_USERNAME, settings.readUsername)
-                        .putExtra(BotForegroundService.EXTRA_USE_PROFILE_USERNAME, settings.useProfileUsername)
-                        .putStringArrayListExtra(BotForegroundService.EXTRA_BLOCKED_WORDS, ArrayList(settings.blockedWords))
-                        .putStringArrayListExtra(BotForegroundService.EXTRA_IGNORED_USERS, ArrayList(settings.ignoredUsers))
-                        .putExtra(BotForegroundService.EXTRA_MAX_QUEUE, settings.maxQueueSize)
-                        .putExtra(BotForegroundService.EXTRA_IGNORE_EMOJIS, settings.ignoreEmojis)
-                        .putExtra(BotForegroundService.EXTRA_IGNORE_SYMBOLS, settings.ignoreSymbols)
-                        .putExtra(BotForegroundService.EXTRA_ONLY_USERNAME, settings.onlyUsername)
-                        .putExtra(BotForegroundService.EXTRA_VOLUME, settings.volume)
-                        .putExtra(BotForegroundService.EXTRA_SPEED, settings.speed)
-                        .putExtra(BotForegroundService.EXTRA_VOICE_ID, settings.voiceId)
-                        .putExtra(BotForegroundService.EXTRA_SPEECH_PROVIDER, settings.speechProvider)
-                        .putExtra(BotForegroundService.EXTRA_API_VOICE_ID, settings.apiVoiceId)
-                        .putExtra(BotForegroundService.EXTRA_API_RANDOM_VOICE, settings.apiRandomVoice)
-                        .putExtra(BotForegroundService.EXTRA_TIKFINITY_CHANNEL_ID, settings.tikFinityChannelId)
-                        .putExtra(BotForegroundService.EXTRA_EDGE_VOICE_ID, settings.edgeVoiceId)
-                        .putExtra(BotForegroundService.EXTRA_TIKTOK_VOICE_ID, settings.tikTokVoiceId)
-                        .putExtra(BotForegroundService.EXTRA_FOLLOWER_ONLY, settings.followerOnlyChat)
-                        .putExtra(BotForegroundService.EXTRA_READ_FOLLOWS, settings.readFollows)
-                        .putExtra(BotForegroundService.EXTRA_READ_GIFTS, settings.readGifts)
-                        .putExtra(BotForegroundService.EXTRA_READ_SHARES, settings.readShares)
-                        .putExtra(BotForegroundService.EXTRA_SHARE_FOLLOWER_ONLY, settings.shareFollowerOnly)
-                        .putExtra(BotForegroundService.EXTRA_READ_JOINS, settings.readJoins)
-                        .putExtra(BotForegroundService.EXTRA_JOIN_FOLLOWER_ONLY, settings.joinFollowerOnly)
-                        .putExtra(BotForegroundService.EXTRA_READ_LIKES, settings.readLikes)
-                        .putExtra(BotForegroundService.EXTRA_RANDOM_VOICES, settings.randomVoices)
-                        .putExtra(BotForegroundService.EXTRA_COMMANDS_ENABLED, settings.customCommandsEnabled)
-                        .putStringArrayListExtra(BotForegroundService.EXTRA_CUSTOM_COMMANDS, ArrayList(settings.customCommands.map { "${it.key}=${it.value}" }))
-                        .putExtra(BotForegroundService.EXTRA_WELCOME_ENABLED, settings.welcomeEnabled)
-                        .putExtra(BotForegroundService.EXTRA_WELCOME_TEMPLATE, settings.welcomeTemplate)
-                        .putExtra(BotForegroundService.EXTRA_GIFT_MINIMUM_REPEAT, settings.giftMinimumRepeatCount)
-                        .putExtra(BotForegroundService.EXTRA_GIFT_TEMPLATE, settings.giftAlertTemplate)
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
-                },
-                onUpdateSettings = { settings ->
-                    val intent = Intent(this@MainActivity, BotForegroundService::class.java)
-                        .setAction(BotForegroundService.ACTION_UPDATE_SETTINGS)
-                        .putExtra(BotForegroundService.EXTRA_READ_USERNAME, settings.readUsername)
-                        .putExtra(BotForegroundService.EXTRA_USE_PROFILE_USERNAME, settings.useProfileUsername)
-                        .putStringArrayListExtra(BotForegroundService.EXTRA_BLOCKED_WORDS, ArrayList(settings.blockedWords))
-                        .putStringArrayListExtra(BotForegroundService.EXTRA_IGNORED_USERS, ArrayList(settings.ignoredUsers))
-                        .putExtra(BotForegroundService.EXTRA_MAX_QUEUE, settings.maxQueueSize)
-                        .putExtra(BotForegroundService.EXTRA_IGNORE_EMOJIS, settings.ignoreEmojis)
-                        .putExtra(BotForegroundService.EXTRA_IGNORE_SYMBOLS, settings.ignoreSymbols)
-                        .putExtra(BotForegroundService.EXTRA_ONLY_USERNAME, settings.onlyUsername)
-                        .putExtra(BotForegroundService.EXTRA_VOLUME, settings.volume)
-                        .putExtra(BotForegroundService.EXTRA_SPEED, settings.speed)
-                        .putExtra(BotForegroundService.EXTRA_VOICE_ID, settings.voiceId)
-                        .putExtra(BotForegroundService.EXTRA_SPEECH_PROVIDER, settings.speechProvider)
-                        .putExtra(BotForegroundService.EXTRA_API_VOICE_ID, settings.apiVoiceId)
-                        .putExtra(BotForegroundService.EXTRA_API_RANDOM_VOICE, settings.apiRandomVoice)
-                        .putExtra(BotForegroundService.EXTRA_TIKFINITY_CHANNEL_ID, settings.tikFinityChannelId)
-                        .putExtra(BotForegroundService.EXTRA_EDGE_VOICE_ID, settings.edgeVoiceId)
-                        .putExtra(BotForegroundService.EXTRA_TIKTOK_VOICE_ID, settings.tikTokVoiceId)
-                        .putExtra(BotForegroundService.EXTRA_FOLLOWER_ONLY, settings.followerOnlyChat)
-                        .putExtra(BotForegroundService.EXTRA_READ_FOLLOWS, settings.readFollows)
-                        .putExtra(BotForegroundService.EXTRA_READ_GIFTS, settings.readGifts)
-                        .putExtra(BotForegroundService.EXTRA_READ_SHARES, settings.readShares)
-                        .putExtra(BotForegroundService.EXTRA_SHARE_FOLLOWER_ONLY, settings.shareFollowerOnly)
-                        .putExtra(BotForegroundService.EXTRA_READ_JOINS, settings.readJoins)
-                        .putExtra(BotForegroundService.EXTRA_JOIN_FOLLOWER_ONLY, settings.joinFollowerOnly)
-                        .putExtra(BotForegroundService.EXTRA_READ_LIKES, settings.readLikes)
-                        .putExtra(BotForegroundService.EXTRA_RANDOM_VOICES, settings.randomVoices)
-                        .putExtra(BotForegroundService.EXTRA_COMMANDS_ENABLED, settings.customCommandsEnabled)
-                        .putStringArrayListExtra(BotForegroundService.EXTRA_CUSTOM_COMMANDS, ArrayList(settings.customCommands.map { "${it.key}=${it.value}" }))
-                        .putExtra(BotForegroundService.EXTRA_WELCOME_ENABLED, settings.welcomeEnabled)
-                        .putExtra(BotForegroundService.EXTRA_WELCOME_TEMPLATE, settings.welcomeTemplate)
-                        .putExtra(BotForegroundService.EXTRA_GIFT_MINIMUM_REPEAT, settings.giftMinimumRepeatCount)
-                        .putExtra(BotForegroundService.EXTRA_GIFT_TEMPLATE, settings.giftAlertTemplate)
-                    startService(intent)
-                },
-                onStop = {
-                    readerStatus.value = "Detenido"
-                    clearLiveChat()
-                    startService(Intent(this@MainActivity, BotForegroundService::class.java).setAction(BotForegroundService.ACTION_STOP))
-                },
-                onClearChat = { clearLiveChat() },
-                onSkipComment = { commentId ->
-                    startService(
-                        Intent(this@MainActivity, BotForegroundService::class.java)
-                            .setAction(BotForegroundService.ACTION_SKIP_COMMENT)
-                            .putExtra(BotForegroundService.EXTRA_COMMENT_ID, commentId)
-                    )
-                },
-                onSetMuted = { muted ->
-                    startService(Intent(this@MainActivity, BotForegroundService::class.java)
-                        .setAction(BotForegroundService.ACTION_SET_MUTE)
-                        .putExtra(BotForegroundService.EXTRA_MUTED, muted))
-                },
-                onTestVoice = { settings ->
-                    val intent = Intent(this@MainActivity, BotForegroundService::class.java)
-                        .setAction(BotForegroundService.ACTION_TEST_VOICE)
-                        .putExtra(BotForegroundService.EXTRA_VOICE_ID, settings.voiceId)
-                        .putExtra(BotForegroundService.EXTRA_SPEECH_PROVIDER, settings.speechProvider)
-                        .putExtra(BotForegroundService.EXTRA_API_VOICE_ID, settings.apiVoiceId)
-                        .putExtra(BotForegroundService.EXTRA_API_RANDOM_VOICE, settings.apiRandomVoice)
-                        .putExtra(BotForegroundService.EXTRA_TIKFINITY_CHANNEL_ID, settings.tikFinityChannelId)
-                        .putExtra(BotForegroundService.EXTRA_EDGE_VOICE_ID, settings.edgeVoiceId)
-                        .putExtra(BotForegroundService.EXTRA_TIKTOK_VOICE_ID, settings.tikTokVoiceId)
-                        .putExtra(BotForegroundService.EXTRA_VOLUME, settings.volume)
-                        .putExtra(BotForegroundService.EXTRA_SPEED, settings.speed)
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
-                },
-                onDownloadVoice = { voiceId, onProgress, callback ->
-                    lifecycleScope.launch {
-                        runCatching {
-                            PiperSpeechEngine.downloadVoice(this@MainActivity, voiceId) { percent, stage ->
-                                runOnUiThread { onProgress(percent, stage) }
-                            }
-                        }
-                            .onSuccess { runOnUiThread { callback(null) } }
-                            .onFailure { error ->
-                                runOnUiThread { callback(error.message ?: "Error descargando la voz") }
-                            }
-                    }
-                },
-                onDeleteVoice = { voiceId, callback ->
-                    lifecycleScope.launch {
-                        runCatching { PiperSpeechEngine.deleteVoice(this@MainActivity, voiceId) }
-                            .onSuccess { runOnUiThread { callback(null) } }
-                            .onFailure { error ->
-                                runOnUiThread { callback(error.message ?: "No se pudo eliminar la voz") }
-                            }
-                    }
-                }
-            )
-                SideEffect {
-                    appReady = true
-                }
                 if (showBrandSplash) {
                     IntroAnimation(
-                        appLista = appReady,
-                        onTerminado = { showBrandSplash = false }
+                        appLista = true,
+                        onTerminado = {
+                            showBrandSplash = false
+                            if (Build.VERSION.SDK_INT >= 33) {
+                                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                        }
                     )
+                } else {
+                BotApp(
+                    externalStatus = readerStatus.value,
+                    liveComments = liveComments,
+                    liveStats = panelStats.value,
+                    liveHistory = liveHistory,
+                    externalMuted = voiceMutedFromService.value,
+                    onStart = { username, settings ->
+                        liveComments.clear()
+                        liveCommentIds.clear()
+                        val intent = Intent(this@MainActivity, BotForegroundService::class.java)
+                            .setAction(BotForegroundService.ACTION_START)
+                            .putExtra(BotForegroundService.EXTRA_USERNAME, username)
+                            .putExtra(BotForegroundService.EXTRA_READ_USERNAME, settings.readUsername)
+                            .putExtra(BotForegroundService.EXTRA_USE_PROFILE_USERNAME, settings.useProfileUsername)
+                            .putStringArrayListExtra(BotForegroundService.EXTRA_BLOCKED_WORDS, ArrayList(settings.blockedWords))
+                            .putStringArrayListExtra(BotForegroundService.EXTRA_IGNORED_USERS, ArrayList(settings.ignoredUsers))
+                            .putExtra(BotForegroundService.EXTRA_MAX_QUEUE, settings.maxQueueSize)
+                            .putExtra(BotForegroundService.EXTRA_IGNORE_EMOJIS, settings.ignoreEmojis)
+                            .putExtra(BotForegroundService.EXTRA_IGNORE_SYMBOLS, settings.ignoreSymbols)
+                            .putExtra(BotForegroundService.EXTRA_ONLY_USERNAME, settings.onlyUsername)
+                            .putExtra(BotForegroundService.EXTRA_VOLUME, settings.volume)
+                            .putExtra(BotForegroundService.EXTRA_SPEED, settings.speed)
+                            .putExtra(BotForegroundService.EXTRA_VOICE_ID, settings.voiceId)
+                            .putExtra(BotForegroundService.EXTRA_SPEECH_PROVIDER, settings.speechProvider)
+                            .putExtra(BotForegroundService.EXTRA_API_VOICE_ID, settings.apiVoiceId)
+                            .putExtra(BotForegroundService.EXTRA_API_RANDOM_VOICE, settings.apiRandomVoice)
+                            .putExtra(BotForegroundService.EXTRA_TIKFINITY_CHANNEL_ID, settings.tikFinityChannelId)
+                            .putExtra(BotForegroundService.EXTRA_EDGE_VOICE_ID, settings.edgeVoiceId)
+                            .putExtra(BotForegroundService.EXTRA_TIKTOK_VOICE_ID, settings.tikTokVoiceId)
+                            .putExtra(BotForegroundService.EXTRA_FOLLOWER_ONLY, settings.followerOnlyChat)
+                            .putExtra(BotForegroundService.EXTRA_READ_FOLLOWS, settings.readFollows)
+                            .putExtra(BotForegroundService.EXTRA_READ_GIFTS, settings.readGifts)
+                            .putExtra(BotForegroundService.EXTRA_READ_SHARES, settings.readShares)
+                            .putExtra(BotForegroundService.EXTRA_SHARE_FOLLOWER_ONLY, settings.shareFollowerOnly)
+                            .putExtra(BotForegroundService.EXTRA_READ_JOINS, settings.readJoins)
+                            .putExtra(BotForegroundService.EXTRA_JOIN_FOLLOWER_ONLY, settings.joinFollowerOnly)
+                            .putExtra(BotForegroundService.EXTRA_READ_LIKES, settings.readLikes)
+                            .putExtra(BotForegroundService.EXTRA_RANDOM_VOICES, settings.randomVoices)
+                            .putExtra(BotForegroundService.EXTRA_COMMANDS_ENABLED, settings.customCommandsEnabled)
+                            .putStringArrayListExtra(BotForegroundService.EXTRA_CUSTOM_COMMANDS, ArrayList(settings.customCommands.map { "${it.key}=${it.value}" }))
+                            .putExtra(BotForegroundService.EXTRA_WELCOME_ENABLED, settings.welcomeEnabled)
+                            .putExtra(BotForegroundService.EXTRA_WELCOME_TEMPLATE, settings.welcomeTemplate)
+                            .putExtra(BotForegroundService.EXTRA_GIFT_MINIMUM_REPEAT, settings.giftMinimumRepeatCount)
+                            .putExtra(BotForegroundService.EXTRA_GIFT_TEMPLATE, settings.giftAlertTemplate)
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
+                    },
+                    onUpdateSettings = { settings ->
+                        val intent = Intent(this@MainActivity, BotForegroundService::class.java)
+                            .setAction(BotForegroundService.ACTION_UPDATE_SETTINGS)
+                            .putExtra(BotForegroundService.EXTRA_READ_USERNAME, settings.readUsername)
+                            .putExtra(BotForegroundService.EXTRA_USE_PROFILE_USERNAME, settings.useProfileUsername)
+                            .putStringArrayListExtra(BotForegroundService.EXTRA_BLOCKED_WORDS, ArrayList(settings.blockedWords))
+                            .putStringArrayListExtra(BotForegroundService.EXTRA_IGNORED_USERS, ArrayList(settings.ignoredUsers))
+                            .putExtra(BotForegroundService.EXTRA_MAX_QUEUE, settings.maxQueueSize)
+                            .putExtra(BotForegroundService.EXTRA_IGNORE_EMOJIS, settings.ignoreEmojis)
+                            .putExtra(BotForegroundService.EXTRA_IGNORE_SYMBOLS, settings.ignoreSymbols)
+                            .putExtra(BotForegroundService.EXTRA_ONLY_USERNAME, settings.onlyUsername)
+                            .putExtra(BotForegroundService.EXTRA_VOLUME, settings.volume)
+                            .putExtra(BotForegroundService.EXTRA_SPEED, settings.speed)
+                            .putExtra(BotForegroundService.EXTRA_VOICE_ID, settings.voiceId)
+                            .putExtra(BotForegroundService.EXTRA_SPEECH_PROVIDER, settings.speechProvider)
+                            .putExtra(BotForegroundService.EXTRA_API_VOICE_ID, settings.apiVoiceId)
+                            .putExtra(BotForegroundService.EXTRA_API_RANDOM_VOICE, settings.apiRandomVoice)
+                            .putExtra(BotForegroundService.EXTRA_TIKFINITY_CHANNEL_ID, settings.tikFinityChannelId)
+                            .putExtra(BotForegroundService.EXTRA_EDGE_VOICE_ID, settings.edgeVoiceId)
+                            .putExtra(BotForegroundService.EXTRA_TIKTOK_VOICE_ID, settings.tikTokVoiceId)
+                            .putExtra(BotForegroundService.EXTRA_FOLLOWER_ONLY, settings.followerOnlyChat)
+                            .putExtra(BotForegroundService.EXTRA_READ_FOLLOWS, settings.readFollows)
+                            .putExtra(BotForegroundService.EXTRA_READ_GIFTS, settings.readGifts)
+                            .putExtra(BotForegroundService.EXTRA_READ_SHARES, settings.readShares)
+                            .putExtra(BotForegroundService.EXTRA_SHARE_FOLLOWER_ONLY, settings.shareFollowerOnly)
+                            .putExtra(BotForegroundService.EXTRA_READ_JOINS, settings.readJoins)
+                            .putExtra(BotForegroundService.EXTRA_JOIN_FOLLOWER_ONLY, settings.joinFollowerOnly)
+                            .putExtra(BotForegroundService.EXTRA_READ_LIKES, settings.readLikes)
+                            .putExtra(BotForegroundService.EXTRA_RANDOM_VOICES, settings.randomVoices)
+                            .putExtra(BotForegroundService.EXTRA_COMMANDS_ENABLED, settings.customCommandsEnabled)
+                            .putStringArrayListExtra(BotForegroundService.EXTRA_CUSTOM_COMMANDS, ArrayList(settings.customCommands.map { "${it.key}=${it.value}" }))
+                            .putExtra(BotForegroundService.EXTRA_WELCOME_ENABLED, settings.welcomeEnabled)
+                            .putExtra(BotForegroundService.EXTRA_WELCOME_TEMPLATE, settings.welcomeTemplate)
+                            .putExtra(BotForegroundService.EXTRA_GIFT_MINIMUM_REPEAT, settings.giftMinimumRepeatCount)
+                            .putExtra(BotForegroundService.EXTRA_GIFT_TEMPLATE, settings.giftAlertTemplate)
+                        startService(intent)
+                    },
+                    onStop = {
+                        readerStatus.value = "Detenido"
+                        clearLiveChat()
+                        startService(Intent(this@MainActivity, BotForegroundService::class.java).setAction(BotForegroundService.ACTION_STOP))
+                    },
+                    onClearChat = { clearLiveChat() },
+                    onSkipComment = { commentId ->
+                        startService(
+                            Intent(this@MainActivity, BotForegroundService::class.java)
+                                .setAction(BotForegroundService.ACTION_SKIP_COMMENT)
+                                .putExtra(BotForegroundService.EXTRA_COMMENT_ID, commentId)
+                        )
+                    },
+                    onSetMuted = { muted ->
+                        startService(Intent(this@MainActivity, BotForegroundService::class.java)
+                            .setAction(BotForegroundService.ACTION_SET_MUTE)
+                            .putExtra(BotForegroundService.EXTRA_MUTED, muted))
+                    },
+                    onTestVoice = { settings ->
+                        val intent = Intent(this@MainActivity, BotForegroundService::class.java)
+                            .setAction(BotForegroundService.ACTION_TEST_VOICE)
+                            .putExtra(BotForegroundService.EXTRA_VOICE_ID, settings.voiceId)
+                            .putExtra(BotForegroundService.EXTRA_SPEECH_PROVIDER, settings.speechProvider)
+                            .putExtra(BotForegroundService.EXTRA_API_VOICE_ID, settings.apiVoiceId)
+                            .putExtra(BotForegroundService.EXTRA_API_RANDOM_VOICE, settings.apiRandomVoice)
+                            .putExtra(BotForegroundService.EXTRA_TIKFINITY_CHANNEL_ID, settings.tikFinityChannelId)
+                            .putExtra(BotForegroundService.EXTRA_EDGE_VOICE_ID, settings.edgeVoiceId)
+                            .putExtra(BotForegroundService.EXTRA_TIKTOK_VOICE_ID, settings.tikTokVoiceId)
+                            .putExtra(BotForegroundService.EXTRA_VOLUME, settings.volume)
+                            .putExtra(BotForegroundService.EXTRA_SPEED, settings.speed)
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
+                    },
+                    onDownloadVoice = { voiceId, onProgress, callback ->
+                        lifecycleScope.launch {
+                            runCatching {
+                                PiperSpeechEngine.downloadVoice(this@MainActivity, voiceId) { percent, stage ->
+                                    runOnUiThread { onProgress(percent, stage) }
+                                }
+                            }
+                                .onSuccess { runOnUiThread { callback(null) } }
+                                .onFailure { error ->
+                                    runOnUiThread { callback(error.message ?: "Error descargando la voz") }
+                                }
+                        }
+                    },
+                    onDeleteVoice = { voiceId, callback ->
+                        lifecycleScope.launch {
+                            runCatching { PiperSpeechEngine.deleteVoice(this@MainActivity, voiceId) }
+                                .onSuccess { runOnUiThread { callback(null) } }
+                                .onFailure { error ->
+                                    runOnUiThread { callback(error.message ?: "No se pudo eliminar la voz") }
+                                }
+                        }
+                    }
+                )
                 }
             }
         }
