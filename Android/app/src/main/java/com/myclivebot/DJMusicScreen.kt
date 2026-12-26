@@ -223,18 +223,8 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
-                        Surface(
-                            color = Color(0xFF1C1C1C),
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(0.dp, Color.Transparent)
-                        ) {
-                            Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
-                                Icon(Icons.Default.MusicNote, null, tint = palette.secondary, modifier = Modifier.size(24.dp))
-                            }
-                        }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text("Música", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                            Text(stringResource(R.string.dj_studio_subtitle), color = Color(0xFF8E8E93), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text("DJ Music, tu cabina", color = Color(0xFF8E8E93), style = MaterialTheme.typography.bodySmall)
                         }
                         Box {
@@ -323,16 +313,6 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                             }
                         }
                     }
-                }
-
-                Column(Modifier.fillMaxWidth().padding(top = 3.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(stringResource(R.string.dj_quick_commands), color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                        Box(Modifier.weight(1f).height(1.dp).background(palette.glassBorder))
-                        Text(stringResource(R.string.dj_live_label), color = palette.muted, style = MaterialTheme.typography.labelSmall)
-                    }
-                    DJShortcutLine(command = "!play", description = stringResource(R.string.dj_shortcut_play_desc))
-                    DJShortcutLine(command = "!skip", description = stringResource(R.string.dj_shortcut_skip_desc))
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -884,6 +864,21 @@ Surface(
                         }
                     }
                 }
+            }
+        }
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = Color(0xFF0F0F0F),
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, Color(0xFF222222))
+        ) {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Comandos del chat", color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                }
+                DJShortcutLine(command = "!play", description = stringResource(R.string.dj_shortcut_play_desc))
+                DJShortcutLine(command = "!skip", description = stringResource(R.string.dj_shortcut_skip_desc))
             }
         }
 
