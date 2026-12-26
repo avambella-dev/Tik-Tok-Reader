@@ -64,8 +64,8 @@ fun PanelScreen(
     val appTheme = LocalAppThemeColors.current
     Column(
                             modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Icon(Icons.Default.Tune, contentDescription = null, tint = appTheme.secondary, modifier = Modifier.size(24.dp))
@@ -147,7 +147,7 @@ fun PanelScreen(
                                 }
                             } else {
                             GlassCard {
-                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Text(stringResource(R.string.panel_volume), fontWeight = FontWeight.SemiBold)
@@ -170,7 +170,7 @@ fun PanelScreen(
                                     }
                                     OutlinedButton(
                                         onClick = onToggleMuted,
-                                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                                        modifier = Modifier.fillMaxWidth().height(44.dp),
                                         shape = RoundedCornerShape(15.dp)
                                     ) {
                                         Icon(if (voiceMuted) Icons.Default.VolumeOff else Icons.Default.VolumeMute, null)
@@ -178,7 +178,7 @@ fun PanelScreen(
                                     }
                                     OutlinedButton(
                                         onClick = { onTestVoice(buildReaderSettings()) },
-                                        modifier = Modifier.fillMaxWidth().height(50.dp),
+                                        modifier = Modifier.fillMaxWidth().height(44.dp),
                                         enabled = selectedProviderReady && !downloading,
                                         shape = RoundedCornerShape(15.dp)
                                     ) {
