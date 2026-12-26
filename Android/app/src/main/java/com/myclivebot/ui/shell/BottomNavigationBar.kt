@@ -9,12 +9,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Home
@@ -39,12 +39,11 @@ import com.myclivebot.LocalAppThemeColors
 fun FloatingBottomNavigationBar(
     selectedHome: Boolean,
     selectedDjMusic: Boolean,
+    selectedSoundEffects: Boolean,
     selectedSettings: Boolean,
-    selectedPanel: Boolean,
     onHomeClick: () -> Unit,
     onDjMusicClick: () -> Unit,
     onSettingsClick: () -> Unit,
-    onPanelClick: () -> Unit,
     onSoundEffectsClick: () -> Unit
 ) {
     val appTheme = LocalAppThemeColors.current
@@ -65,52 +64,38 @@ fun FloatingBottomNavigationBar(
             FloatingBottomNavigationItem(
                 modifier = Modifier.weight(1f),
                 selected = selectedHome,
-                selectedColor = appTheme.secondary,
+                selectedColor = Color.Black,
                 inactiveColor = appTheme.muted,
-                indicatorColor = appTheme.primary,
-                label = "Home",
-                icon = { Icon(Icons.Default.Home, contentDescription = null, modifier = Modifier.size(22.dp)) },
+                label = "Inicio",
+                icon = { Icon(Icons.Default.Home, contentDescription = null, modifier = Modifier.size(20.dp)) },
                 onClick = onHomeClick
             )
             FloatingBottomNavigationItem(
                 modifier = Modifier.weight(1f),
                 selected = selectedDjMusic,
-                selectedColor = appTheme.secondary,
+                selectedColor = Color.Black,
                 inactiveColor = appTheme.muted,
-                indicatorColor = appTheme.primary,
-                label = "DJ Music",
-                icon = { Icon(Icons.Default.Headphones, contentDescription = null, modifier = Modifier.size(22.dp)) },
+                label = "Música",
+                icon = { Icon(Icons.Default.Headphones, contentDescription = null, modifier = Modifier.size(20.dp)) },
                 onClick = onDjMusicClick
             )
             FloatingBottomNavigationItem(
                 modifier = Modifier.weight(1f),
-                selected = selectedSettings,
-                selectedColor = appTheme.secondary,
+                selected = selectedSoundEffects,
+                selectedColor = Color.Black,
                 inactiveColor = appTheme.muted,
-                indicatorColor = appTheme.primary,
-                label = "Settings",
-                icon = { Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(22.dp)) },
-                onClick = onSettingsClick
-            )
-            FloatingBottomNavigationItem(
-                modifier = Modifier.weight(1f),
-                selected = selectedPanel,
-                selectedColor = appTheme.secondary,
-                inactiveColor = appTheme.muted,
-                indicatorColor = appTheme.primary,
-                label = "Panel",
-                icon = { Icon(Icons.Default.Dashboard, contentDescription = null, modifier = Modifier.size(21.dp)) },
-                onClick = onPanelClick
-            )
-            FloatingBottomNavigationItem(
-                modifier = Modifier.weight(1f),
-                selected = false,
-                selectedColor = appTheme.secondary,
-                inactiveColor = appTheme.muted,
-                indicatorColor = appTheme.primary,
-                label = "Sound Effects",
-                icon = { Icon(Icons.Default.GraphicEq, contentDescription = null, modifier = Modifier.size(21.dp)) },
+                label = "Sonidos",
+                icon = { Icon(Icons.Default.GraphicEq, contentDescription = null, modifier = Modifier.size(20.dp)) },
                 onClick = onSoundEffectsClick
+            )
+            FloatingBottomNavigationItem(
+                modifier = Modifier.weight(1f),
+                selected = selectedSettings,
+                selectedColor = Color.Black,
+                inactiveColor = appTheme.muted,
+                label = "Ajustes",
+                icon = { Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(20.dp)) },
+                onClick = onSettingsClick
             )
         }
     }
@@ -122,38 +107,53 @@ private fun FloatingBottomNavigationItem(
     selected: Boolean,
     selectedColor: Color,
     inactiveColor: Color,
-    indicatorColor: Color,
     label: String,
     icon: @Composable () -> Unit,
     onClick: () -> Unit
 ) {
     val itemColor = if (selected) selectedColor else inactiveColor
-    Column(
+    Box(
         modifier = modifier
             .fillMaxHeight()
-            .clip(CircleShape)
-            .clickable(onClick = onClick),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 2.dp),
+        contentAlignment = Alignment.Center
     ) {
-        CompositionLocalProvider(LocalContentColor provides itemColor) {
-            icon()
+        if (selected) {
+            Row(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(Color.White)
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CompositionLocalProvider(LocalContentColor provides itemColor) { icon() }
+                Text(
+                    text = label,
+                    color = itemColor,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        } else {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                CompositionLocalProvider(LocalContentColor provides itemColor) { icon() }
+                Text(
+                    text = label,
+                    color = itemColor,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
         }
-        Text(
-            text = label,
-            color = itemColor,
-            fontSize = 9.5.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-            lineHeight = 11.sp,
-            maxLines = 1,
-            softWrap = false
-        )
-        Box(
-            modifier = Modifier
-                .padding(top = 3.dp)
-                .size(width = 16.dp, height = 2.5.dp)
-                .clip(CircleShape)
-                .background(if (selected) indicatorColor else Color.Transparent)
-        )
     }
 }

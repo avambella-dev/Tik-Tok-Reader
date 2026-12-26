@@ -1203,20 +1203,15 @@ private fun BotApp(
                 },
                 bottomBar = {
                     FloatingBottomNavigationBar(
-                        selectedHome = !showSettings && !showDjMusic && !showPanel,
+                        selectedHome = !showSettings && !showDjMusic,
                         selectedDjMusic = showDjMusic,
+                        selectedSoundEffects = false,
                         selectedSettings = showSettings,
-                        selectedPanel = showPanel,
                         onHomeClick = { showSettings = false; showDjMusic = false; showPanel = false },
                         onDjMusicClick = { showSettings = false; showDjMusic = true; showPanel = false },
                         onSettingsClick = { showSettings = true; showDjMusic = false; showPanel = false; selectedSettingsCategory = null; selectedSettingsGroup = null; showAppearanceSubpage = false; settingsSearchQuery = "" },
-                        onPanelClick = {
-                            showSettings = false
-                            showDjMusic = false
-                            showPanel = true
-                        },
                         onSoundEffectsClick = {
-                            comingSoonSection = "Sound Effects"
+                            comingSoonSection = "Sonidos"
                             showComingSoonDialog = true
                         }
                     )
@@ -1357,6 +1352,24 @@ private fun BotApp(
                                                 }
                                             }
                                         }
+                                    }
+                                }
+
+                                Surface(
+                                    onClick = { showPanel = true },
+                                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = Color(0xFF0F0F0F),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF222222))
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Icon(Icons.Default.Dashboard, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                                        Text("Abrir panel LIVE", modifier = Modifier.weight(1f), color = Color.White, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge)
+                                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = appTheme.muted)
                                     }
                                 }
 
