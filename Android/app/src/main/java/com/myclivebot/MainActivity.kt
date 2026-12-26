@@ -248,7 +248,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             var showBrandSplash by remember { mutableStateOf(true) }
             Box(Modifier.fillMaxSize()) {
-                BotApp(
+                if (!showBrandSplash) {
+                    BotApp(
                     externalStatus = readerStatus.value,
                     liveComments = liveComments,
                     liveStats = panelStats.value,
@@ -385,7 +386,8 @@ class MainActivity : ComponentActivity() {
                                 }
                         }
                     }
-                )
+                    )
+                }
                 if (showBrandSplash) {
                     IntroAnimation(
                         appLista = true,
@@ -525,7 +527,7 @@ private fun BotApp(
     val prefs = remember { context.getSharedPreferences("tiklbot_preferences", Context.MODE_PRIVATE) }
     var showInitialSetup by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        delay(1250)
+        delay(5000)
         if (!prefs.getBoolean("initial_setup_completed", false)) showInitialSetup = true
     }
     var selectedThemeId by remember { mutableStateOf(prefs.getString("appearance_theme", "obsidian") ?: "obsidian") }
