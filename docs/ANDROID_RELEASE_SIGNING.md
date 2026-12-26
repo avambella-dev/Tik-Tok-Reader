@@ -45,4 +45,4 @@ Android siempre muestra su confirmación de instalación; una aplicación normal
 - No distribuyas una APK debug como actualización de producción.
 - Prueba el proceso de actualización en un dispositivo antes de anunciar una versión.
 
-La configuración real de firma la determinan `app/build.gradle.kts` y `.github/workflows/android-apk.yml`. Mantén este documento sincronizado con esos archivos cuando cambie el proceso.
+La configuración real de firma la determinan `Android/app/build.gradle.kts` y `.github/workflows/android-apk.yml` (ejecuta Gradle desde `Android/`). Mantén este documento sincronizado con esos archivos cuando cambie el proceso.

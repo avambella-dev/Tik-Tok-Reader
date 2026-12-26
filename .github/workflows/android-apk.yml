@@ -26,13 +26,13 @@ jobs:
 
       - name: Validate official release notes template
         shell: bash
-        run: python3 scripts/generate-release-notes.py
+        run: python3 Android/scripts/generate-release-notes.py
 
       - name: Checkout Piper Kotlin engine and native submodules
         uses: actions/checkout@v4
         with:
           repository: piper-tts-apps/piper-kotlin
-          path: piper-kotlin
+          path: Android/piper-kotlin
           submodules: recursive
           fetch-depth: 0
 
@@ -83,8 +83,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          chmod +x scripts/prepare-piper-assets.sh
-          ./scripts/prepare-piper-assets.sh
+          chmod +x Android/scripts/prepare-piper-assets.sh
+          ./Android/scripts/prepare-piper-assets.sh
 
       - name: Configure persistent Android release signing
         if: (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/in-app-updater-signing-release')) || github.event_name == 'workflow_dispatch'
@@ -110,6 +110,7 @@ jobs:
       - name: Run unit tests and build debug APK (pull requests)
         if: ${{ !(github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/in-app-updater-signing-release'))) }}
         shell: bash
+        working-directory: Android
         run: |
           set -euo pipefail
           gradle testDebugUnitTest assembleDebug --no-daemon --stacktrace
@@ -117,6 +118,7 @@ jobs:
       - name: Verify debug APK
         if: ${{ !(github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/in-app-updater-signing-release'))) }}
         shell: bash
+        working-directory: Android
         run: |
           set -euo pipefail
           APK="app/build/outputs/apk/debug/app-debug.apk"
@@ -130,14 +132,15 @@ jobs:
         with:
           name: TikTokReader-debug-${{ github.sha }}
           path: |
-            app/build/outputs/apk/debug/app-debug.apk
-            app/build/outputs/apk/debug/app-debug.apk.sha256
+            Android/app/build/outputs/apk/debug/app-debug.apk
+            Android/app/build/outputs/apk/debug/app-debug.apk.sha256
           if-no-files-found: error
           retention-days: 30
 
       - name: Run unit tests and build signed release APK (main)
         if: (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/in-app-updater-signing-release')) || github.event_name == 'workflow_dispatch'
         shell: bash
+        working-directory: Android
         run: |
           set -euo pipefail
           gradle testDebugUnitTest assembleRelease --no-daemon --stacktrace
@@ -145,6 +148,7 @@ jobs:
       - name: Verify APK signature matches the permanent keystore
         if: (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/in-app-updater-signing-release')) || github.event_name == 'workflow_dispatch'
         shell: bash
+        working-directory: Android
         run: |
           set -euo pipefail
           APK="app/build/outputs/apk/release/app-release.apk"
@@ -157,6 +161,7 @@ jobs:
       - name: Prepare verified release assets
         if: (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/in-app-updater-signing-release')) || github.event_name == 'workflow_dispatch'
         shell: bash
+        working-directory: Android
         run: |
           set -euo pipefail
           APK="app/build/outputs/apk/release/app-release.apk"
@@ -172,6 +177,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: TikTokReader-release-${{ github.sha }}
-          path: release-assets/*
+          path: Android/release-assets/*
           if-no-files-found: error
           retention-days: 30

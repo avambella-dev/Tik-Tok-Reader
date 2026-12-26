@@ -8,14 +8,14 @@ Tik Tok Reader es una aplicación para Android y Windows orientada a la lectura 
 
 | Plataforma | Proyecto | Tecnología |
 |---|---|---|
-| Android | `app/` | Kotlin, Jetpack Compose y Material 3 |
+| Android | `Android/app/` | Kotlin, Jetpack Compose y Material 3 |
 | Windows | `Windows/` | Kotlin/JVM y Compose Desktop |
 
 Las dos aplicaciones tienen proyectos, procesos de compilación y empaquetado independientes. Los cambios documentales o del workflow de Windows no requieren modificar el módulo Android.
 
 ## Android
 
-Configuración declarada en `app/build.gradle.kts`:
+Configuración declarada en `Android/app/build.gradle.kts`:
 
 - Paquete de producción: `com.tiktokreader`.
 - Paquete de depuración: `com.tiktokreader.debug`.
@@ -36,13 +36,14 @@ Consulta [Windows/README.md](Windows/README.md) para requisitos, estado de valid
 
 Requisitos principales: JDK 17, Android SDK Platform 35, Build Tools 35.0.0, NDK 27.0.12077973, CMake 3.22.1 y Gradle 8.11.1.
 
-Con las dependencias Piper preparadas:
+El proyecto Gradle Android completo está dentro de `Android/` (incluye `app/`, scripts y configuración). Con JDK 17, Android SDK y las dependencias Piper preparadas:
 
 ```bash
+cd Android
 gradle testDebugUnitTest assembleDebug --no-daemon
 ```
 
-El workflow `.github/workflows/android-apk.yml` prepara dependencias nativas, ejecuta pruebas unitarias y compila. En ejecuciones de publicación de `main`, genera una APK Release y verifica su certificado frente al keystore configurado en GitHub Actions.
+El workflow `.github/workflows/android-apk.yml` trabaja desde `Android/`, prepara dependencias nativas, ejecuta pruebas unitarias y compila. En ejecuciones de publicación de `main`, genera una APK Release y verifica su certificado frente al keystore configurado en GitHub Actions.
 
 ## Publicaciones oficiales
 
@@ -71,5 +72,6 @@ La Release oficial se titula **Tik Tok Reader — Updates** y utiliza la etiquet
 
 ## Documentación
 
+- [Android: proyecto y compilación](Android/README.md)
 - [Windows: estado, requisitos y compilación](Windows/README.md)
 - [Firma permanente de APK Android](docs/ANDROID_RELEASE_SIGNING.md)
