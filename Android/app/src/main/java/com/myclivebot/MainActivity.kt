@@ -1384,17 +1384,93 @@ private fun BotApp(
                                     }
                                 }
 
-                                GlassCard {
-                                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Text("RECUENTO EN EL LIVE", color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                                Text(String.format(java.util.Locale.US, "%,d", liveStats.commentsReceived), color = Color.White, fontWeight = FontWeight.Black, style = MaterialTheme.typography.headlineSmall)
-                                                Text("Comentarios recibidos", color = appTheme.muted, style = MaterialTheme.typography.labelSmall)
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = Color(0xFF0F0F0F),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF222222))
+                                ) {
+                                    Column(
+                                        Modifier.fillMaxWidth().padding(14.dp),
+                                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Row(
+                                            Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(11.dp)
+                                        ) {
+                                            Box(
+                                                Modifier.size(42.dp).clip(CircleShape).background(Color(0xFF1C1C1C)),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                if (!selectedProfileAvatar.isNullOrBlank()) {
+                                                    AsyncImage(
+                                                        model = tikTokAvatarImageRequest(context, selectedProfileAvatar),
+                                                        contentDescription = null,
+                                                        modifier = Modifier.fillMaxSize().clip(CircleShape),
+                                                        contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                                                    )
+                                                } else {
+                                                    Icon(Icons.Default.AccountCircle, null, tint = Color(0xFF8E8E93), modifier = Modifier.size(27.dp))
+                                                }
                                             }
-                                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                                Text(String.format(java.util.Locale.US, "%,d", liveStats.newFollowers), color = Color.White, fontWeight = FontWeight.Black, style = MaterialTheme.typography.headlineSmall)
-                                                Text("Seguidores nuevos", color = appTheme.muted, style = MaterialTheme.typography.labelSmall)
+                                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                Text(
+                                                    selectedProfileUsername.takeIf { it.isNotBlank() }?.let { "@$it" } ?: "Selecciona un perfil",
+                                                    color = Color.White,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    maxLines = 1
+                                                )
+                                                Text(
+                                                    if (selectedProfileLive == true) "En directo en TikTok" else "Perfil seleccionado",
+                                                    color = Color(0xFF8E8E93),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                            Surface(
+                                                shape = RoundedCornerShape(20.dp),
+                                                color = Color(0xFF1C1C1C),
+                                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF333333))
+                                            ) {
+                                                Text(
+                                                    if (connected) "Conectado" else "Desconectado",
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                                    color = Color.White,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
+                                            }
+                                        }
+                                        HorizontalDivider(color = Color(0xFF222222))
+                                        Row(
+                                            Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            listOf(
+                                                "Comentarios" to liveStats.commentsReceived,
+                                                "Seguidores" to liveStats.newFollowers,
+                                                "Likes" to liveStats.totalLikes
+                                            ).forEach { (label, total) ->
+                                                Column(
+                                                    modifier = Modifier.weight(1f),
+                                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                                ) {
+                                                    Text(
+                                                        String.format(java.util.Locale.US, "%,d", total),
+                                                        color = Color.White,
+                                                        fontWeight = FontWeight.Bold,
+                                                        style = MaterialTheme.typography.titleLarge
+                                                    )
+                                                    Text(
+                                                        label,
+                                                        color = Color(0xFF8E8E93),
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        maxLines = 1
+                                                    )
+                                                }
                                             }
                                         }
                                     }
