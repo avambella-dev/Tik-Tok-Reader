@@ -109,6 +109,9 @@ import java.io.File
 import org.json.JSONObject
 import org.json.JSONArray
 
+private const val MAX_VISIBLE_LIVE_COMMENTS = 300
+private const val MAX_TRACKED_LIVE_COMMENT_IDS = 2_000
+
 private fun tikTokAvatarImageRequest(context: Context, url: String?): ImageRequest? {
     val safeUrl = url?.trim()?.takeIf { it.startsWith("https://") } ?: return null
     return ImageRequest.Builder(context)
@@ -133,12 +136,13 @@ class MainActivity : ComponentActivity() {
     private val liveComments = mutableStateListOf<LiveCommentUi>()
     private val panelStats = mutableStateOf(LiveSessionStatsSnapshot(emptyList(), emptyList(), 0L))
     private val liveHistory = mutableStateListOf<LiveHistoryRecord>()
-    private val liveCommentIds = HashSet<String>()
+    private val liveCommentIds = LinkedHashSet<String>()
     private val voiceMutedFromService = mutableStateOf(false)
     private var statusReceiverRegistered = false
     private var liveChatGeneration = 0L
     private var clearHistoryOnFirstStart = false
     private var chatClearJob: Job? = null
+    private var liveHistoryLoadJob: Job? = null
     private val statusReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
@@ -193,8 +197,14 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 BotForegroundService.ACTION_HISTORY_UPDATED -> {
-                    liveHistory.clear()
-                    liveHistory.addAll(LiveHistoryStore(this@MainActivity).load())
+                    liveHistoryLoadJob?.cancel()
+                    liveHistoryLoadJob = lifecycleScope.launch(Dispatchers.IO) {
+                        val records = LiveHistoryStore(this@MainActivity).load()
+                        withContext(Dispatchers.Main.immediate) {
+                            liveHistory.clear()
+                            liveHistory.addAll(records)
+                        }
+                    }
                 }
                 BotForegroundService.ACTION_COMMENT_SKIPPED -> {
                     val commentId = intent.getStringExtra(BotForegroundService.EXTRA_COMMENT_ID).orEmpty()
@@ -228,6 +238,13 @@ class MainActivity : ComponentActivity() {
 
     private fun insertLiveComment(comment: LiveCommentUi) {
         if (!liveCommentIds.add(comment.id)) return
+        while (liveCommentIds.size > MAX_TRACKED_LIVE_COMMENT_IDS) {
+            val iterator = liveCommentIds.iterator()
+            if (iterator.hasNext()) {
+                iterator.next()
+                iterator.remove()
+            } else break
+        }
         var low = 0
         var high = liveComments.size
         while (low < high) {
@@ -236,6 +253,11 @@ class MainActivity : ComponentActivity() {
             else high = middle
         }
         liveComments.add(low, comment)
+        // The chat UI only needs a recent rolling window. Persistent history
+        // remains in SQLite and is not deleted by this in-memory limit.
+        while (liveComments.size > MAX_VISIBLE_LIVE_COMMENTS) {
+            liveComments.removeAt(0)
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -464,7 +486,7 @@ class MainActivity : ComponentActivity() {
             val history = withContext(Dispatchers.IO) {
                 val store = LiveChatHistoryStore(this@MainActivity)
                 try {
-                    store.getAll()
+                    store.getAll(MAX_VISIBLE_LIVE_COMMENTS)
                 } finally {
                     store.close()
                 }
