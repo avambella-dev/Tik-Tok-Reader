@@ -233,9 +233,9 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                             }
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text("DJ MUSIC", color = palette.secondary, style = MaterialTheme.typography.labelMedium)
-                            Text(stringResource(R.string.dj_studio_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                            Text(stringResource(R.string.dj_studio_subtitle), color = palette.muted, style = MaterialTheme.typography.bodySmall)
+                            Text("Música", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.dj_studio_subtitle), color = Color(0xFF8E8E93), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("DJ Music, tu cabina", color = Color(0xFF8E8E93), style = MaterialTheme.typography.bodySmall)
                         }
                         Box {
                             val accessArrowRotation by animateFloatAsState(
@@ -245,22 +245,22 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                             )
                             Surface(
                                 modifier = Modifier.widthIn(min = 112.dp, max = 150.dp),
-                                color = Color.White.copy(alpha = if (accessMenu) .075f else .025f),
-                                shape = RoundedCornerShape(14.dp),
-                                border = BorderStroke(1.dp, palette.glassBorder.copy(alpha = if (accessMenu) .9f else .45f))
+                                color = Color(0xFF0F0F0F),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, Color(0xFF222222))
                             ) {
                                 TextButton(
                                     onClick = { accessMenu = !accessMenu },
                                     modifier = Modifier.fillMaxWidth(),
                                     contentPadding = PaddingValues(horizontal = 9.dp, vertical = 7.dp),
-                                    colors = ButtonDefaults.textButtonColors(contentColor = palette.secondary)
+                                    colors = ButtonDefaults.textButtonColors(contentColor = Color.White)
                                 ) {
                                     Column(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalAlignment = Alignment.End,
                                         verticalArrangement = Arrangement.spacedBy(3.dp)
                                     ) {
-                                        Text(stringResource(R.string.dj_access_label), style = MaterialTheme.typography.labelSmall, color = palette.muted, maxLines = 1)
+                                        Text(stringResource(R.string.dj_access_label), style = MaterialTheme.typography.labelSmall, color = Color(0xFF8E8E93), maxLines = 1)
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
                                             verticalAlignment = Alignment.CenterVertically,
@@ -327,7 +327,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
 
                 Column(Modifier.fillMaxWidth().padding(top = 3.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(stringResource(R.string.dj_quick_commands), color = palette.secondary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.dj_quick_commands), color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                         Box(Modifier.weight(1f).height(1.dp).background(palette.glassBorder))
                         Text(stringResource(R.string.dj_live_label), color = palette.muted, style = MaterialTheme.typography.labelSmall)
                     }
@@ -338,23 +338,23 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Default.MusicNote, contentDescription = null, tint = palette.secondary, modifier = Modifier.size(18.dp))
-                        Text(stringResource(R.string.dj_search_youtube), color = palette.secondary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.dj_search_youtube), color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                     }
                     OutlinedTextField(
                         value = searchText,
                         onValueChange = { searchText = it },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
-                        shape = RoundedCornerShape(15.dp),
-                        leadingIcon = { Icon(Icons.Default.MusicNote, contentDescription = null, tint = palette.secondary) },
+                        shape = RoundedCornerShape(14.dp),
+                        leadingIcon = { Icon(Icons.Default.MusicNote, contentDescription = null, tint = Color.White) },
                         label = { Text(stringResource(R.string.dj_search_question)) },
                         placeholder = { Text(stringResource(R.string.dj_search_placeholder)) },
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = palette.secondary,
-                            unfocusedBorderColor = palette.glassBorder,
-                            focusedContainerColor = Color.White.copy(alpha = .045f),
-                            unfocusedContainerColor = Color.White.copy(alpha = .025f),
-                            cursorColor = palette.secondary
+                            focusedBorderColor = Color.White,
+                            unfocusedBorderColor = Color(0xFF333333),
+                            focusedContainerColor = Color(0xFF0F0F0F),
+                            unfocusedContainerColor = Color(0xFF0F0F0F),
+                            cursorColor = Color.White
                         )
                     )
                 }
@@ -369,8 +369,8 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                     enabled = searchText.isNotBlank() && !searching,
                     modifier = Modifier.fillMaxWidth().height(50.dp),
                     shape = RoundedCornerShape(16.dp),
-                    color = palette.primary,
-                    border = BorderStroke(1.dp, palette.secondary.copy(alpha = .38f))
+                    color = Color.White,
+                    border = BorderStroke(1.dp, Color.White)
                 ) {
                     Box(
                         Modifier.fillMaxSize().background(Color.White),
@@ -383,21 +383,22 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                             Icon(Icons.Default.PlayCircle, null, modifier = Modifier.size(22.dp), tint = Color.Black)
                             Spacer(Modifier.width(9.dp))
                             Text(
-                                if (searching) "BUSCANDO…" else "BUSCAR CANCIONES",
-                                color = Color.White,
+                                if (searching) "Buscando…" else "Buscar canciones",
+                                color = Color.Black,
                                 fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = .65.sp
                             )
                             Spacer(Modifier.width(8.dp))
-                            Surface(color = Color.White.copy(alpha = .16f), shape = RoundedCornerShape(50)) {
-                                Icon(Icons.Default.SkipNext, null, modifier = Modifier.padding(3.dp).size(15.dp), tint = Color.White)
+                            Surface(color = Color.Black.copy(alpha = .08f), shape = RoundedCornerShape(50)) {
+                                Icon(Icons.Default.SkipNext, null, modifier = Modifier.padding(3.dp).size(15.dp), tint = Color.Black)
                             }
                         }
                     }
                 }
                 Surface(
-                    color = palette.surfaceVariant.copy(alpha = .42f),
-                    shape = RoundedCornerShape(13.dp)
+                    color = Color(0xFF0F0F0F),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, Color(0xFF222222))
                 ) {
                     Text(
                         state.message,
