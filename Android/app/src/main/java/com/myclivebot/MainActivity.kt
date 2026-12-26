@@ -2238,8 +2238,8 @@ private fun BotApp(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(Co.padding(horizontal = 22.dp, vertical = 24.dp)
-                                .verticalScroll(rememberScrollState()),  .padding(horizontal = 22.dp, vertical = 24.dp),
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = 22.dp, vertical = 24.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(13.dp)
                         ) {
