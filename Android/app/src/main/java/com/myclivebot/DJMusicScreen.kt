@@ -254,7 +254,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                                 label = "accessArrowRotation"
                             )
                             Surface(
-                                modifier = Modifier.width(150.dp),
+                                modifier = Modifier.widthIn(min = 112.dp, max = 150.dp),
                                 color = Color.White.copy(alpha = if (accessMenu) .075f else .025f),
                                 shape = RoundedCornerShape(14.dp),
                                 border = BorderStroke(1.dp, palette.glassBorder.copy(alpha = if (accessMenu) .9f else .45f))

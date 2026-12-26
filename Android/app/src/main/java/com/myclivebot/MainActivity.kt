@@ -2221,6 +2221,7 @@ private fun BotApp(
                             .fillMaxWidth()
                             .padding(horizontal = 22.dp)
                             .widthIn(max = 420.dp)
+                            .fillMaxHeight(0.9f)
                             .graphicsLayer {
                                 scaleX = updateDialogScale
                                 scaleY = updateDialogScale
@@ -2237,8 +2238,8 @@ private fun BotApp(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(Color(0xFF0F0F0F))
-                                .padding(horizontal = 22.dp, vertical = 24.dp),
+                                .background(Co.padding(horizontal = 22.dp, vertical = 24.dp)
+                                .verticalScroll(rememberScrollState()),  .padding(horizontal = 22.dp, vertical = 24.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(13.dp)
                         ) {
