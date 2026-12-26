@@ -84,6 +84,7 @@ import com.myclivebot.ui.components.SectionHeader
 import com.myclivebot.ui.components.GlassCard
 import com.myclivebot.ui.panel.PanelScreen
 import com.myclivebot.ui.settings.SettingSwitch
+import com.myclivebot.ui.settings.LiveSettingSwitch
 import com.myclivebot.ui.settings.EditableStringList
 import com.myclivebot.ui.settings.CustomCommandEditor
 import com.myclivebot.ui.settings.CustomCommandEntry
