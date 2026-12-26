@@ -2,10 +2,13 @@ name: Android APK
 
 on:
   push:
-    branches: [ main, master, feature/in-app-updater-signing-release ]
-    tags: [ 'v*' ]
+    branches: [main]
+    paths:
+      - "Android/**"
   pull_request:
-    branches: [ main, master ]
+    branches: [main]
+    paths:
+      - "Android/**"
   workflow_dispatch:
 
 permissions:
