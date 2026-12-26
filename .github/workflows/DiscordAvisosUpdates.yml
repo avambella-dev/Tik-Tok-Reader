@@ -65,6 +65,7 @@ jobs:
           import re
           import urllib.error
           import urllib.request
+          from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
           with open(os.path.join(os.environ["RUNNER_TEMP"], "tiktokreader-official-release.json"), encoding="utf-8") as file:
               release = json.load(file)
@@ -149,7 +150,7 @@ jobs:
           embed = {
               "title": "Nueva actualización disponible",
               "url": release_url,
-              "description": "**Tik Tok Reader** ya tiene una nueva publicación oficial.\n\n[Descargar Android](" + android_url + ") · [Descargar Windows](" + windows_url + ")\n[Ver Release](" + release_url + ")",
+              "description": "**Tik Tok Reader** ya tiene una nueva actualización oficial.\\nDescarga la versión correspondiente a tu dispositivo.",
               "color": 0x8B5CF6,
               "author": {"name": "TIK TOK READER  |  A. Vambella Dev", "icon_url": "https://avatars.githubusercontent.com/u/319782514?v=4"},
               "thumbnail": {"url": "https://raw.githubusercontent.com/avambella-dev/Tik-Tok-Reader/refs/heads/main/icon/1000559989.png"},
@@ -164,11 +165,31 @@ jobs:
               "avatar_url": "https://raw.githubusercontent.com/avambella-dev/Tik-Tok-Reader/main/icon/1000559989.png",
               "allowed_mentions": {"parse": []},
               "embeds": [embed],
+              "components": [
+                  {
+                      "type": 1,
+                      "components": [
+                          {"type": 2, "style": 5, "label": "Descargar Android", "url": android_url},
+                          {"type": 2, "style": 5, "label": "Descargar Windows", "url": windows_url},
+                          {"type": 2, "style": 5, "label": "Ver Release", "url": release_url},
+                      ],
+                  }
+              ],
           }
 
           webhook = os.environ["DISCORD_WEBHOOK_URL"]
+          webhook_parts = urlsplit(webhook)
+          webhook_query = dict(parse_qsl(webhook_parts.query, keep_blank_values=True))
+          webhook_query["with_components"] = "true"
+          webhook_with_components = urlunsplit((
+              webhook_parts.scheme,
+              webhook_parts.netloc,
+              webhook_parts.path,
+              urlencode(webhook_query),
+              webhook_parts.fragment,
+          ))
           request = urllib.request.Request(
-              webhook,
+              webhook_with_components,
               data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
               headers={
                   "Content-Type": "application/json",
