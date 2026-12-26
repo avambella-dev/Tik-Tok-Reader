@@ -723,6 +723,7 @@ private fun BotApp(
     var showPanel by remember { mutableStateOf(false) }
     var showPanelHistory by remember { mutableStateOf(false) }
     var selectedSettingsCategory by remember { mutableStateOf<String?>(null) }
+  var selectedSettingsGroup by remember { mutableStateOf<String?>(null) }
     var showAppearanceSubpage by remember { mutableStateOf(false) }
     var appLanguageTag by remember { mutableStateOf(prefs.getString("app_language", "es") ?: "es") }
     var languageMenuExpanded by remember { mutableStateOf(false) }
@@ -1203,7 +1204,7 @@ private fun BotApp(
                         selectedPanel = showPanel,
                         onHomeClick = { showSettings = false; showDjMusic = false; showPanel = false },
                         onDjMusicClick = { showSettings = false; showDjMusic = true; showPanel = false },
-                        onSettingsClick = { showSettings = true; showDjMusic = false; showPanel = false; selectedSettingsCategory = null; showAppearanceSubpage = false; settingsSearchQuery = "" },
+                        onSettingsClick = { showSettings = true; showDjMusic = false; showPanel = false; selectedSettingsCategory = null; selectedSettingsGroup = null; showAppearanceSubpage = false; settingsSearchQuery = "" },
                         onPanelClick = {
                             showSettings = false
                             showDjMusic = false
@@ -1496,12 +1497,26 @@ private fun BotApp(
                     ) {
                     item {
                         SettingsCategoryNavigator(
+                            selectedSettingsGroup = selectedSettingsGroup,
+                            onSelectedSettingsGroupChange = { selectedSettingsGroup = it },
                             selectedSettingsCategory = selectedSettingsCategory,
                             onSelectedSettingsCategoryChange = { selectedSettingsCategory = it },
                             showAppearanceSubpage = showAppearanceSubpage,
                             onShowAppearanceSubpageChange = { showAppearanceSubpage = it },
                             settingsSearchQuery = settingsSearchQuery,
-                            onSettingsSearchQueryChange = { settingsSearchQuery = it }
+                            onSettingsSearchQueryChange = { settingsSearchQuery = it },
+                            onOpenHomeConnections = {
+                                showSettings = false
+                                showDjMusic = false
+                                showPanel = false
+                                connectionsMenuExpanded = true
+                            },
+                            onOpenHomeProfiles = {
+                                showSettings = false
+                                showDjMusic = false
+                                showPanel = false
+                                profileMenuExpanded = true
+                            }
                         )
                     }
                     if (selectedSettingsCategory == "display_language" && !showAppearanceSubpage) {
