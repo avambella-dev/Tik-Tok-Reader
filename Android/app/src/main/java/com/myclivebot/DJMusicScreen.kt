@@ -389,22 +389,8 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
             }
         }
 
-        Surface(color = Color.Transparent, shape = RoundedCornerShape(0.dp), shadowElevation = 0.dp, border = BorderStroke(0.dp, Color.Transparent)) {
-            Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(stringResource(R.string.dj_youtube_library), color = palette.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
-                        Text(stringResource(R.string.dj_discover_songs), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        Text(stringResource(R.string.dj_choose_track), color = palette.muted, style = MaterialTheme.typography.bodySmall)
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Surface(
-                            color = palette.surfaceVariant,
-                            shape = RoundedCornerShape(13.dp),
-                            border = BorderStroke(1.dp, palette.glassBorder)
-                        ) {
-                            YouTubeVectorMark(Modifier.padding(9.dp).size(23.dp))
-                        }
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (searchResults.isNotEmpty()) {
                         IconButton(
                             onClick = { searchResults = emptyList() },
                             enabled = searchResults.isNotEmpty(),
@@ -417,25 +403,10 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                                 modifier = Modifier.size(20.dp)
                             )
                         }
-                    }
                 }
                 if (searching) {
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                     Text(stringResource(R.string.dj_searching_tracks), color = palette.muted, style = MaterialTheme.typography.bodySmall)
-                }
-                if (searchResults.isEmpty() && !searching) {
-                    Column(
-                        Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Surface(color = palette.secondary.copy(alpha = .08f), shape = RoundedCornerShape(22.dp), modifier = Modifier.size(58.dp)) {}
-                            Icon(Icons.Default.MusicNote, contentDescription = null, tint = palette.secondary.copy(alpha = .8f), modifier = Modifier.size(28.dp))
-                        }
-                        Text(stringResource(R.string.dj_empty_search_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        Text(stringResource(R.string.dj_empty_search_desc), color = palette.muted, style = MaterialTheme.typography.bodySmall)
-                    }
                 }
                 searchResults.forEachIndexed { index, track ->
                     Surface(
