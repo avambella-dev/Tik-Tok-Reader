@@ -977,7 +977,7 @@ private fun BotApp(
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             Scaffold(
                 containerColor = Color.Transparent,
-                contentColor = Color(0xFFF0F1F3),
+                contentColor = Color.White,
                 topBar = {
                     TopAppBar(
                         title = {
@@ -1183,7 +1183,7 @@ private fun BotApp(
                         },
                         colors = TopAppBarDefaults.topAppBarColors(
                             containerColor = appTheme.panel.copy(alpha = .94f),
-                            titleContentColor = Color(0xFFF0F1F3),
+                            titleContentColor = Color.White,
                             actionIconContentColor = appTheme.secondary
                         )
                     )
@@ -1603,7 +1603,7 @@ private fun BotApp(
                                                 shape = RoundedCornerShape(13.dp),
                                                 colors = IconButtonDefaults.filledTonalIconButtonColors(
                                                     containerColor = Color.White,
-                                                    contentColor = Color(0xFF10201F),
+                                                    contentColor = Color.Black,
                                                     disabledContainerColor = Color.White.copy(alpha = .07f),
                                                     disabledContentColor = appTheme.muted
                                                 )
