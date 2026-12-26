@@ -1023,10 +1023,7 @@ private fun BotApp(
                                 style = MaterialTheme.typography.titleMedium.copy(
                                     color = Color.White,
                                     fontFamily = FontFamily.SansSerif,
-                                    shadow = Shadow(
-                                        color = Color(0xFF999999).copy(alpha = .45f + gradientPhase * .35f),
-                                        blurRadius = 7f + gradientPhase * 8f
-                                    )
+                                    shadow = Shadow(color = Color.Transparent, blurRadius = 0f)
                                 )
                             )
                         },
@@ -1048,7 +1045,7 @@ private fun BotApp(
                                         shape = RoundedCornerShape(12.dp),
                                         color = Color.White.copy(alpha = .045f),
                                         border = androidx.compose.foundation.BorderStroke(1.dp, appTheme.secondary.copy(alpha = .28f)),
-                                        shadowElevation = 5.dp
+                                        shadowElevation = 0.dp
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(Icons.Default.Hub, contentDescription = stringResource(R.string.home_connections_accessibility), tint = appTheme.secondary, modifier = Modifier.size(18.dp))
@@ -1149,7 +1146,7 @@ private fun BotApp(
                                     onDismissRequest = { profileMenuExpanded = false },
                                     modifier = Modifier
                                         .background(
-                                            Brush.linearGradient(listOf(appTheme.panel, appTheme.surfaceVariant, appTheme.panel)),
+                                            appTheme.panel,
                                             RoundedCornerShape(22.dp)
                                         )
                                         .border(1.dp, appTheme.glassBorder, RoundedCornerShape(22.dp))
@@ -2298,7 +2295,7 @@ private fun BotApp(
                                 modifier = Modifier.size(46.dp).clip(CircleShape)
                                     .border(
                                         1.5.dp,
-                                        Brush.linearGradient(listOf(Color(0xFF64D9C5), Color.White)),
+                                        Color.White,
                                         CircleShape
                                     ),
                                 contentScale = androidx.compose.ui.layout.ContentScale.Crop
@@ -2376,31 +2373,17 @@ private fun BotApp(
                                 alpha = updateDialogAlpha
                             },
                         shape = RoundedCornerShape(30.dp),
-                        color = Color(0xE817202B),
+                        color = Color(0xFF0F0F0F),
                         border = androidx.compose.foundation.BorderStroke(
                             1.dp,
-                            Brush.linearGradient(
-                                listOf(
-                                    Color.White.copy(alpha = .72f),
-                                    Color.White.copy(alpha = .18f),
-                                    Color(0xFF75A9FF).copy(alpha = .38f)
-                                )
-                            )
+                            Color(0xFF333333)
                         ),
-                        shadowElevation = 28.dp
+                        shadowElevation = 0.dp
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(
-                                            Color.White.copy(alpha = .075f),
-                                            Color(0xFF101923).copy(alpha = .18f),
-                                            Color(0xFF64D9C5).copy(alpha = .045f)
-                                        )
-                                    )
-                                )
+                                .background(Color(0xFF0F0F0F))
                                 .padding(horizontal = 22.dp, vertical = 24.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(13.dp)
@@ -2629,7 +2612,7 @@ private fun LiveChatPanel(
                                 shape = CircleShape,
                                 color = LocalAppThemeColors.current.secondary.copy(alpha = .96f),
                                 contentColor = Color(0xFF10151D),
-                                shadowElevation = 8.dp
+                                shadowElevation = 0.dp
                             ) {
                                 Box(
                                     modifier = Modifier.size(42.dp),
@@ -3057,7 +3040,7 @@ private fun InitialSetupDialog(onFinish: () -> Unit) {
                             model = "https://avatars.githubusercontent.com/u/319782514?v=4",
                             contentDescription = "Avatar de GitHub avambella-dev",
                             modifier = Modifier.size(76.dp).clip(CircleShape)
-                                .border(2.dp, Brush.linearGradient(listOf(Color(0xFF64D9C5), Color(0xFF75A9FF))), CircleShape),
+                                .border(2.dp, Color.White, CircleShape),
                             contentScale = androidx.compose.ui.layout.ContentScale.Crop
                         )
                     }
