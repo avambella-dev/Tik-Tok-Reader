@@ -161,6 +161,9 @@ internal fun IntroAnimation(appLista: Boolean, onTerminado: () -> Unit) {
             true
         } ?: false
         if (!rutasIniciales) {
+            // A parsing fallback may skip the vector animation, but it must
+            // never uncover an uncomposed Home screen.
+            snapshotFlow { lista }.first { it }
             salida = 1f
             terminar()
             return@LaunchedEffect
