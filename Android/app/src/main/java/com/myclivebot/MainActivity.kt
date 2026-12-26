@@ -1265,7 +1265,8 @@ private fun BotApp(
                     } else if (!showSettings) {
                         Box(Modifier.fillMaxSize()) {
                             Column(
-                                Modifier.fillMaxSize()
+                                Modifier.fillMaxWidth()
+                                    .verticalScroll(rememberScrollState())
                                     .padding(horizontal = 14.dp, vertical = 8.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
