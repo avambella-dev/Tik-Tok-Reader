@@ -2022,18 +2022,38 @@ private fun BotApp(
                     }
                     item {
                         if (speechProvider == "piper") {
-                        SectionHeader("06", stringResource(R.string.voice_piper_catalog), stringResource(R.string.voice_piper_catalog_desc))
+                        Text(
+                            "Voz seleccionada",
+                            color = Color(0xFF8E8E93),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
                         Column(Modifier.fillMaxWidth()) {
                             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                                Text(stringResource(R.string.voice_select), color = LocalAppThemeColors.current.secondary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
-                                OutlinedButton(
+                                Surface(
                                     onClick = { voiceMenuExpanded = true },
-                                    modifier = Modifier.fillMaxWidth().height(54.dp),
-                                    shape = RoundedCornerShape(15.dp)
+                                    modifier = Modifier.fillMaxWidth(),
+                                    color = Color(0xFF0F0F0F),
+                                    shape = RoundedCornerShape(16.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF222222))
                                 ) {
-                                    Icon(Icons.Default.RecordVoiceOver, null, tint = LocalAppThemeColors.current.primary)
-                                    Text("  ${selectedVoice.name}", modifier = Modifier.weight(1f))
-                                    Icon(Icons.Default.ExpandMore, null)
+                                    Row(
+                                        Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 14.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Box(
+                                            Modifier.size(36.dp).background(Color(0xFF1C1C1C), RoundedCornerShape(10.dp)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(Icons.Default.RecordVoiceOver, contentDescription = null, tint = Color.White)
+                                        }
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                            Text(selectedVoice.name, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                            Text(selectedVoice.description, color = Color(0xFF8E8E93), fontSize = 13.sp, maxLines = 2)
+                                        }
+                                        Icon(Icons.Default.ExpandMore, contentDescription = null, tint = Color(0xFF8E8E93))
+                                    }
                                 }
                                 if (voiceMenuExpanded) {
                                     AlertDialog(
@@ -2078,7 +2098,6 @@ private fun BotApp(
                                         }
                                     )
                                 }
-                                Text(selectedVoice.description, color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
                                 if (!selectedVoice.official) {
                                     Text(stringResource(R.string.voice_community_notice), color = Color(0xFFFFD18A), style = MaterialTheme.typography.bodySmall)
                                 }
