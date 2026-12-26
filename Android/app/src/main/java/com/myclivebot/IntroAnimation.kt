@@ -1,5 +1,9 @@
 package com.myclivebot
 
+import android.content.Context
+import android.media.AudioManager
+import android.media.MediaPlayer
+
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.foundation.Canvas
@@ -12,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -35,6 +40,7 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -58,6 +64,18 @@ internal fun IntroAnimation(appLista: Boolean, onTerminado: () -> Unit) {
     var ms by remember { mutableLongStateOf(0L) }
     var salida by remember { mutableFloatStateOf(0f) }
     var quieto by remember { mutableStateOf(false) }
+    val contexto = LocalContext.current
+
+    DisposableEffect(contexto) {
+        val audio = contexto.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val player = if (audio.ringerMode == AudioManager.RINGER_MODE_NORMAL) {
+            MediaPlayer.create(contexto, R.raw.intro_sonido)?.apply {
+                setVolume(.7f, .7f)
+                start()
+            }
+        } else null
+        onDispose { player?.release() }
+    }
     val lista by rememberUpdatedState(appLista)
     val terminar by rememberUpdatedState(onTerminado)
 
