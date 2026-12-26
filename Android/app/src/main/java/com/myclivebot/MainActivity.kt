@@ -1643,7 +1643,6 @@ private fun BotApp(
                                 }
                                 }
                             }
-                        }
                     } else {
                     LazyColumn(
                         state = settingsListState,
