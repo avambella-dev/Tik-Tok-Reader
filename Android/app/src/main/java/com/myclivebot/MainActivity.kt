@@ -743,9 +743,19 @@ private fun BotApp(
     var apiVoiceMenuExpanded by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Detenido") }
     var voiceInstalled by remember(voiceId) { mutableStateOf(false) }
+    var voiceInstallStatuses by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
     LaunchedEffect(voiceId) {
         voiceInstalled = withContext(Dispatchers.IO) {
             PiperSpeechEngine.isVoiceInstalled(context, voiceId)
+        }
+    }
+    LaunchedEffect(voiceMenuExpanded) {
+        if (voiceMenuExpanded) {
+            voiceInstallStatuses = withContext(Dispatchers.IO) {
+                PiperVoiceCatalog.voices.associate { voice ->
+                    voice.id to PiperSpeechEngine.isVoiceInstalled(context, voice.id)
+                }
+            }
         }
     }
     val selectedProviderReady = speechProvider != "piper" || voiceInstalled
@@ -1956,14 +1966,18 @@ private fun BotApp(
                                     Text(stringResource(R.string.settings_storage_explain), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
                                     OutlinedButton(
                                         onClick = {
-                                            runCatching {
-                                                context.cacheDir.deleteRecursively()
-                                                context.imageLoader.memoryCache?.clear()
-                                                context.imageLoader.diskCache?.clear()
-                                            }.onSuccess {
-                                                cacheClearedMessage = context.getString(R.string.settings_cache_cleared)
-                                            }.onFailure {
-                                                cacheClearedMessage = context.getString(R.string.settings_cache_failed, it.message ?: "unknown error")
+                                            backgroundScope.launch {
+                                                val result = withContext(Dispatchers.IO) {
+                                                    runCatching {
+                                                        context.cacheDir.deleteRecursively()
+                                                        context.imageLoader.memoryCache?.clear()
+                                                        context.imageLoader.diskCache?.clear()
+                                                    }
+                                                }
+                                                cacheClearedMessage = result.fold(
+                                                    onSuccess = { context.getString(R.string.settings_cache_cleared) },
+                                                    onFailure = { context.getString(R.string.settings_cache_failed, it.message ?: "unknown error") }
+                                                )
                                             }
                                         },
                                         modifier = Modifier.fillMaxWidth(),
@@ -2282,7 +2296,7 @@ private fun BotApp(
                                                 verticalArrangement = Arrangement.spacedBy(7.dp)
                                             ) {
                                                 PiperVoiceCatalog.voices.forEach { voice ->
-                                                    val installed = PiperSpeechEngine.isVoiceInstalled(context, voice.id)
+                                                    val installed = voiceInstallStatuses[voice.id] == true
                                                     Surface(
                                                         onClick = {
                                                             voiceId = voice.id
@@ -2338,8 +2352,13 @@ private fun BotApp(
                                                     downloading = false
                                                     if (error == null) {
                                                         downloadProgress = 100
-                                                        voiceInstalled = PiperSpeechEngine.isVoiceInstalled(context, voiceId)
-                                                        voiceError = if (voiceInstalled) "Voz instalada y validada." else "No se pudo validar el modelo."
+                                                        backgroundScope.launch {
+                                                            val installed = withContext(Dispatchers.IO) {
+                                                                PiperSpeechEngine.isVoiceInstalled(context, voiceId)
+                                                            }
+                                                            voiceInstalled = installed
+                                                            voiceError = if (installed) "Voz instalada y validada." else "No se pudo validar el modelo."
+                                                        }
                                                     } else voiceError = error
                                                 }
                                             },
