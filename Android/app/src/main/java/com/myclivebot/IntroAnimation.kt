@@ -72,6 +72,7 @@ internal fun IntroAnimation(appLista: Boolean, onTerminado: () -> Unit) {
     var salida by remember { mutableFloatStateOf(0f) }
     var quieto by remember { mutableStateOf(false) }
     var audioFinalizado by remember { mutableStateOf(false) }
+    var audioIniciado by remember { mutableStateOf(false) }
     val contexto = LocalContext.current
 
     val partes by produceState<List<IntroPath>>(initialValue = emptyList()) {
@@ -122,7 +123,13 @@ internal fun IntroAnimation(appLista: Boolean, onTerminado: () -> Unit) {
                 player.setVolume(.7f, .7f)
                 player.setOnPreparedListener { prepared ->
                     if (!disposed && !released) {
-                        runCatching { prepared.start() }.onFailure { releasePlayer() }
+                        runCatching {
+                            prepared.start()
+                            audioIniciado = true
+                        }.onFailure {
+                            audioFinalizado = true
+                            releasePlayer()
+                        }
                     }
                 }
                 player.setOnCompletionListener {
@@ -177,6 +184,11 @@ internal fun IntroAnimation(appLista: Boolean, onTerminado: () -> Unit) {
         // The animation clock starts immediately. The waveform keeps pulsing
         // while Home composes; the exit only begins after Home, audio and SVG
         // assets are all ready, preserving the original visual timings.
+        // Start the visual clock with the audio when preparation succeeds.
+        // A bounded fallback prevents a broken media decoder from blocking the intro.
+        withTimeoutOrNull(3000L) {
+            snapshotFlow { audioIniciado || audioFinalizado }.first { it }
+        }
         val cero = withFrameMillis { it }
         var inicioSalida = -1L
         while (salida < 1f) {
