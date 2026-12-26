@@ -1020,13 +1020,23 @@ private fun BotApp(
                     if (!showSettings && !showDjMusic && !showPanel) {
                     TopAppBar(
                         title = {
-                            Text(
-                                "Tik Tok Reader",
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                style = MaterialTheme.typography.titleMedium,
-                                maxLines = 1
-                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                                Text(
+                                    if (appLanguageTag.startsWith("es")) "Inicio" else "Home",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 24.sp,
+                                    lineHeight = 28.sp,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    "Tik Tok Reader",
+                                    color = Color(0xFF8E8E93),
+                                    fontSize = 13.sp,
+                                    lineHeight = 16.sp,
+                                    maxLines = 1
+                                )
+                            }
                         },
                         actions = {
                             val profileAvatarScale by animateFloatAsState(
@@ -1042,17 +1052,17 @@ private fun BotApp(
                                 Box {
                                     Surface(
                                         onClick = { connectionsMenuExpanded = !connectionsMenuExpanded },
-                                        modifier = Modifier.size(36.dp),
+                                        modifier = Modifier.size(44.dp),
                                         shape = RoundedCornerShape(12.dp),
-                                        color = Color.White.copy(alpha = .045f),
-                                        border = androidx.compose.foundation.BorderStroke(1.dp, appTheme.secondary.copy(alpha = .28f)),
+                                        color = Color(0xFF0F0F0F),
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF222222)),
                                         shadowElevation = 0.dp
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
-                                            Icon(Icons.Default.Hub, contentDescription = stringResource(R.string.home_connections_accessibility), tint = appTheme.secondary, modifier = Modifier.size(18.dp))
+                                            Icon(Icons.Default.Hub, contentDescription = stringResource(R.string.home_connections_accessibility), tint = Color.White, modifier = Modifier.size(20.dp))
                                             Box(
                                                 Modifier.align(Alignment.BottomEnd).padding(5.dp).size(5.dp)
-                                                    .clip(CircleShape).background(Color(0xFFBDBDBD))
+                                                    .clip(CircleShape).background(if (connected) Color.White else Color(0xFF8E8E93))
                                                     .border(1.dp, appTheme.panel, CircleShape)
                                             )
                                         }
