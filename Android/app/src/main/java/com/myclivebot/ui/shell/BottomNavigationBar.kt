@@ -125,15 +125,15 @@ private fun FloatingBottomNavigationItem(
                 modifier = Modifier
                     .clip(CircleShape)
                     .background(Color.White)
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    .padding(horizontal = 5.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 CompositionLocalProvider(LocalContentColor provides itemColor) { icon() }
                 Text(
                     text = label,
                     color = itemColor,
-                    fontSize = 11.sp,
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     softWrap = false
