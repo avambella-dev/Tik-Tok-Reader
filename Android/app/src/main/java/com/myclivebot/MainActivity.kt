@@ -28,7 +28,6 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.content.FileProvider
 import android.content.ClipData
 import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.LinearEasing
@@ -239,30 +238,16 @@ class MainActivity : ComponentActivity() {
         liveComments.add(low, comment)
     }
 
-    private val notificationPermission =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableImmersiveFullscreen()
-        liveHistory.addAll(LiveHistoryStore(this).load())
         // A cold launch clears old session history asynchronously in onStart.
         // The foreground LIVE service itself is never stopped or modified.
         clearHistoryOnFirstStart = savedInstanceState == null
         setContent {
             var showBrandSplash by remember { mutableStateOf(true) }
             Box(Modifier.fillMaxSize()) {
-                if (showBrandSplash) {
-                    IntroAnimation(
-                        appLista = true,
-                        onTerminado = {
-                            showBrandSplash = false
-                            if (Build.VERSION.SDK_INT >= 33) {
-                                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            }
-                        }
-                    )
-                } else {
                 BotApp(
                     externalStatus = readerStatus.value,
                     liveComments = liveComments,
@@ -401,6 +386,11 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 )
+                if (showBrandSplash) {
+                    IntroAnimation(
+                        appLista = true,
+                        onTerminado = { showBrandSplash = false }
+                    )
                 }
             }
         }
