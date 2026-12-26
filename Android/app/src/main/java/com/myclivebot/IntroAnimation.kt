@@ -128,7 +128,10 @@ internal fun IntroAnimation(appLista: Boolean, onTerminado: () -> Unit) {
                         runCatching { prepared.start() }.onFailure { releasePlayer() }
                     }
                 }
-                player.setOnCompletionListener {\n                    audioFinalizado = true\n                    releasePlayer()\n                }
+                player.setOnCompletionListener {
+                    audioFinalizado = true
+                    releasePlayer()
+                }
                 player.setOnErrorListener { _, _, _ ->
                     audioFinalizado = true
                     releasePlayer()
