@@ -724,6 +724,7 @@ private fun BotApp(
     var showDjMusic by remember { mutableStateOf(false) }
     var showPanel by remember { mutableStateOf(false) }
     var showPanelHistory by remember { mutableStateOf(false) }
+    var selectedHomeActivityTab by remember { mutableStateOf("Chat") }
     var selectedSettingsCategory by remember { mutableStateOf<String?>(null) }
   var selectedSettingsGroup by remember { mutableStateOf<String?>(null) }
     var showAppearanceSubpage by remember { mutableStateOf(false) }
@@ -1563,19 +1564,83 @@ private fun BotApp(
                                     )
                                 }
 
-                                HorizontalDivider(color = Color.White.copy(alpha = .12f))
-                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                                        Text("02", color = appTheme.secondary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Black)
-                                        Text(stringResource(R.string.home_live_chat), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                                        Spacer(Modifier.weight(1f))
-                                        Icon(Icons.Default.Forum, null, tint = appTheme.secondary, modifier = Modifier.size(20.dp))
+                                Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("Actividad", color = Color(0xFF8E8E93), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp))
+                                    Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = Color(0xFF0F0F0F), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF222222))) {
+                                        Row(Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            listOf("Chat", "Donadores", "Likes", "Historial").forEach { tab ->
+                                                val selected = selectedHomeActivityTab == tab
+                                                Surface(onClick = { selectedHomeActivityTab = tab }, modifier = Modifier.weight(1f).height(36.dp), shape = RoundedCornerShape(9.dp), color = if (selected) Color.White else Color.Transparent) {
+                                                    Box(contentAlignment = Alignment.Center) {
+                                                        Text(tab, color = if (selected) Color.Black else Color(0xFF8E8E93), fontSize = 13.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
+                                                    }
+                                                }
+                                            }
+                                        }
                                     }
-                                    LiveChatPanel(
-                                        liveComments = liveComments,
-                                        onSkipComment = onSkipComment,
-                                        onClearChat = onClearChat,
-                                        modifier = Modifier
+                                    Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = Color(0xFF0F0F0F), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF222222))) {
+                                        Column(Modifier.fillMaxWidth()) {
+                                            when (selectedHomeActivityTab) {
+                                                "Chat" -> {
+                                                    val entries = liveComments.asReversed().take(8)
+                                                    if (entries.isEmpty()) Text("Los comentarios recibidos aparecerán aquí.", Modifier.fillMaxWidth().padding(16.dp), color = Color(0xFF8E8E93), fontSize = 13.sp)
+                                                    else entries.forEachIndexed { index, comment ->
+                                                        Row(Modifier.fillMaxWidth().height(56.dp).padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                                            Box(Modifier.size(36.dp).clip(CircleShape).background(Color(0xFF1C1C1C)), contentAlignment = Alignment.Center) {
+                                                                if (!comment.avatarUrl.isNullOrBlank()) AsyncImage(model = tikTokAvatarImageRequest(context, comment.avatarUrl), contentDescription = null, modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                                                else Text(comment.username.trim().firstOrNull()?.uppercase() ?: "?", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                                            }
+                                                            Column(Modifier.weight(1f).fillMaxHeight().padding(end = 14.dp), verticalArrangement = Arrangement.Center) {
+                                                                Text(comment.username.ifBlank { "Usuario" }, color = Color(0xFF8E8E93), fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                                                Text(comment.message, color = Color.White, fontSize = 15.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                                            }
+                                                        }
+                                                        if (index != entries.lastIndex) HorizontalDivider(Modifier.padding(start = 62.dp), color = Color(0xFF222222))
+                                                    }
+                                                }
+                                                "Donadores" -> {
+                                                    val entries = liveStats.topDonors
+                                                    if (entries.isEmpty()) Text("Los donadores aparecerán aquí cuando envíen regalos.", Modifier.fillMaxWidth().padding(16.dp), color = Color(0xFF8E8E93), fontSize = 13.sp)
+                                                    else entries.forEachIndexed { index, entry ->
+                                                        Row(Modifier.fillMaxWidth().height(56.dp).padding(start = 14.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                                            Box(Modifier.size(36.dp).clip(CircleShape).background(Color(0xFF1C1C1C)), contentAlignment = Alignment.Center) { Text(entry.displayName.trim().firstOrNull()?.uppercase() ?: "?", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+                                                            Text(entry.displayName, Modifier.weight(1f), color = Color.White, fontSize = 15.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                                            Text("\${String.format(java.util.Locale.US, "%,d", entry.total)} diamantes", color = Color(0xFF8E8E93), fontSize = 12.sp, maxLines = 1)
+                                                        }
+                                                        if (index != entries.lastIndex) HorizontalDivider(Modifier.padding(start = 62.dp), color = Color(0xFF222222))
+                                                    }
+                                                }
+                                                "Likes" -> {
+                                                    val entries = liveStats.topLikes
+                                                    if (entries.isEmpty()) Text("La actividad de likes aparecerá aquí durante el LIVE.", Modifier.fillMaxWidth().padding(16.dp), color = Color(0xFF8E8E93), fontSize = 13.sp)
+                                                    else entries.forEachIndexed { index, entry ->
+                                                        Row(Modifier.fillMaxWidth().height(56.dp).padding(start = 14.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                                            Box(Modifier.size(36.dp).clip(CircleShape).background(Color(0xFF1C1C1C)), contentAlignment = Alignment.Center) { Text(entry.displayName.trim().firstOrNull()?.uppercase() ?: "?", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+                                                            Text(entry.displayName, Modifier.weight(1f), color = Color.White, fontSize = 15.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                                            Text(String.format(java.util.Locale.US, "%,d likes", entry.total), color = Color(0xFF8E8E93), fontSize = 12.sp, maxLines = 1)
+                                                        }
+                                                        if (index != entries.lastIndex) HorizontalDivider(Modifier.padding(start = 62.dp), color = Color(0xFF222222))
+                                                    }
+                                                }
+                                                "Historial" -> {
+                                                    val entries = liveHistory.take(8)
+                                                    if (entries.isEmpty()) Text("Las transmisiones finalizadas aparecerán aquí.", Modifier.fillMaxWidth().padding(16.dp), color = Color(0xFF8E8E93), fontSize = 13.sp)
+                                                    else entries.forEachIndexed { index, session ->
+                                                        Row(Modifier.fillMaxWidth().height(56.dp).padding(start = 14.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                                            Box(Modifier.size(36.dp).clip(CircleShape).background(Color(0xFF1C1C1C)), contentAlignment = Alignment.Center) { Text(session.username.trim().firstOrNull()?.uppercase() ?: "L", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+                                                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                                Text("@\${session.username.ifBlank { "LIVE" }}", color = Color.White, fontSize = 15.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                                                Text(java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(session.startedAt)), color = Color(0xFF8E8E93), fontSize = 12.sp, maxLines = 1)
+                                                            }
+                                                            Text("\${String.format(java.util.Locale.US, "%,d", session.commentsReceived)} comentarios", color = Color(0xFF8E8E93), fontSize = 12.sp, maxLines = 1)
+                                                        }
+                                                        if (index != entries.lastIndex) HorizontalDivider(Modifier.padding(start = 62.dp), color = Color(0xFF222222))
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                                     )
                                 }
                             }
