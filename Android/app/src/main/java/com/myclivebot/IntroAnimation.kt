@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.withFrameMillis
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 
@@ -147,7 +148,15 @@ internal fun IntroAnimation(appLista: Boolean, onTerminado: () -> Unit) {
     LaunchedEffect(Unit) {
         // Start as soon as the five headset paths are ready; the waveform
         // continues parsing off the main thread and is drawn when available.
-        snapshotFlow { partes.size }.first { it >= 5 }
+        val rutasIniciales = withTimeoutOrNull(2500L) {
+            snapshotFlow { partes.size }.first { it >= 5 }
+            true
+        } ?: false
+        if (!rutasIniciales) {
+            salida = 1f
+            terminar()
+            return@LaunchedEffect
+        }
         snapshotFlow { lista }.first { it }
 
         if (coroutineContext[androidx.compose.ui.MotionDurationScale]?.scaleFactor == 0f) {
