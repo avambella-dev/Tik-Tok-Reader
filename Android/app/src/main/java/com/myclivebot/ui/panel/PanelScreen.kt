@@ -30,6 +30,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,9 +42,6 @@ import com.myclivebot.core.LiveSessionStatsSnapshot
 import com.myclivebot.core.ReaderSettings
 import com.myclivebot.LocalAppThemeColors
 import com.myclivebot.ui.components.GlassCard
-import java.text.DateFormat
-import java.util.Date
-import java.util.Locale
 
 @Composable
 fun PanelScreen(
@@ -65,7 +63,7 @@ fun PanelScreen(
 ) {
     val appTheme = LocalAppThemeColors.current
     Column(
-                            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                            modifier.fillMaxSize().verticalScroll(rememberScrollState())
                                 .padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
