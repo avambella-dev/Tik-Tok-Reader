@@ -165,31 +165,27 @@ internal fun IntroAnimation(appLista: Boolean, onTerminado: () -> Unit) {
             terminar()
             return@LaunchedEffect
         }
-        snapshotFlow { lista }.first { it }
-
         if (coroutineContext[androidx.compose.ui.MotionDurationScale]?.scaleFactor == 0f) {
             quieto = true
             ms = 2000L
+            snapshotFlow { lista }.first { it }
             salida = 1f
             terminar()
             return@LaunchedEffect
         }
 
-        val completada = withTimeoutOrNull(8000L) {
-            val cero = withFrameMillis { it }
-            var inicioSalida = -1L
-            while (salida < 1f) {
-                ms = withFrameMillis { it } - cero
-                if (inicioSalida < 0L && ms >= 1700L && partes.size >= 7 && audioFinalizado) inicioSalida = ms
-                if (inicioSalida >= 0L) salida = ((ms - inicioSalida) / 300f).coerceIn(0f, 1f)
+        // The animation clock starts immediately. The waveform keeps pulsing
+        // while Home composes; the exit only begins after Home, audio and SVG
+        // assets are all ready, preserving the original visual timings.
+        val cero = withFrameMillis { it }
+        var inicioSalida = -1L
+        while (salida < 1f) {
+            ms = withFrameMillis { it } - cero
+            val puedeSalir = lista && ms >= 1700L && partes.size >= 7 && audioFinalizado
+            if (inicioSalida < 0L && puedeSalir) inicioSalida = ms
+            if (inicioSalida >= 0L) {
+                salida = ((ms - inicioSalida) / 300f).coerceIn(0f, 1f)
             }
-            true
-        } ?: false
-
-        // A stalled frame clock must never leave the splash overlay frozen.
-        if (!completada) {
-            ms = 2000L
-            salida = 1f
         }
         terminar()
     }
