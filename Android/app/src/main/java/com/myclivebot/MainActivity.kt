@@ -1641,7 +1641,6 @@ private fun BotApp(
                                         }
                                     }
                                 }
-                                    )
                                 }
                             }
                         }
