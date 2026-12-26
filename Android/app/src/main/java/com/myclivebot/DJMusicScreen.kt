@@ -826,18 +826,55 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
             }
         }
 
-        Surface(
+        Column(
             modifier = Modifier.fillMaxWidth(),
-            color = Color(0xFF0F0F0F),
-            shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(1.dp, Color(0xFF222222))
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Comandos del chat", color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text(
+                "Comandos del chat",
+                color = Color(0xFF8E8E93),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    color = Color(0xFF0F0F0F),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, Color(0xFF222222))
+                ) {
+                    Text(
+                        buildAnnotatedString {
+                            withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.SemiBold)) { append("!play") }
+                            append(" canción")
+                        },
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        color = Color(0xFF8E8E93),
+                        fontSize = 13.sp,
+                        maxLines = 1
+                    )
                 }
-                DJShortcutLine(command = "!play", description = stringResource(R.string.dj_shortcut_play_desc))
-                DJShortcutLine(command = "!skip", description = stringResource(R.string.dj_shortcut_skip_desc))
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    color = Color(0xFF0F0F0F),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, Color(0xFF222222))
+                ) {
+                    Text(
+                        buildAnnotatedString {
+                            withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.SemiBold)) { append("!skip") }
+                            append(" solo mods")
+                        },
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        color = Color(0xFF8E8E93),
+                        fontSize = 13.sp,
+                        maxLines = 1
+                    )
+                }
             }
         }
 
