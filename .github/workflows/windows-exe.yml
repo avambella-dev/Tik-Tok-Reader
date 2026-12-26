@@ -2,7 +2,6 @@ name: Tik Tok Reader para Windows
 
 on:
   push:
-    branches: [main]
     paths:
       - "Windows/**"
   pull_request:
