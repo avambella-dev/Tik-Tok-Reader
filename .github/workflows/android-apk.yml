@@ -2,7 +2,6 @@ name: Android APK
 
 on:
   push:
-    branches: [main, update-test]
     paths:
       - "Android/**"
   pull_request:
@@ -90,7 +89,7 @@ jobs:
           ./Android/scripts/prepare-piper-assets.sh
 
       - name: Configure persistent Android release signing
-        if: (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/in-app-updater-signing-release')) || github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         shell: bash
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -111,7 +110,7 @@ jobs:
           echo "ANDROID_KEY_PASSWORD=$ANDROID_KEY_PASSWORD" >> "$GITHUB_ENV"
 
       - name: Run unit tests and build debug APK (pull requests)
-        if: ${{ !(github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/in-app-updater-signing-release'))) }}
+        if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main') }}
         shell: bash
         working-directory: Android
         run: |
