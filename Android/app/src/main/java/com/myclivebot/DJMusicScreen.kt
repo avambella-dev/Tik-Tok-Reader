@@ -12,12 +12,8 @@ import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
@@ -104,12 +100,6 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
     var accessMenu by remember { mutableStateOf(false) }
     var playerPlaying by remember { mutableStateOf(false) }
     var playerReady by remember { mutableStateOf(false) }
-    val studioGlow by rememberInfiniteTransition().animateFloat(
-        initialValue = .12f,
-        targetValue = .28f,
-        animationSpec = infiniteRepeatable(animation = tween(2200), repeatMode = RepeatMode.Reverse)
-    )
-
     fun sendPlaybackServiceAction(action: String, title: String = "", playing: Boolean = false) {
         val intent = Intent(context, DjMusicPlaybackService::class.java)
             .setAction(action)
@@ -234,7 +224,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                         horizontalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
                         Surface(
-                            color = palette.primary.copy(alpha = studioGlow),
+                            color = Color(0xFF1C1C1C),
                             shape = RoundedCornerShape(12.dp),
                             border = BorderStroke(0.dp, Color.Transparent)
                         ) {
