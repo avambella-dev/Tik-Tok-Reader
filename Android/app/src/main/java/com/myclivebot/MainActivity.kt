@@ -960,19 +960,15 @@ private fun BotApp(
         if (connected && selectedProviderReady) onUpdateSettings(buildReaderSettings())
     }
     val pulse by animateFloatAsState(if (connected) 1f else 0.72f, label = "statusPulse")
-    val gradientTransition = rememberInfiniteTransition(label = "neonGlassBackground")
-    val gradientPhase by gradientTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(durationMillis = 18000, easing = LinearEasing), repeatMode = RepeatMode.Reverse),
-        label = "neonGradientPhase"
-    )
 
     CompositionLocalProvider(LocalAppThemeColors provides appTheme) {
     MaterialTheme(
         colorScheme = darkColorScheme(
             primary = Color.White, onPrimary = Color.Black,
             secondary = Color.White, onSecondary = Color.Black,
+            primaryContainer = Color.White, onPrimaryContainer = Color.Black,
+            secondaryContainer = Color.White, onSecondaryContainer = Color.Black,
+            tertiaryContainer = Color.White, onTertiaryContainer = Color.Black,
             background = Color.Black, onBackground = Color.White,
             surface = appTheme.panel, onSurface = Color.White,
             surfaceVariant = appTheme.surfaceVariant, onSurfaceVariant = appTheme.muted
@@ -1010,12 +1006,6 @@ private fun BotApp(
                             }
                             Text(
                                 animatedBrandTitle,
-                                modifier = Modifier.graphicsLayer {
-                                    val motion = gradientPhase - .5f
-                                    rotationZ = motion * .65f
-                                    scaleX = 1f + (gradientPhase * .008f)
-                                    scaleY = 1f + (gradientPhase * .008f)
-                                },
                                 maxLines = 1,
                                 softWrap = false,
                                 fontWeight = FontWeight.Black,
@@ -2044,7 +2034,10 @@ private fun BotApp(
                                             onClick = { speechProvider = provider },
                                             modifier = Modifier.weight(1f),
                                             contentPadding = PaddingValues(horizontal = 3.dp, vertical = 8.dp),
-                                            colors = ButtonDefaults.buttonColors(containerColor = if (speechProvider == provider) LocalAppThemeColors.current.primary else Color.White.copy(alpha = .08f), contentColor = Color.White),
+                                            colors = ButtonDefaults.buttonColors(
+                            containerColor = if (speechProvider == provider) Color.White else Color(0xFF242424),
+                            contentColor = if (speechProvider == provider) Color.Black else Color.White
+                        ),
                                             shape = RoundedCornerShape(12.dp)
                                         ) { Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1) }
                                     }
