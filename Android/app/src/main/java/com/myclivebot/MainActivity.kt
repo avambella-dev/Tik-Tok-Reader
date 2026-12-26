@@ -749,6 +749,10 @@ private fun BotApp(
             PiperSpeechEngine.isVoiceInstalled(context, voiceId)
         }
     }
+    val selectedProviderReady = speechProvider != "piper" || voiceInstalled
+    var downloading by remember { mutableStateOf(false) }
+    var voiceError by remember { mutableStateOf("") }
+    var voiceMenuExpanded by remember { mutableStateOf(false) }
     LaunchedEffect(voiceMenuExpanded) {
         if (voiceMenuExpanded) {
             voiceInstallStatuses = withContext(Dispatchers.IO) {
@@ -758,10 +762,6 @@ private fun BotApp(
             }
         }
     }
-    val selectedProviderReady = speechProvider != "piper" || voiceInstalled
-    var downloading by remember { mutableStateOf(false) }
-    var voiceError by remember { mutableStateOf("") }
-    var voiceMenuExpanded by remember { mutableStateOf(false) }
     var downloadProgress by remember { mutableIntStateOf(0) }
     var downloadStage by remember { mutableStateOf("") }
     var showDeleteVoiceDialog by remember { mutableStateOf(false) }
