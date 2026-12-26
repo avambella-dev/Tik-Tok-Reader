@@ -209,8 +209,8 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
     }
 
     Column(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp).verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        modifier = modifier.fillMaxWidth().padding(horizontal = 8.dp).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -220,8 +220,8 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
             border = BorderStroke(0.dp, Color.Transparent)
         ) {
             Column(
-                Modifier.fillMaxWidth().padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                Modifier.fillMaxWidth().padding(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Surface(
                     color = Color.Transparent,
