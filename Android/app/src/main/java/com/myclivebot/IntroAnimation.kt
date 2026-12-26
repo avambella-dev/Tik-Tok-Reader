@@ -71,6 +71,7 @@ internal fun IntroAnimation(appLista: Boolean, onTerminado: () -> Unit) {
     var ms by remember { mutableLongStateOf(0L) }
     var salida by remember { mutableFloatStateOf(0f) }
     var quieto by remember { mutableStateOf(false) }
+    var audioFinalizado by remember { mutableStateOf(false) }
     val contexto = LocalContext.current
 
     val partes by produceState<List<IntroPath>>(initialValue = emptyList()) {
@@ -127,13 +128,15 @@ internal fun IntroAnimation(appLista: Boolean, onTerminado: () -> Unit) {
                         runCatching { prepared.start() }.onFailure { releasePlayer() }
                     }
                 }
-                player.setOnCompletionListener { releasePlayer() }
+                player.setOnCompletionListener {\n                    audioFinalizado = true\n                    releasePlayer()\n                }
                 player.setOnErrorListener { _, _, _ ->
+                    audioFinalizado = true
                     releasePlayer()
                     true
                 }
                 player.prepareAsync()
             } catch (_: Exception) {
+                audioFinalizado = true
                 releasePlayer()
             }
         }
@@ -169,12 +172,12 @@ internal fun IntroAnimation(appLista: Boolean, onTerminado: () -> Unit) {
             return@LaunchedEffect
         }
 
-        val completada = withTimeoutOrNull(3500L) {
+        val completada = withTimeoutOrNull(8000L) {
             val cero = withFrameMillis { it }
             var inicioSalida = -1L
             while (salida < 1f) {
                 ms = withFrameMillis { it } - cero
-                if (inicioSalida < 0L && ms >= 1700L) inicioSalida = ms
+                if (inicioSalida < 0L && ms >= 1700L && partes.size >= 7 && audioFinalizado) inicioSalida = ms
                 if (inicioSalida >= 0L) salida = ((ms - inicioSalida) / 300f).coerceIn(0f, 1f)
             }
             true
