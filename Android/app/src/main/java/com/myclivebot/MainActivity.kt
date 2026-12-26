@@ -433,11 +433,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun enableImmersiveFullscreen() {
+        // Keep system bars visible while allowing Compose to draw edge-to-edge.
+        // Scaffold and the navigation bar apply the corresponding safe insets.
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = android.graphics.Color.BLACK
+        window.navigationBarColor = android.graphics.Color.BLACK
         WindowInsetsControllerCompat(window, window.decorView).let { controller ->
-            controller.systemBarsBehavior =
-                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            controller.hide(WindowInsetsCompat.Type.systemBars())
             controller.isAppearanceLightStatusBars = false
             controller.isAppearanceLightNavigationBars = false
         }
@@ -1221,8 +1222,8 @@ private fun BotApp(
                     )
                 }
             ) { padding ->
-                // Let screen content extend behind the transparent bottom navigation.
-                Box(Modifier.fillMaxSize()) {
+                // Respect status/navigation bars and the measured bottom navigation height.
+                Box(Modifier.fillMaxSize().padding(padding)) {
                     if (showComingSoonDialog) {
                         AlertDialog(
                             onDismissRequest = { showComingSoonDialog = false },
