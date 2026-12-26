@@ -195,13 +195,20 @@ internal fun IntroAnimation(appLista: Boolean, onTerminado: () -> Unit) {
 
     val anchoPantalla = LocalConfiguration.current.screenWidthDp
     val tamano = (anchoPantalla * .095f).coerceIn(30f, 40f).sp
-    val estilo = TextStyle(
-        color = Color.White,
-        fontFamily = RubikBlack,
-        fontWeight = FontWeight.Black,
-        fontSize = tamano,
-        letterSpacing = (-0.5).sp
-    )
+    val estilo = remember(tamano) {
+        TextStyle(
+            color = Color.White,
+            fontFamily = RubikBlack,
+            fontWeight = FontWeight.Black,
+            fontSize = tamano,
+            letterSpacing = (-0.5).sp
+        )
+    }
+    val caracteresTitulo = remember {
+        "Tik Tok Reader".mapIndexed { index, character ->
+            index to if (character == ' ') "\u00A0" else character.toString()
+        }
+    }
 
     val rutasDibujo = partes.orEmpty()
 
@@ -268,9 +275,9 @@ internal fun IntroAnimation(appLista: Boolean, onTerminado: () -> Unit) {
         }
 
         Row {
-            "Tik Tok Reader".forEachIndexed { i, c ->
+            caracteresTitulo.forEach { (i, caracter) ->
                 BasicText(
-                    text = if (c == ' ') "\u00A0" else c.toString(),
+                    text = caracter,
                     style = estilo,
                     softWrap = false,
                     modifier = Modifier.graphicsLayer {
