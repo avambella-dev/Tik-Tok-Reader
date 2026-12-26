@@ -224,3 +224,33 @@ fun SettingSwitch(title: String, checked: Boolean, onChecked: (Boolean) -> Unit)
         )
     }
 }
+
+
+@Composable
+internal fun LiveSettingSwitch(title: String, checked: Boolean, onChecked: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            title,
+            modifier = Modifier.weight(1f),
+            fontWeight = FontWeight.Medium,
+            style = MaterialTheme.typography.bodyMedium
+        )
+        Switch(
+            checked = checked,
+            onCheckedChange = onChecked,
+            modifier = Modifier.height(34.dp),
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.Black,
+                checkedTrackColor = Color.White,
+                checkedBorderColor = Color.White,
+                uncheckedThumbColor = Color(0xFF8E8E93),
+                uncheckedTrackColor = Color(0xFF333333),
+                uncheckedBorderColor = Color(0xFF333333)
+            )
+        )
+    }
+}

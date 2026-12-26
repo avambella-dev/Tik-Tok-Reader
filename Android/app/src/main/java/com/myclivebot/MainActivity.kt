@@ -1873,97 +1873,143 @@ private fun BotApp(
                     }
                     if (selectedSettingsCategory == "live") {
                     item {
-                        SectionHeader("03", stringResource(R.string.settings_live_reading_title), stringResource(R.string.settings_live_reading_desc))
-                    }
-                    item {
-                        Column(Modifier.fillMaxWidth()) {
-                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                SettingSwitch(stringResource(R.string.live_read_username), readUsername) { readUsername = it }
-                                SettingSwitch(stringResource(R.string.live_read_account_username), readAccountUsername) { readAccountUsername = it }
-                                Text(stringResource(R.string.live_account_username_help), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
-                                SettingSwitch(stringResource(R.string.live_only_username), onlyUsername) { onlyUsername = it }
-                                SettingSwitch(stringResource(R.string.live_ignore_emojis), ignoreEmojis) { ignoreEmojis = it }
-                                SettingSwitch(stringResource(R.string.live_ignore_symbols), ignoreSymbols) { ignoreSymbols = it }
-                                SettingSwitch(stringResource(R.string.live_followers_only), followerOnlyChat) { followerOnlyChat = it }
-                                SettingSwitch(stringResource(R.string.live_alert_follows), readFollows) { readFollows = it }
-                                SettingSwitch(stringResource(R.string.live_alert_gifts), readGifts) { readGifts = it }
-                                HorizontalDivider(color = Color.White.copy(alpha = .09f))
-                                Text(stringResource(R.string.live_activity_alerts), color = LocalAppThemeColors.current.secondary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
-                                SettingSwitch(stringResource(R.string.live_alert_shares), readShares) { readShares = it }
-                                if (readShares) SettingSwitch(stringResource(R.string.live_shares_followers), shareFollowerOnly) { shareFollowerOnly = it }
-                                SettingSwitch(stringResource(R.string.live_alert_joins), readJoins) { readJoins = it }
-                                if (readJoins) SettingSwitch(stringResource(R.string.live_joins_followers), joinFollowerOnly) { joinFollowerOnly = it }
-                                SettingSwitch(stringResource(R.string.live_alert_likes), readLikes) { readLikes = it }
-                                Text(stringResource(R.string.live_alerts_help), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
-                                if (speechProvider == "piper") {
-                                    SettingSwitch(stringResource(R.string.live_random_piper), randomVoices) { randomVoices = it }
-                                    Text(stringResource(R.string.live_random_piper_help), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Lectura y moderación", color = LocalAppThemeColors.current.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp))
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    color = Color(0xFF0F0F0F),
+                                    shape = RoundedCornerShape(16.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF222222))
+                                ) {
+                                    Column {
+                                        LiveSettingSwitch(stringResource(R.string.live_read_username), readUsername) { readUsername = it }
+                                        LiveSettingSwitch(stringResource(R.string.live_read_account_username), readAccountUsername) { readAccountUsername = it }
+                                        Text(stringResource(R.string.live_account_username_help), modifier = Modifier.padding(horizontal = 14.dp, vertical = 2.dp), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                                        LiveSettingSwitch(stringResource(R.string.live_only_username), onlyUsername) { onlyUsername = it }
+                                        LiveSettingSwitch(stringResource(R.string.live_ignore_emojis), ignoreEmojis) { ignoreEmojis = it }
+                                        LiveSettingSwitch(stringResource(R.string.live_ignore_symbols), ignoreSymbols) { ignoreSymbols = it }
+                                        LiveSettingSwitch(stringResource(R.string.live_followers_only), followerOnlyChat) { followerOnlyChat = it }
+                                        Text(stringResource(R.string.live_follower_filter_help), modifier = Modifier.padding(horizontal = 14.dp, vertical = 2.dp), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                                    }
                                 }
-                                Text(stringResource(R.string.live_follower_filter_help), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
-                                HorizontalDivider(color = Color.White.copy(alpha = .09f))
-                                EditableStringList(
-                                    title = stringResource(R.string.live_blocked_words),
-                                    placeholder = stringResource(R.string.live_add_word),
-                                    items = splitList(blockedWords),
-                                    onItemsChange = { blockedWords = it.joinToString("\n") }
-                                )
-                                EditableStringList(
-                                    title = stringResource(R.string.live_ignored_users),
-                                    placeholder = stringResource(R.string.live_username_placeholder),
-                                    items = splitList(ignoredUsers),
-                                    onItemsChange = { ignoredUsers = it.joinToString("\n") }
-                                )
-                                OutlinedTextField(value = maxQueue, onValueChange = { maxQueue = it.filter(Char::isDigit).take(3) }, label = { Text(stringResource(R.string.live_queue_size)) }, leadingIcon = { Icon(Icons.Default.Queue, null, tint = LocalAppThemeColors.current.primary) }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(16.dp))
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Avisos", color = LocalAppThemeColors.current.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp))
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    color = Color(0xFF0F0F0F),
+                                    shape = RoundedCornerShape(16.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF222222))
+                                ) {
+                                    Column {
+                                        LiveSettingSwitch(stringResource(R.string.live_alert_follows), readFollows) { readFollows = it }
+                                        LiveSettingSwitch(stringResource(R.string.live_alert_gifts), readGifts) { readGifts = it }
+                                        HorizontalDivider(color = Color(0xFF222222), modifier = Modifier.padding(horizontal = 14.dp))
+                                        Text(stringResource(R.string.live_activity_alerts), color = LocalAppThemeColors.current.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 14.dp, top = 10.dp, bottom = 2.dp))
+                                        LiveSettingSwitch(stringResource(R.string.live_alert_shares), readShares) { readShares = it }
+                                        if (readShares) LiveSettingSwitch(stringResource(R.string.live_shares_followers), shareFollowerOnly) { shareFollowerOnly = it }
+                                        LiveSettingSwitch(stringResource(R.string.live_alert_joins), readJoins) { readJoins = it }
+                                        if (readJoins) LiveSettingSwitch(stringResource(R.string.live_joins_followers), joinFollowerOnly) { joinFollowerOnly = it }
+                                        LiveSettingSwitch(stringResource(R.string.live_alert_likes), readLikes) { readLikes = it }
+                                        Text(stringResource(R.string.live_alerts_help), modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                                        if (speechProvider == "piper") {
+                                            HorizontalDivider(color = Color(0xFF222222), modifier = Modifier.padding(horizontal = 14.dp))
+                                            LiveSettingSwitch(stringResource(R.string.live_random_piper), randomVoices) { randomVoices = it }
+                                            Text(stringResource(R.string.live_random_piper_help), modifier = Modifier.padding(horizontal = 14.dp, vertical = 2.dp), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                                        }
+                                    }
+                                }
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Filtros y cola", color = LocalAppThemeColors.current.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp))
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    color = Color(0xFF0F0F0F),
+                                    shape = RoundedCornerShape(16.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF222222))
+                                ) {
+                                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        EditableStringList(
+                                            title = stringResource(R.string.live_blocked_words),
+                                            placeholder = stringResource(R.string.live_add_word),
+                                            items = splitList(blockedWords),
+                                            onItemsChange = { blockedWords = it.joinToString("\\n") }
+                                        )
+                                        HorizontalDivider(color = Color(0xFF222222))
+                                        EditableStringList(
+                                            title = stringResource(R.string.live_ignored_users),
+                                            placeholder = stringResource(R.string.live_username_placeholder),
+                                            items = splitList(ignoredUsers),
+                                            onItemsChange = { ignoredUsers = it.joinToString("\\n") }
+                                        )
+                                        OutlinedTextField(
+                                            value = maxQueue,
+                                            onValueChange = { maxQueue = it.filter(Char::isDigit).take(3) },
+                                            label = { Text(stringResource(R.string.live_queue_size)) },
+                                            leadingIcon = { Icon(Icons.Default.Queue, null, tint = LocalAppThemeColors.current.primary) },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            singleLine = true,
+                                            shape = RoundedCornerShape(14.dp)
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                     item {
-                        SectionHeader("04", stringResource(R.string.settings_chat_automation_title), stringResource(R.string.settings_chat_automation_desc))
-                    }
-                    item {
-                        Column(Modifier.fillMaxWidth()) {
-                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                SettingSwitch(stringResource(R.string.automation_custom_commands), customCommandsEnabled) { customCommandsEnabled = it }
-                                CustomCommandEditor(
-                                    commands = customCommandEntries,
-                                    onCommandsChange = { updated ->
-                                        customCommandEntries = updated
-                                        customCommandsText = updated.joinToString("\n") { "${it.trigger}=${it.response}" }
-                                    }
-                                )
-                                Text(stringResource(R.string.automation_command_help), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
-                                HorizontalDivider(color = Color.White.copy(alpha = .09f))
-                                SettingSwitch(stringResource(R.string.automation_welcome_toggle), welcomeEnabled) { welcomeEnabled = it }
-                                OutlinedTextField(
-                                    value = welcomeTemplate,
-                                    onValueChange = { welcomeTemplate = it.take(280) },
-                                    label = { Text(stringResource(R.string.automation_welcome_label)) },
-                                    supportingText = { Text(stringResource(R.string.automation_welcome_help)) },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    singleLine = false,
-                                    minLines = 2,
-                                    shape = RoundedCornerShape(16.dp)
-                                )
-                                HorizontalDivider(color = Color.White.copy(alpha = .09f))
-                                OutlinedTextField(
-                                    value = giftMinimumRepeat,
-                                    onValueChange = { giftMinimumRepeat = it.filter(Char::isDigit).take(3) },
-                                    label = { Text(stringResource(R.string.automation_gift_repeat_label)) },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    singleLine = true,
-                                    shape = RoundedCornerShape(16.dp)
-                                )
-                                OutlinedTextField(
-                                    value = giftAlertTemplate,
-                                    onValueChange = { giftAlertTemplate = it.take(280) },
-                                    label = { Text(stringResource(R.string.automation_gift_template_label)) },
-                                    placeholder = { Text(stringResource(R.string.automation_gift_template_placeholder)) },
-                                    supportingText = { Text(stringResource(R.string.automation_gift_template_help)) },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    minLines = 2,
-                                    shape = RoundedCornerShape(16.dp)
-                                )
-                                Text(stringResource(R.string.automation_gift_counter_help), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(stringResource(R.string.settings_chat_automation_title), color = LocalAppThemeColors.current.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp))
+                            Text(stringResource(R.string.settings_chat_automation_desc), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 4.dp))
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                color = Color(0xFF0F0F0F),
+                                shape = RoundedCornerShape(16.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF222222))
+                            ) {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    SettingSwitch(stringResource(R.string.automation_custom_commands), customCommandsEnabled) { customCommandsEnabled = it }
+                                    CustomCommandEditor(
+                                        commands = customCommandEntries,
+                                        onCommandsChange = { updated ->
+                                            customCommandEntries = updated
+                                            customCommandsText = updated.joinToString("\\n") { "${it.trigger}=${it.response}" }
+                                        }
+                                    )
+                                    Text(stringResource(R.string.automation_command_help), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                                    HorizontalDivider(color = Color(0xFF222222))
+                                    SettingSwitch(stringResource(R.string.automation_welcome_toggle), welcomeEnabled) { welcomeEnabled = it }
+                                    OutlinedTextField(
+                                        value = welcomeTemplate,
+                                        onValueChange = { welcomeTemplate = it.take(280) },
+                                        label = { Text(stringResource(R.string.automation_welcome_label)) },
+                                        supportingText = { Text(stringResource(R.string.automation_welcome_help)) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        singleLine = false,
+                                        minLines = 2,
+                                        shape = RoundedCornerShape(14.dp)
+                                    )
+                                    HorizontalDivider(color = Color(0xFF222222))
+                                    OutlinedTextField(
+                                        value = giftMinimumRepeat,
+                                        onValueChange = { giftMinimumRepeat = it.filter(Char::isDigit).take(3) },
+                                        label = { Text(stringResource(R.string.automation_gift_repeat_label)) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        singleLine = true,
+                                        shape = RoundedCornerShape(14.dp)
+                                    )
+                                    OutlinedTextField(
+                                        value = giftAlertTemplate,
+                                        onValueChange = { giftAlertTemplate = it.take(280) },
+                                        label = { Text(stringResource(R.string.automation_gift_template_label)) },
+                                        placeholder = { Text(stringResource(R.string.automation_gift_template_placeholder)) },
+                                        supportingText = { Text(stringResource(R.string.automation_gift_template_help)) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        minLines = 2,
+                                        shape = RoundedCornerShape(14.dp)
+                                    )
+                                    Text(stringResource(R.string.automation_gift_counter_help), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                                }
                             }
                         }
                     }
