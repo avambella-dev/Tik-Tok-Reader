@@ -75,24 +75,21 @@ internal fun IntroAnimation(appLista: Boolean, onTerminado: () -> Unit) {
     val contexto = LocalContext.current
 
     val partes by produceState<List<IntroPath>>(initialValue = emptyList()) {
-        val preparadas = mutableListOf<IntroPath>()
         try {
-            listOf(DIADEMA, VASO_IZQ, VASO_DER, ALMOHADA_IZQ, ALMOHADA_DER, ONDA, LIVE).forEach { datos ->
-                val parte = withContext(Dispatchers.Default) { trazo(datos) }
-                preparadas.add(parte)
-                // Publish each completed path so the headset can appear while
-                // the much larger waveform is still being parsed.
-                value = preparadas.toList()
+            // Parse all seven original SVG paths off the main thread and publish
+            // them together, so the animation never starts with missing pieces.
+            value = withContext(Dispatchers.Default) {
+                listOf(DIADEMA, VASO_IZQ, VASO_DER, ALMOHADA_IZQ, ALMOHADA_DER, ONDA, LIVE)
+                    .map(::trazo)
             }
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (_: Throwable) {
-            // Keep already parsed paths visible; the animation has a timeout
-            // and can still finish if a later decorative path fails.
+            // The startup timeout below remains the final safety fallback.
         }
     }
 
-    DisposableEffect(contexto, partes.size >= 5) {
+    DisposableEffect(contexto, partes.size >= 7) {
         var disposed = false
         var released = false
         val player = if (partes.size >= 5) MediaPlayer() else null
@@ -156,8 +153,8 @@ internal fun IntroAnimation(appLista: Boolean, onTerminado: () -> Unit) {
     LaunchedEffect(Unit) {
         // Start as soon as the five headset paths are ready; the waveform
         // continues parsing off the main thread and is drawn when available.
-        val rutasIniciales = withTimeoutOrNull(2500L) {
-            snapshotFlow { partes.size }.first { it >= 5 }
+        val rutasIniciales = withTimeoutOrNull(8000L) {
+            snapshotFlow { partes.size }.first { it >= 7 }
             true
         } ?: false
         if (!rutasIniciales) {
