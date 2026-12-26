@@ -1,32 +1,48 @@
-# Firma permanente de TikLBot para APK de producción
+# Firma permanente de APK Android
 
-La APK de producción se firma con un keystore privado permanente. No subas el archivo JKS, su contenido Base64 ni sus contraseñas al repositorio.
+La variante Android de producción se firma con un keystore privado configurado en GitHub Actions. No subas el archivo JKS, su contenido Base64 ni sus contraseñas al repositorio.
 
-## Secretos requeridos en GitHub
+## Secretos requeridos en GitHub Actions
 
-En el repositorio avambella-dev/Tik-Tok-Reader, abre Settings → Secrets and variables → Actions → New repository secret y crea estos cuatro secretos:
+En `avambella-dev/Tik-Tok-Reader`, abre **Settings → Secrets and variables → Actions** y configura:
 
-| Nombre | Valor |
+| Secreto | Uso |
 |---|---|
-| ANDROID_KEYSTORE_BASE64 | Contenido completo del archivo privado keystore-base64.txt |
-| ANDROID_KEYSTORE_PASSWORD | Valor KEYSTORE_PASSWORD de guardar-credenciales.txt |
-| ANDROID_KEY_ALIAS | tiklbot-release |
-| ANDROID_KEY_PASSWORD | Valor KEY_PASSWORD de guardar-credenciales.txt |
+| `ANDROID_KEYSTORE_BASE64` | Contenido Base64 del keystore privado |
+| `ANDROID_KEYSTORE_PASSWORD` | Contraseña del almacén |
+| `ANDROID_KEY_ALIAS` | Alias de la clave de firma |
+| `ANDROID_KEY_PASSWORD` | Contraseña de la clave |
 
-No agregues comillas ni espacios extra. No publiques los valores en Issues, Pull Requests, comentarios o archivos del repositorio.
+No publiques estos valores en Issues, Pull Requests, comentarios, logs ni archivos del repositorio. No se debe asumir un alias concreto: el valor válido es el configurado en `ANDROID_KEY_ALIAS`.
 
-## Flujo de publicación
+## Flujo de compilación y publicación actual
 
-1. Un cambio llega a main.
-2. El workflow Android APK ejecuta pruebas y genera una APK Release firmada.
-3. Solo si ese workflow termina en verde, Publish latest TikLBot release descarga el artefacto de esa ejecución.
-4. Verifica el SHA-256 y crea o reemplaza los dos archivos de la única Release con etiqueta latest.
-5. La app consulta la Release pública, compara VersionCode, descarga la APK, verifica SHA-256 y abre el instalador de Android mediante un URI privado de FileProvider.
+1. Un push a `main` inicia el workflow **Android APK**.
+2. El workflow prepara el entorno Android y Piper, ejecuta `testDebugUnitTest` y compila `assembleRelease`.
+3. Compara el certificado de la APK con el certificado del keystore configurado. Si no coinciden, el workflow falla.
+4. **Publish latest Tik Tok Reader release** espera a que termine correctamente el workflow Android de `main`, descarga el artefacto de esa ejecución y comprueba el SHA-256.
+5. La publicación se crea o actualiza con la etiqueta **Official**, el título **Tik Tok Reader — Updates** y los archivos Android en `avambella-dev/TikTokReader-Releases`.
+6. El workflow de Windows adjunta posteriormente el instalador Windows y su SHA-256 a esa misma Release cuando su empaquetado posterior a la publicación Android termina correctamente.
 
-## Importante sobre la firma
+El workflow de publicación utiliza el secreto `RELEASES_REPO_TOKEN` para escribir en el repositorio de releases. No confundas la etiqueta oficial `Official` con publicaciones históricas `latest` del repositorio de código.
 
-Todas las futuras versiones deben usar exactamente este keystore, alias y contraseñas. Perder o reemplazar el keystore impedirá que Android acepte las APK posteriores como actualizaciones de esta instalación.
+## Identidad de firma y actualizaciones
 
-La instalación conserva los datos privados cuando Android acepta la APK como actualización de la misma app (mismo applicationId y misma firma). Android siempre muestra su confirmación de instalación; una app normal no puede instalar actualizaciones silenciosamente.
+Las versiones destinadas a actualizar una instalación existente deben conservar la misma identidad de firma Android: mismo certificado/keystore y mismo `applicationId` (`com.tiktokreader`). No reemplaces ni regeneres el keystore para una actualización ordinaria.
 
-La APK histórica 0.13.3 se compiló como assembleDebug, no como una Release firmada con este keystore nuevo. Por ello, no se debe asumir que Android permitirá instalar la primera APK Release encima de esa instalación. Antes de distribuir la primera Release hay que comprobar la firma del APK actualmente instalado y planificar una transición si su certificado no coincide. No desinstales la app antigua hasta tener resuelto cómo conservar los datos que necesites.
+Android solo acepta una APK como actualización si el paquete y la firma son compatibles y el VersionCode permite la actualización. Una APK debug utiliza `com.tiktokreader.debug` y es una instalación separada.
+
+Si se pierde o reemplaza el keystore de producción, las APK nuevas pueden dejar de ser aceptadas como actualización de instalaciones firmadas con el certificado anterior. Conserva una copia segura del keystore y sus credenciales fuera del repositorio.
+
+Android siempre muestra su confirmación de instalación; una aplicación normal no puede instalar actualizaciones silenciosamente.
+
+## Comprobación antes de publicar
+
+- Verifica que los cuatro secretos existen y corresponden al keystore de producción esperado.
+- Comprueba que el workflow Android termina correctamente.
+- Confirma que la verificación del certificado pasa.
+- Comprueba que la Release `Official` contiene la APK y su archivo SHA-256.
+- No distribuyas una APK debug como actualización de producción.
+- Prueba el proceso de actualización en un dispositivo antes de anunciar una versión.
+
+La configuración real de firma la determinan `Android/app/build.gradle.kts` y `.github/workflows/android-apk.yml` (ejecuta Gradle desde `Android/`). Mantén este documento sincronizado con esos archivos cuando cambie el proceso.

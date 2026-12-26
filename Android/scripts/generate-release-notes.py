@@ -6,9 +6,9 @@ import re
 import sys
 
 template_path = Path(".github/release-notes-template.md")
-output_path = Path("release-assets/release-info.txt")
+output_path = Path("Android/release-assets/release-info.txt")
 
-android_gradle = Path("app/build.gradle.kts").read_text(encoding="utf-8")
+android_gradle = Path("Android/app/build.gradle.kts").read_text(encoding="utf-8")
 windows_gradle = Path("Windows/build.gradle.kts").read_text(encoding="utf-8")
 
 android_name = re.search(r'versionName\s*=\s*"([^"]+)"', android_gradle)

@@ -2,15 +2,13 @@ name: Tik Tok Reader para Windows
 
 on:
   push:
-    branches: [Windows-test]
+    branches: [main]
     paths:
       - "Windows/**"
-      - ".github/workflows/windows-exe.yml"
   pull_request:
     branches: [main]
     paths:
       - "Windows/**"
-      - ".github/workflows/windows-exe.yml"
   workflow_dispatch:
   workflow_run:
     workflows: ["Publish latest Tik Tok Reader release"]
@@ -32,7 +30,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
-      - name: Checkout Windows-test or published Main commit
+      - name: Checkout Main or pull request commit
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
