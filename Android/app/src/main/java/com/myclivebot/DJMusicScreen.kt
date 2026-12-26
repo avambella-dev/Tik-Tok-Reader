@@ -501,22 +501,14 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
             }
         }
 
-Surface(
+        Text("Reproduciendo", color = Color(0xFF8E8E93), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Surface(
             modifier = Modifier.fillMaxWidth(),
             color = Color(0xFF0F0F0F),
             shape = RoundedCornerShape(16.dp),
             border = BorderStroke(1.dp, Color(0xFF222222))
         ) {
             Column(Modifier.fillMaxWidth().padding(0.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("Reproduciendo", color = Color(0xFF8E8E93), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Reproducción actual", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    }
-                    Surface(color = Color(0xFF1C1C1C), shape = RoundedCornerShape(50), border = BorderStroke(1.dp, Color(0xFF333333))) {
-                        Text(if (playerPlaying) "Reproduciendo" else "En pausa", color = Color(0xFF8E8E93), modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp), style = MaterialTheme.typography.labelSmall)
-                    }
-                }
                 Box(
                     modifier = Modifier.fillMaxWidth().height(200.dp).background(Color(0xFF161616)).clip(RoundedCornerShape(12.dp))
                 ) {
@@ -625,61 +617,24 @@ Surface(
                 }
                 val current = state.currentTrack
                 if (current == null) {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        color = Color.Transparent,
-                        shape = RoundedCornerShape(0.dp),
-                        border = BorderStroke(0.dp, Color.Transparent)
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Column(Modifier.fillMaxWidth().padding(vertical = 24.dp, horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Default.PlayCircle, contentDescription = null, tint = palette.secondary.copy(alpha = .8f), modifier = Modifier.size(38.dp))
-                            Text(stringResource(R.string.dj_silent_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            Text(stringResource(R.string.dj_silent_desc), color = palette.muted, style = MaterialTheme.typography.bodySmall)
-                        }
+                        Text(stringResource(R.string.dj_silent_title), color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.dj_silent_desc), color = Color(0xFF8E8E93), style = MaterialTheme.typography.bodySmall)
                     }
                 } else {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        AsyncImage(
-                            model = current.thumbnailUrl.ifBlank { "https://i.ytimg.com/vi/${current.videoId}/hqdefault.jpg" },
-                            contentDescription = stringResource(R.string.dj_cover_art, current.title),
-                            modifier = Modifier.size(92.dp, 64.dp).clip(RoundedCornerShape(17.dp)).border(1.dp, palette.glassBorder, RoundedCornerShape(17.dp))
-                        )
-                        Column(Modifier.weight(1f).padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text(stringResource(R.string.dj_playing_now), color = palette.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                            Text(current.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, fontWeight = FontWeight.Bold)
-                            Text(stringResource(R.string.dj_added_by, current.requestedBy), color = palette.muted, style = MaterialTheme.typography.bodySmall)
-                        }
-                        IconButton(onClick = { DjMusicController.skip() }) {
-                            Icon(Icons.Default.SkipNext, contentDescription = stringResource(R.string.dj_next_song), tint = palette.secondary)
-                        }
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(current.title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(stringResource(R.string.dj_added_by, current.requestedBy), color = Color(0xFF8E8E93), fontSize = 13.sp)
                     }
                 }
 
-                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = {
-                        val nextMuted = !state.muted
-                        DjMusicController.setMuted(nextMuted)
-                        playerView?.evaluateJavascript("setMuted($nextMuted)", null)
-                    }) {
-                        Icon(
-                            if (state.muted) Icons.Default.VolumeOff else Icons.Default.VolumeUp,
-                            contentDescription = if (state.muted) "Activar sonido" else "Silenciar",
-                            tint = palette.secondary
-                        )
-                    }
-                    Slider(
-                        value = state.volume.toFloat(),
-                        onValueChange = {
-                            DjMusicController.setVolume(it.toInt())
-                            playerView?.evaluateJavascript("setVolume(${it.toInt()})", null)
-                        },
-                        valueRange = 0f..100f,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text("${state.volume}%", color = palette.muted, style = MaterialTheme.typography.labelSmall)
-                }
-
-                Text("Controles", color = Color(0xFF8E8E93), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(start = 16.dp, top = 2.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
@@ -716,6 +671,41 @@ Surface(
                         shape = RoundedCornerShape(50),
                         colors = ButtonDefaults.filledTonalButtonColors(containerColor = Color(0xFF0F0F0F), contentColor = Color.White, disabledContainerColor = Color(0xFF0F0F0F), disabledContentColor = Color(0xFF555555))
                     ) { Text("+10 s", style = MaterialTheme.typography.labelSmall) }
+
+                    FilledTonalButton(
+                        onClick = { DjMusicController.skip() },
+                        enabled = current != null,
+                        modifier = Modifier.size(48.dp),
+                        contentPadding = PaddingValues(0.dp),
+                        shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.filledTonalButtonColors(containerColor = Color(0xFF0F0F0F), contentColor = Color.White, disabledContainerColor = Color(0xFF0F0F0F), disabledContentColor = Color(0xFF555555))
+                    ) {
+                        Icon(Icons.Default.SkipNext, contentDescription = stringResource(R.string.dj_next_song), modifier = Modifier.size(22.dp))
+                    }
+                }
+
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = {
+                        val nextMuted = !state.muted
+                        DjMusicController.setMuted(nextMuted)
+                        playerView?.evaluateJavascript("setMuted($nextMuted)", null)
+                    }) {
+                        Icon(
+                            if (state.muted) Icons.Default.VolumeOff else Icons.Default.VolumeUp,
+                            contentDescription = if (state.muted) "Activar sonido" else "Silenciar",
+                            tint = palette.secondary
+                        )
+                    }
+                    Slider(
+                        value = state.volume.toFloat(),
+                        onValueChange = {
+                            DjMusicController.setVolume(it.toInt())
+                            playerView?.evaluateJavascript("setVolume(${it.toInt()})", null)
+                        },
+                        valueRange = 0f..100f,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text("${state.volume}%", color = palette.muted, style = MaterialTheme.typography.labelSmall)
                 }
 
             }
