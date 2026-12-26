@@ -1605,7 +1605,7 @@ private fun BotApp(
                                                         Row(Modifier.fillMaxWidth().height(56.dp).padding(start = 14.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                                             Box(Modifier.size(36.dp).clip(CircleShape).background(Color(0xFF1C1C1C)), contentAlignment = Alignment.Center) { Text(entry.displayName.trim().firstOrNull()?.uppercase() ?: "?", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
                                                             Text(entry.displayName, Modifier.weight(1f), color = Color.White, fontSize = 15.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                                                            Text("\${String.format(java.util.Locale.US, "%,d", entry.total)} diamantes", color = Color(0xFF8E8E93), fontSize = 12.sp, maxLines = 1)
+                                                            Text("${entry.total} diamantes", color = Color(0xFF8E8E93), fontSize = 12.sp, maxLines = 1)
                                                         }
                                                         if (index != entries.lastIndex) HorizontalDivider(Modifier.padding(start = 62.dp), color = Color(0xFF222222))
                                                     }
@@ -1617,7 +1617,7 @@ private fun BotApp(
                                                         Row(Modifier.fillMaxWidth().height(56.dp).padding(start = 14.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                                             Box(Modifier.size(36.dp).clip(CircleShape).background(Color(0xFF1C1C1C)), contentAlignment = Alignment.Center) { Text(entry.displayName.trim().firstOrNull()?.uppercase() ?: "?", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
                                                             Text(entry.displayName, Modifier.weight(1f), color = Color.White, fontSize = 15.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                                                            Text(String.format(java.util.Locale.US, "%,d likes", entry.total), color = Color(0xFF8E8E93), fontSize = 12.sp, maxLines = 1)
+                                                            Text("${entry.total} likes", color = Color(0xFF8E8E93), fontSize = 12.sp, maxLines = 1)
                                                         }
                                                         if (index != entries.lastIndex) HorizontalDivider(Modifier.padding(start = 62.dp), color = Color(0xFF222222))
                                                     }
@@ -1629,10 +1629,10 @@ private fun BotApp(
                                                         Row(Modifier.fillMaxWidth().height(56.dp).padding(start = 14.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                                             Box(Modifier.size(36.dp).clip(CircleShape).background(Color(0xFF1C1C1C)), contentAlignment = Alignment.Center) { Text(session.username.trim().firstOrNull()?.uppercase() ?: "L", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
                                                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                                Text("@\${session.username.ifBlank { "LIVE" }}", color = Color.White, fontSize = 15.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                                                Text("@${session.username.ifBlank { "LIVE" }}", color = Color.White, fontSize = 15.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                                                 Text(java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(session.startedAt)), color = Color(0xFF8E8E93), fontSize = 12.sp, maxLines = 1)
                                                             }
-                                                            Text("\${String.format(java.util.Locale.US, "%,d", session.commentsReceived)} comentarios", color = Color(0xFF8E8E93), fontSize = 12.sp, maxLines = 1)
+                                                            Text("${session.commentsReceived} comentarios", color = Color(0xFF8E8E93), fontSize = 12.sp, maxLines = 1)
                                                         }
                                                         if (index != entries.lastIndex) HorizontalDivider(Modifier.padding(start = 62.dp), color = Color(0xFF222222))
                                                     }
