@@ -1,7 +1,7 @@
 package com.myclivebot
 
 import android.content.Context
-import android.media.AudioManager
+import android.media.AudioAttributes
 import android.media.MediaPlayer
 
 import androidx.compose.animation.core.CubicBezierEasing
@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -30,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
@@ -48,9 +50,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.withFrameMillis
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 
 private val RubikBlack = FontFamily(Font(R.font.rubik_black, FontWeight.Black))
+
+private data class IntroPath(val path: Path, val bounds: Rect)
 
 private val EaseOutCss = CubicBezierEasing(0f, 0f, .58f, 1f)
 private val EaseInOutCss = CubicBezierEasing(.42f, 0f, .58f, 1f)
@@ -66,20 +73,78 @@ internal fun IntroAnimation(appLista: Boolean, onTerminado: () -> Unit) {
     var quieto by remember { mutableStateOf(false) }
     val contexto = LocalContext.current
 
-    DisposableEffect(contexto) {
-        val audio = contexto.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        val player = if (audio.ringerMode == AudioManager.RINGER_MODE_NORMAL) {
-            MediaPlayer.create(contexto, R.raw.intro_sonido)?.apply {
-                setVolume(.7f, .7f)
-                start()
+    val partes by produceState<List<IntroPath>?>(initialValue = null) {
+        value = try {
+            withContext(Dispatchers.Default) {
+                listOf(DIADEMA, VASO_IZQ, VASO_DER, ALMOHADA_IZQ, ALMOHADA_DER, ONDA, LIVE).map(::trazo)
             }
-        } else null
-        onDispose { player?.release() }
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: Throwable) {
+            emptyList()
+        }
+    }
+
+    DisposableEffect(contexto, partes) {
+        var disposed = false
+        var released = false
+        val player = if (partes?.size == 7) MediaPlayer() else null
+
+        fun releasePlayer() {
+            if (!released) {
+                released = true
+                player?.let { runCatching { it.release() } }
+            }
+        }
+
+        if (player != null) {
+            try {
+                player.setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                )
+                val descriptor = contexto.resources.openRawResourceFd(R.raw.intro_sonido)
+                try {
+                    player.setDataSource(
+                        descriptor.fileDescriptor,
+                        descriptor.startOffset,
+                        descriptor.length
+                    )
+                } finally {
+                    descriptor.close()
+                }
+                player.setVolume(.7f, .7f)
+                player.setOnPreparedListener { prepared ->
+                    if (!disposed && !released) prepared.start()
+                }
+                player.setOnCompletionListener { releasePlayer() }
+                player.setOnErrorListener { _, _, _ ->
+                    releasePlayer()
+                    true
+                }
+                player.prepareAsync()
+            } catch (_: Exception) {
+                releasePlayer()
+            }
+        }
+
+        onDispose {
+            disposed = true
+            player?.let { runCatching { if (it.isPlaying) it.stop() } }
+            releasePlayer()
+        }
     }
     val lista by rememberUpdatedState(appLista)
     val terminar by rememberUpdatedState(onTerminado)
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(partes) {
+        if (partes == null) return@LaunchedEffect
+        if (partes.isEmpty()) {
+            terminar()
+            return@LaunchedEffect
+        }
         if (coroutineContext[MotionDurationScale]?.scaleFactor == 0f) {
             quieto = true
             ms = 1700L
@@ -96,9 +161,6 @@ internal fun IntroAnimation(appLista: Boolean, onTerminado: () -> Unit) {
         terminar()
     }
 
-    val partes = remember {
-        listOf(DIADEMA, VASO_IZQ, VASO_DER, ALMOHADA_IZQ, ALMOHADA_DER, ONDA, LIVE).map(::trazo)
-    }
     val anchoPantalla = LocalConfiguration.current.screenWidthDp
     val tamano = (anchoPantalla * .095f).coerceIn(30f, 40f).sp
     val estilo = TextStyle(
@@ -127,12 +189,13 @@ internal fun IntroAnimation(appLista: Boolean, onTerminado: () -> Unit) {
                 .width((anchoPantalla * .58f).coerceAtMost(240f).dp)
                 .aspectRatio(3612f / 2950f)
         ) {
-            val k = size.width / 3612f
-            withTransform({
-                scale(k, k, Offset.Zero)
-                translate(-240f, -560f)
-            }) {
-                val (diadema, vasoIzq, vasoDer, padIzq, padDer) = partes
+            if (partes.size == 7) {
+                val k = size.width / 3612f
+                withTransform({
+                    scale(k, k, Offset.Zero)
+                    translate(-240f, -560f)
+                }) {
+                    val (diadema, vasoIzq, vasoDer, padIzq, padDer) = partes
                 val d = fase(ms, 0, 500, Caer)
                 pieza(diadema, alfa = d, dy = -.35f * (1 - d), escala = .9f + .1f * d)
 
@@ -145,7 +208,7 @@ internal fun IntroAnimation(appLista: Boolean, onTerminado: () -> Unit) {
                 pieza(padDer, alfa = a, dx = 1.8f * (1 - a))
 
                 val onda = partes[5]
-                val caja = onda.getBounds()
+                val caja = onda.bounds
                 val dibujo = fase(ms, 550, 550, EaseOutCss)
                 var latido = 0f
                 if (!quieto && ms > 1150) {
@@ -156,12 +219,13 @@ internal fun IntroAnimation(appLista: Boolean, onTerminado: () -> Unit) {
                 }
                 withTransform({ scale(1f, 1f - .4f * latido, caja.center) }) {
                     clipRect(caja.left, caja.top, caja.left + caja.width * dibujo, caja.bottom) {
-                        drawPath(onda, Color.White)
+                        drawPath(onda.path, Color.White)
                     }
                 }
 
                 val l = fase(ms, 1000, 400, Pop)
-                pieza(partes[6], alfa = l, escala = l)
+                    pieza(partes[6], alfa = l, escala = l)
+                }
             }
         }
 
@@ -187,16 +251,20 @@ internal fun IntroAnimation(appLista: Boolean, onTerminado: () -> Unit) {
 private fun fase(ms: Long, inicio: Long, duracion: Int, curva: Easing): Float =
     curva.transform(((ms - inicio) / duracion.toFloat()).coerceIn(0f, 1f))
 
-private fun trazo(datos: String): Path =
-    PathParser().parsePathString(datos).toPath().apply { fillType = PathFillType.EvenOdd }
+private fun trazo(datos: String): IntroPath {
+    val path = PathParser().parsePathString(datos).toPath().apply {
+        fillType = PathFillType.EvenOdd
+    }
+    return IntroPath(path, path.getBounds())
+}
 
-private fun DrawScope.pieza(path: Path, alfa: Float, dx: Float = 0f, dy: Float = 0f, escala: Float = 1f) {
-    val caja = path.getBounds()
+private fun DrawScope.pieza(path: IntroPath, alfa: Float, dx: Float = 0f, dy: Float = 0f, escala: Float = 1f) {
+    val caja = path.bounds
     withTransform({
         translate(dx * caja.width, dy * caja.height)
         scale(escala, escala, caja.center)
     }) {
-        drawPath(path, Color.White, alpha = alfa.coerceIn(0f, 1f))
+        drawPath(path.path, Color.White, alpha = alfa.coerceIn(0f, 1f))
     }
 }
 private const val DIADEMA = "M2925.5 3403.6C2947.9 3349.1 2962.6 3291.8 2976.8 3234.8C3028.9 3025.3 3051.1 2808.7 3040.3 2592.4C3038 2545.4 3036.4 2497 3027.7 2450.6L3048.3 2453.9C3043.6 2274.3 2983.2 2101.6 2889 1950C2779.6 1774.2 2611.6 1637.7 2421.2 1559.1C1946.2 1363.2 1406.9 1569.4 1165 2019C1090.7 2157.1 1056.2 2302.2 1042.4 2457.4L1065.6 2450.6C1031.9 2716.7 1055.1 2992.8 1120.8 3251.7C1133.9 3303.1 1150.4 3353.2 1166.4 3403.7C1095.1 3407.2 1035.7 3404.5 981.3 3351.4C930.8 3302 915 3228.8 899.5 3162.5C893.3 3136.3 886.2 3110.5 880.8 3084.1C859.2 2979 850.5 2870.8 850.4 2763.4C850.4 2720.1 850.1 2675.7 856.6 2632.7C860.4 2607.7 868.3 2582.6 881.6 2560.9C887.1 2551.8 914.4 2522.7 915.4 2516.9C917.8 2502.3 915.8 2485.8 916.1 2471C916.6 2447.5 918.5 2423.5 920.8 2400.2C929.8 2310 948.8 2220.6 976.7 2134.5C1097 1762.6 1419.4 1473.2 1798.2 1384.9C1915.9 1357.4 2037.4 1353.1 2157.6 1363.4C2476.4 1391 2773.4 1568.6 2960.9 1826.6C3067.7 1973.4 3145.2 2162.4 3167.6 2342.5C3172.5 2382.1 3176.5 2422 3178.5 2461.9C3179.4 2480.1 3176.1 2501 3179.7 2518.8C3181.1 2525.8 3205.4 2551.4 3211.1 2560.8C3226.8 2586.9 3234.2 2615.4 3239 2645.3C3244.9 2682.1 3243.9 2722.8 3243.9 2760.1C3243.9 2895.2 3226 3024.3 3196.4 3155.6C3186 3201.8 3175.3 3249.4 3155.2 3292.6C3145.1 3314.2 3131.2 3334.4 3114.1 3351.1C3086.9 3377.6 3045.9 3399.1 3007.8 3403.6C2980.5 3406.8 2952.9 3404.4 2925.5 3403.6Z"
