@@ -1970,34 +1970,54 @@ private fun BotApp(
                     }
                     if (selectedSettingsCategory == "voice_provider") {
                     item {
-                        SectionHeader("05", stringResource(R.string.settings_voice_provider_title), stringResource(R.string.settings_voice_provider_desc))
-                    }
-                    item {
-                        Column(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Text(
+                                stringResource(R.string.settings_voice_provider_title),
+                                color = Color(0xFF8E8E93),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                color = Color(0xFF0F0F0F),
+                                shape = RoundedCornerShape(12.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF222222))
+                            ) {
+                                Row(
+                                    Modifier.fillMaxWidth().padding(4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
                                     listOf("piper" to "Piper", "tikfinity" to "TikFinity", "edge" to "Edge", "tiktok" to "TikTok").forEach { (provider, label) ->
-                                        Button(
+                                        val selected = speechProvider == provider
+                                        Surface(
                                             onClick = { speechProvider = provider },
-                                            modifier = Modifier.weight(1f),
-                                            contentPadding = PaddingValues(horizontal = 3.dp, vertical = 8.dp),
-                                            colors = ButtonDefaults.buttonColors(
-                            containerColor = if (speechProvider == provider) Color.White else Color(0xFF242424),
-                            contentColor = if (speechProvider == provider) Color.Black else Color.White
-                        ),
-                                            shape = RoundedCornerShape(12.dp)
-                                        ) { Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1) }
+                                            modifier = Modifier.weight(1f).height(36.dp),
+                                            color = if (selected) Color.White else Color.Transparent,
+                                            shape = RoundedCornerShape(9.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Text(
+                                                    label,
+                                                    color = if (selected) Color.Black else Color(0xFF8E8E93),
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                        }
                                     }
                                 }
-                                Text(
-                                    when (speechProvider) {
-                                        "piper" -> "Piper genera voz en el dispositivo y puede funcionar sin internet."
-                                        "tikfinity" -> "TikFinity genera audio MP3 mediante su API. Requiere conexión a internet."
-                                        "edge" -> "Edge-TTS utiliza las voces neuronales de Microsoft mediante WebSocket seguro."
-                                        else -> "TikTok TTS genera audio MP3 mediante el servicio de voces de TikTok."
-                                    }, color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall
-                                )
                             }
+                            Text(
+                                when (speechProvider) {
+                                    "piper" -> "Piper genera voz en el dispositivo y puede funcionar sin internet."
+                                    "tikfinity" -> "TikFinity genera audio MP3 mediante su API. Requiere conexión a internet."
+                                    "edge" -> "Edge-TTS utiliza las voces neuronales de Microsoft mediante WebSocket seguro."
+                                    else -> "TikTok TTS genera audio MP3 mediante el servicio de voces de TikTok."
+                                },
+                                color = Color(0xFF8E8E93),
+                                fontSize = 13.sp
+                            )
                         }
                     }
                     item {
