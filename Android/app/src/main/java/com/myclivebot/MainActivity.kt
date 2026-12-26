@@ -1343,76 +1343,44 @@ private fun BotApp(
                                                     }
                                                 }
                                                 Surface(
-                                                    shape = RoundedCornerShape(20.dp),
-                                                    color = Color(0xFF1C1C1C),
-                                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF333333))
-                                                ) {
-                                                    Text(
-                                                        if (connected) "Conectado" else "Desconectado",
-                                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                                        color = Color.White,
-                                                        fontSize = 12.sp,
-                                                        fontWeight = FontWeight.SemiBold
-                                                    )
-                                                }
-                                            }
-                                            Text(
-                                                when (speechProvider) {
-                                                    "tikfinity" -> "TIKFINITY API · CONTROL EN VIVO"
-                                                    "edge" -> "EDGE-TTS · CONTROL EN VIVO"
-                                                    "tiktok" -> "TIKTOK TTS · CONTROL EN VIVO"
-                                                    else -> "PIPER OFFLINE · CONTROL EN VIVO"
-                                                },
-                                                color = Color(0xFF8E8E93),
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.SemiBold
-                                            )
-                                            Row(
-                                                Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                            ) {
-                                                Surface(
                                                     onClick = {
-                                                        val clean = selectedProfileUsername.trim().removePrefix("@").substringBefore("/")
-                                                        when {
-                                                            clean.isBlank() -> status = "Agrega y selecciona un perfil de TikTok"
-                                                            !selectedProviderReady -> status = "Descarga primero la voz seleccionada"
-                                                            else -> onStart(clean, buildReaderSettings())
+                                                        if (connected) {
+                                                            onStop()
+                                                            status = "Detenido"
+                                                        } else {
+                                                            val clean = selectedProfileUsername.trim().removePrefix("@").substringBefore("/")
+                                                            when {
+                                                                clean.isBlank() -> status = "Agrega y selecciona un perfil de TikTok"
+                                                                !selectedProviderReady -> status = "Descarga primero la voz seleccionada"
+                                                                else -> onStart(clean, buildReaderSettings())
+                                                            }
                                                         }
                                                     },
-                                                    modifier = Modifier.weight(1f).height(44.dp),
-                                                    enabled = !downloading,
+                                                    modifier = Modifier.height(44.dp),
+                                                    enabled = connected || !downloading,
                                                     shape = RoundedCornerShape(12.dp),
                                                     color = Color.White,
                                                     border = androidx.compose.foundation.BorderStroke(1.dp, Color.White),
                                                     shadowElevation = 0.dp
                                                 ) {
                                                     Row(
-                                                        Modifier.fillMaxSize(),
+                                                        Modifier.padding(horizontal = 16.dp),
                                                         verticalAlignment = Alignment.CenterVertically,
                                                         horizontalArrangement = Arrangement.Center
                                                     ) {
-                                                        Icon(Icons.Default.PlayArrow, null, tint = Color.Black, modifier = Modifier.size(19.dp))
+                                                        Icon(
+                                                            if (connected) Icons.Default.Stop else Icons.Default.PlayArrow,
+                                                            contentDescription = null,
+                                                            tint = Color.Black,
+                                                            modifier = Modifier.size(18.dp)
+                                                        )
                                                         Spacer(Modifier.width(7.dp))
-                                                        Text(stringResource(R.string.home_start_live), color = Color.Black, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                                                    }
-                                                }
-                                                Surface(
-                                                    onClick = { onStop(); status = "Detenido" },
-                                                    modifier = Modifier.weight(1f).height(44.dp),
-                                                    shape = RoundedCornerShape(12.dp),
-                                                    color = Color.Black,
-                                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF333333)),
-                                                    shadowElevation = 0.dp
-                                                ) {
-                                                    Row(
-                                                        Modifier.fillMaxSize(),
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        horizontalArrangement = Arrangement.Center
-                                                    ) {
-                                                        Icon(Icons.Default.Stop, null, tint = Color.White, modifier = Modifier.size(18.dp))
-                                                        Spacer(Modifier.width(7.dp))
-                                                        Text(stringResource(R.string.home_stop_live), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                                        Text(
+                                                            if (connected) stringResource(R.string.home_stop_live) else stringResource(R.string.home_start_live),
+                                                            color = Color.Black,
+                                                            fontSize = 14.sp,
+                                                            fontWeight = FontWeight.SemiBold
+                                                        )
                                                     }
                                                 }
                                             }
