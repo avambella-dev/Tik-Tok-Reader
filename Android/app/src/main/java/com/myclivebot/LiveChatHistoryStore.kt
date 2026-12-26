@@ -115,7 +115,8 @@ class LiveChatHistoryStore(context: Context) : SQLiteOpenHelper(
         )
     }
 
-    fun getAll(): List<LiveComment> = afterPendingWrites {
+    fun getAll(limit: Int? = null): List<LiveComment> = afterPendingWrites {
+        val boundedLimit = limit?.coerceIn(1, 500)
         val comments = ArrayList<LiveComment>()
         readableDatabase.query(
             "live_comments",
@@ -124,7 +125,8 @@ class LiveChatHistoryStore(context: Context) : SQLiteOpenHelper(
             null,
             null,
             null,
-            "received_at ASC, rowid ASC"
+            if (boundedLimit == null) "received_at ASC, rowid ASC" else "received_at DESC, rowid DESC",
+            boundedLimit?.toString()
         ).use { cursor ->
             while (cursor.moveToNext()) {
                 comments += LiveComment(
@@ -140,6 +142,7 @@ class LiveChatHistoryStore(context: Context) : SQLiteOpenHelper(
                 )
             }
         }
+        if (boundedLimit != null) comments.reverse()
         comments
     }
 
