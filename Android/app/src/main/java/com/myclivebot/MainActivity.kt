@@ -524,11 +524,16 @@ private fun BotApp(
     var selectedThemeId by remember { mutableStateOf(prefs.getString("appearance_theme", "obsidian") ?: "obsidian") }
     var amoledEnabled by remember { mutableStateOf(prefs.getBoolean("amoled_mode", false)) }
     val baseAppTheme = AppThemePresets.byId(selectedThemeId)
-    val appTheme = if (amoledEnabled) baseAppTheme.copy(
+    val appTheme = baseAppTheme.copy(
         background = Color.Black,
-        panel = Color(0xFF050505),
-        gradient = listOf(Color.Black, Color(0xFF030303), Color.Black, Color(0xFF050505), Color.Black)
-    ) else baseAppTheme
+        panel = Color(0xFF0F0F0F),
+        primary = Color.White,
+        secondary = Color(0xFFE5E5E5),
+        muted = Color(0xFF999999),
+        surfaceVariant = Color(0xFF181818),
+        glassBorder = Color(0xFF333333),
+        gradient = listOf(Color.Black)
+    )
 
     var username by remember { mutableStateOf("") }
     var recentUsernames by remember {
@@ -966,24 +971,14 @@ private fun BotApp(
     CompositionLocalProvider(LocalAppThemeColors provides appTheme) {
     MaterialTheme(
         colorScheme = darkColorScheme(
-            primary = appTheme.primary, secondary = appTheme.secondary,
-            background = appTheme.background, surface = appTheme.panel,
-            onBackground = Color(0xFFF0F1F3), onSurface = Color(0xFFF0F1F3),
+            primary = Color.White, onPrimary = Color.Black,
+            secondary = Color.White, onSecondary = Color.Black,
+            background = Color.Black, onBackground = Color.White,
+            surface = appTheme.panel, onSurface = Color.White,
             surfaceVariant = appTheme.surfaceVariant, onSurfaceVariant = appTheme.muted
         )
     ) {
-        Box(
-            Modifier.fillMaxSize().drawBehind {
-                // Read animation state in the draw phase so the whole UI is not recomposed every frame.
-                drawRect(
-                    Brush.linearGradient(
-                        colors = appTheme.gradient,
-                        start = Offset(0f, gradientPhase * 1150f),
-                        end = Offset(1250f, 1800f - gradientPhase * 1150f)
-                    )
-                )
-            }
-        ) {
+        Box(Modifier.fillMaxSize().background(Color.Black)) {
             Scaffold(
                 containerColor = Color.Transparent,
                 contentColor = Color(0xFFF0F1F3),
@@ -1029,7 +1024,7 @@ private fun BotApp(
                                     color = Color.White,
                                     fontFamily = FontFamily.SansSerif,
                                     shadow = Shadow(
-                                        color = Color(0xFF9B5CFF).copy(alpha = .45f + gradientPhase * .35f),
+                                        color = Color(0xFF999999).copy(alpha = .45f + gradientPhase * .35f),
                                         blurRadius = 7f + gradientPhase * 8f
                                     )
                                 )
@@ -1059,7 +1054,7 @@ private fun BotApp(
                                             Icon(Icons.Default.Hub, contentDescription = stringResource(R.string.home_connections_accessibility), tint = appTheme.secondary, modifier = Modifier.size(18.dp))
                                             Box(
                                                 Modifier.align(Alignment.BottomEnd).padding(5.dp).size(5.dp)
-                                                    .clip(CircleShape).background(Color(0xFF36D6A0))
+                                                    .clip(CircleShape).background(Color(0xFFBDBDBD))
                                                     .border(1.dp, appTheme.panel, CircleShape)
                                             )
                                         }
@@ -1069,7 +1064,7 @@ private fun BotApp(
                                         onDismissRequest = { connectionsMenuExpanded = false },
                                         modifier = Modifier
                                             .background(
-                                                Brush.linearGradient(listOf(appTheme.panel, appTheme.surfaceVariant, appTheme.panel)),
+                                                appTheme.panel,
                                                 RoundedCornerShape(20.dp)
                                             )
                                             .border(1.dp, appTheme.secondary.copy(alpha = .25f), RoundedCornerShape(20.dp))
@@ -1134,7 +1129,7 @@ private fun BotApp(
                                         .clickable { profileMenuExpanded = !profileMenuExpanded },
                                     shape = CircleShape,
                                     color = Color.White.copy(alpha = .07f),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, if (selectedProfileLive == true) Color(0xFFFF5555).copy(alpha = .8f) else appTheme.secondary.copy(alpha = .42f))
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, if (selectedProfileLive == true) Color(0xFFBDBDBD).copy(alpha = .8f) else appTheme.secondary.copy(alpha = .42f))
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         if (!selectedProfileAvatar.isNullOrBlank()) AsyncImage(
@@ -1145,7 +1140,7 @@ private fun BotApp(
                                         ) else Icon(Icons.Default.AccountCircle, null, tint = LocalAppThemeColors.current.secondary, modifier = Modifier.size(27.dp))
                                         if (selectedProfileLive == true) Box(
                                             Modifier.align(Alignment.BottomEnd).padding(1.dp).size(10.dp).clip(CircleShape)
-                                                .background(Color(0xFFFF4141)).border(1.5.dp, appTheme.panel, CircleShape)
+                                                .background(Color(0xFFBDBDBD)).border(1.5.dp, appTheme.panel, CircleShape)
                                         )
                                     }
                                 }
@@ -1157,7 +1152,7 @@ private fun BotApp(
                                             Brush.linearGradient(listOf(appTheme.panel, appTheme.surfaceVariant, appTheme.panel)),
                                             RoundedCornerShape(22.dp)
                                         )
-                                        .border(1.dp, Brush.linearGradient(listOf(appTheme.primary.copy(alpha = .48f), appTheme.secondary.copy(alpha = .28f), Color.White.copy(alpha = .10f))), RoundedCornerShape(22.dp))
+                                        .border(1.dp, appTheme.glassBorder, RoundedCornerShape(22.dp))
                                 ) {
                                     Row(
                                         Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 10.dp),
@@ -1407,7 +1402,7 @@ private fun BotApp(
                             GlassCard {
                                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Default.Favorite, contentDescription = null, tint = Color(0xFFFF6B86))
+                                        Icon(Icons.Default.Favorite, contentDescription = null, tint = Color(0xFFE5E5E5))
                                         Text("TOP DE LIKES", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                                         Text("Total: ${String.format(java.util.Locale.US, "%,d", liveStats.totalLikes)}", color = LocalAppThemeColors.current.secondary, fontWeight = FontWeight.Bold)
                                     }
@@ -1432,53 +1427,6 @@ private fun BotApp(
                         }
                     } else if (!showSettings) {
                         Box(Modifier.fillMaxSize()) {
-                            // Decorative 3D glass orbit: background-only, no impact on LIVE logic.
-                            Box(
-                                Modifier.align(Alignment.TopEnd).offset(x = 92.dp, y = (-58).dp)
-                                    .size(238.dp)
-                                    .graphicsLayer {
-                                        rotationZ = gradientPhase * 360f
-                                        rotationX = 58f
-                                        cameraDistance = 22f * density
-                                    }
-                                    .border(
-                                        1.dp,
-                                        Brush.sweepGradient(
-                                            listOf(
-                                                appTheme.secondary.copy(alpha = .02f),
-                                                appTheme.secondary.copy(alpha = .55f),
-                                                Color.White.copy(alpha = .16f),
-                                                appTheme.primary.copy(alpha = .52f),
-                                                appTheme.secondary.copy(alpha = .02f)
-                                            )
-                                        ),
-                                        CircleShape
-                                    )
-                            ) {
-                                Box(
-                                    Modifier.align(Alignment.Center).size(174.dp)
-                                        .background(
-                                            Brush.radialGradient(
-                                                listOf(
-                                                    appTheme.secondary.copy(alpha = .23f),
-                                                    appTheme.primary.copy(alpha = .12f),
-                                                    Color.Transparent
-                                                )
-                                            ),
-                                            CircleShape
-                                        )
-                                        .border(1.dp, appTheme.secondary.copy(alpha = .12f), CircleShape)
-                                )
-                                Box(
-                                    Modifier.align(Alignment.Center).size(112.dp)
-                                        .background(
-                                            Brush.radialGradient(
-                                                listOf(Color.White.copy(alpha = .10f), appTheme.primary.copy(alpha = .09f), Color.Transparent)
-                                            ),
-                                            CircleShape
-                                        )
-                                )
-                            }
                             Column(
                                 Modifier.fillMaxSize().verticalScroll(homeScrollState)
                                     .padding(horizontal = 20.dp, vertical = 18.dp),
@@ -1500,8 +1448,8 @@ private fun BotApp(
                                     Text(status, style = MaterialTheme.typography.titleSmall, color = appTheme.secondary, fontWeight = FontWeight.SemiBold)
                                     Surface(
                                         shape = RoundedCornerShape(7.dp),
-                                        color = Color(0xFFFF4655).copy(alpha = .13f),
-                                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFF6474).copy(alpha = .34f))
+                                        color = Color(0xFFBDBDBD).copy(alpha = .13f),
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFBDBDBD).copy(alpha = .34f))
                                     ) {
                                         Text(
                                             when (speechProvider) {
@@ -1511,7 +1459,7 @@ private fun BotApp(
                                                 else -> "PIPER OFFLINE · CONTROL EN VIVO"
                                             },
                                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-                                            color = Color(0xFFFF7884),
+                                            color = Color(0xFFE5E5E5),
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Bold,
                                             letterSpacing = .65.sp
@@ -1530,27 +1478,19 @@ private fun BotApp(
                                             modifier = Modifier.weight(1f).height(58.dp),
                                             enabled = !downloading,
                                             shape = RoundedCornerShape(18.dp),
-                                            color = Color.Transparent,
-                                            border = androidx.compose.foundation.BorderStroke(1.dp, appTheme.secondary.copy(alpha = .58f)),
-                                            shadowElevation = 12.dp
+                                            color = Color.White,
+                                            border = androidx.compose.foundation.BorderStroke(1.dp, Color.White),
+                                            shadowElevation = 0.dp
                                         ) {
                                             Box(
-                                                Modifier.fillMaxSize().background(
-                                                    Brush.linearGradient(
-                                                        listOf(
-                                                            appTheme.primary.copy(alpha = .96f),
-                                                            appTheme.secondary.copy(alpha = .98f),
-                                                            appTheme.primary.copy(alpha = .88f)
-                                                        )
-                                                    )
-                                                ),
+                                                Modifier.fillMaxSize().background(Color.White),
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                                                    Icon(Icons.Default.PlayArrow, null, tint = Color.White, modifier = Modifier.size(25.dp))
+                                                    Icon(Icons.Default.PlayArrow, null, tint = Color.Black, modifier = Modifier.size(25.dp))
                                                     Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                                        Text(stringResource(R.string.home_start_live), color = Color.White, fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelLarge, letterSpacing = .8.sp)
-                                                        Text(stringResource(R.string.home_live_connect), color = Color.White.copy(alpha = .78f), style = MaterialTheme.typography.labelSmall)
+                                                        Text(stringResource(R.string.home_start_live), color = Color.Black, fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelLarge, letterSpacing = .8.sp)
+                                                        Text(stringResource(R.string.home_live_connect), color = Color.Black.copy(alpha = .72f), style = MaterialTheme.typography.labelSmall)
                                                     }
                                                 }
                                             }
@@ -1675,7 +1615,7 @@ private fun BotApp(
                                                 modifier = Modifier.size(42.dp),
                                                 shape = RoundedCornerShape(13.dp),
                                                 colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                                    containerColor = Color(0xFF64D9C5),
+                                                    containerColor = Color.White,
                                                     contentColor = Color(0xFF10201F),
                                                     disabledContainerColor = Color.White.copy(alpha = .07f),
                                                     disabledContentColor = appTheme.muted
@@ -2237,7 +2177,7 @@ private fun BotApp(
                                         onClick = { showDeleteVoiceDialog = true },
                                         enabled = !downloading && !connected,
                                         modifier = Modifier.fillMaxWidth(),
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB3263E), contentColor = Color.White),
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
                                         shape = RoundedCornerShape(14.dp)
                                     ) {
                                         Icon(Icons.Default.Delete, null)
@@ -2358,7 +2298,7 @@ private fun BotApp(
                                 modifier = Modifier.size(46.dp).clip(CircleShape)
                                     .border(
                                         1.5.dp,
-                                        Brush.linearGradient(listOf(Color(0xFF64D9C5), Color(0xFF75A9FF))),
+                                        Brush.linearGradient(listOf(Color(0xFF64D9C5), Color.White)),
                                         CircleShape
                                     ),
                                 contentScale = androidx.compose.ui.layout.ContentScale.Crop
@@ -2441,7 +2381,7 @@ private fun BotApp(
                             1.dp,
                             Brush.linearGradient(
                                 listOf(
-                                    Color(0xFF8DE5D5).copy(alpha = .72f),
+                                    Color.White.copy(alpha = .72f),
                                     Color.White.copy(alpha = .18f),
                                     Color(0xFF75A9FF).copy(alpha = .38f)
                                 )
@@ -2532,12 +2472,12 @@ private fun BotApp(
                                     enabled = !appUpdateBusy,
                                     shape = RoundedCornerShape(15.dp),
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = Color(0xFF64D9C5),
-                                        contentColor = Color(0xFF10201E)
+                                        containerColor = Color.White,
+                                        contentColor = Color.Black
                                     )
                                 ) {
                                     if (appUpdateBusy) {
-                                        CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp, color = Color(0xFF10201E))
+                                        CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp, color = Color.Black)
                                     } else {
                                         Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(17.dp))
                                     }
@@ -2642,13 +2582,13 @@ private fun LiveChatPanel(
                                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
                                             if (comment.isModerator) {
-                                                Surface(color = Color(0xFF7657D8).copy(alpha = .22f), shape = RoundedCornerShape(6.dp)) {
-                                                    Text("Moderador", modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp), color = Color(0xFFC6B5FF), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
+                                                Surface(color = Color(0xFF333333).copy(alpha = .22f), shape = RoundedCornerShape(6.dp)) {
+                                                    Text("Moderador", modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp), color = Color(0xFFE5E5E5), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
                                                 }
                                             }
                                             if (comment.isFollower) {
-                                                Surface(color = Color(0xFF168C91).copy(alpha = .22f), shape = RoundedCornerShape(6.dp)) {
-                                                    Text("Follower", modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp), color = Color(0xFF77E3E0), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
+                                                Surface(color = Color(0xFF333333).copy(alpha = .22f), shape = RoundedCornerShape(6.dp)) {
+                                                    Text("Follower", modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp), color = Color(0xFFE5E5E5), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
                                                 }
                                             }
                                         }
@@ -3083,7 +3023,7 @@ private fun InitialSetupDialog(onFinish: () -> Unit) {
         val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
         SideEffect {
             dialogWindow?.let { window ->
-                val welcomeBarColor = android.graphics.Color.rgb(16, 21, 29)
+                val welcomeBarColor = android.graphics.Color.BLACK
                 window.statusBarColor = welcomeBarColor
                 window.navigationBarColor = welcomeBarColor
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -3098,7 +3038,7 @@ private fun InitialSetupDialog(onFinish: () -> Unit) {
         Surface(
             modifier = Modifier.fillMaxSize(),
             shape = androidx.compose.ui.graphics.RectangleShape,
-            color = Color(0xFF10151D),
+            color = Color.Black,
             shadowElevation = 0.dp
         ) {
             Column(
@@ -3210,8 +3150,8 @@ private fun InitialSetupDialog(onFinish: () -> Unit) {
                         modifier = Modifier.fillMaxWidth().height(54.dp),
                         shape = RoundedCornerShape(17.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF16A34A),
-                            contentColor = Color.White
+                            containerColor = Color.White,
+                            contentColor = Color.Black
                         ),
                         elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp, pressedElevation = 1.dp)
                     ) {
