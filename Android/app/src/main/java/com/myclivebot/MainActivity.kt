@@ -980,43 +980,7 @@ private fun BotApp(
                 contentColor = Color.White,
                 topBar = {
                     TopAppBar(
-                        title = {
-                            var animatedBrandTitle by remember { mutableStateOf("Tik Tok Reader") }
-                            LaunchedEffect(Unit) {
-                                val target = "Tik Tok Reader"
-                                val alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-                                val random = kotlin.random.Random(System.currentTimeMillis())
-                                repeat(22) {
-                                    val chars = target.toCharArray()
-                                    repeat(5) {
-                                        val index = random.nextInt(chars.size)
-                                        if (chars[index] != ' ') chars[index] = alphabet[random.nextInt(alphabet.length)]
-                                    }
-                                    animatedBrandTitle = String(chars)
-                                    delay(42)
-                                }
-                                val revealed = target.toCharArray()
-                                val order = target.indices.filter { target[it] != ' ' }.shuffled(random)
-                                for (index in order) {
-                                    revealed[index] = target[index]
-                                    animatedBrandTitle = String(revealed)
-                                    delay(48)
-                                }
-                                animatedBrandTitle = target
-                            }
-                            Text(
-                                animatedBrandTitle,
-                                maxLines = 1,
-                                softWrap = false,
-                                fontWeight = FontWeight.Black,
-                                letterSpacing = (-.45).sp,
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    color = Color.White,
-                                    fontFamily = FontFamily.SansSerif,
-                                    shadow = Shadow(color = Color.Transparent, blurRadius = 0f)
-                                )
-                            )
-                        },
+                        title = {},
                         actions = {
                             val profileAvatarScale by animateFloatAsState(
                                 targetValue = if (profileMenuExpanded) 0.94f else 1f,
@@ -1182,7 +1146,7 @@ private fun BotApp(
                             }
                         },
                         colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = appTheme.panel.copy(alpha = .94f),
+                            containerColor = Color.Transparent,
                             titleContentColor = Color.White,
                             actionIconContentColor = appTheme.secondary
                         )
@@ -1209,7 +1173,8 @@ private fun BotApp(
                     )
                 }
             ) { padding ->
-                Box(Modifier.padding(padding).fillMaxSize()) {
+                // Let screen content extend behind the transparent bottom navigation.
+                Box(Modifier.fillMaxSize()) {
                     if (showComingSoonDialog) {
                         AlertDialog(
                             onDismissRequest = { showComingSoonDialog = false },
@@ -2642,11 +2607,9 @@ private fun FloatingBottomNavigationBar(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-            .shadow(14.dp, CircleShape)
-            .border(1.dp, appTheme.glassBorder, CircleShape),
-        shape = CircleShape,
-        color = appTheme.panel,
+            .padding(horizontal = 6.dp, vertical = 3.dp),
+        shape = androidx.compose.ui.graphics.RectangleShape,
+        color = Color.Transparent,
         tonalElevation = 0.dp,
         shadowElevation = 0.dp
     ) {
