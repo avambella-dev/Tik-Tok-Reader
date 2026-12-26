@@ -252,10 +252,7 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= 33) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         setContent {
             var showBrandSplash by remember { mutableStateOf(true) }
-            LaunchedEffect(Unit) {
-                delay(850)
-                showBrandSplash = false
-            }
+            var appReady by remember { mutableStateOf(false) }
             Box(Modifier.fillMaxSize()) {
             BotApp(
                 externalStatus = readerStatus.value,
@@ -395,28 +392,14 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             )
+                SideEffect {
+                    appReady = true
+                }
                 if (showBrandSplash) {
-                    Box(
-                        modifier = Modifier.fillMaxSize().background(Color(0xFF07090D)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            AndroidView(
-                                factory = { context ->
-                                    ImageView(context).apply {
-                                        setImageResource(R.mipmap.ic_launcher)
-                                        contentDescription = "Tik Tok Reader"
-                                        scaleType = ImageView.ScaleType.FIT_CENTER
-                                    }
-                                },
-                                modifier = Modifier.size(92.dp)
-                            )
-                            Spacer(Modifier.height(18.dp))
-                            Text("Tik Tok Reader", color = Color(0xFFE3E7EC), fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.height(6.dp))
-                            Text(stringResource(R.string.splash_tagline), color = Color(0xFF9AA3AE), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp)
-                        }
-                    }
+                    IntroAnimation(
+                        appLista = appReady,
+                        onTerminado = { showBrandSplash = false }
+                    )
                 }
             }
         }
