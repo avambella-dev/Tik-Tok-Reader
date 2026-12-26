@@ -5,12 +5,10 @@ on:
     branches: [main]
     paths:
       - "Windows/**"
-      - ".github/workflows/windows-exe.yml"
   pull_request:
     branches: [main]
     paths:
       - "Windows/**"
-      - ".github/workflows/windows-exe.yml"
   workflow_dispatch:
   workflow_run:
     workflows: ["Publish latest Tik Tok Reader release"]
