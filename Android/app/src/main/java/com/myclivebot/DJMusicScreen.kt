@@ -199,8 +199,8 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
     }
 
     Column(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 8.dp).verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -210,8 +210,8 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
             border = BorderStroke(0.dp, Color.Transparent)
         ) {
             Column(
-                Modifier.fillMaxWidth().padding(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Surface(
                     color = Color.Transparent,
@@ -219,7 +219,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                     border = BorderStroke(0.dp, Color.Transparent)
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(10.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
@@ -245,32 +245,26 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                                     contentPadding = PaddingValues(horizontal = 9.dp, vertical = 7.dp),
                                     colors = ButtonDefaults.textButtonColors(contentColor = Color.White)
                                 ) {
-                                    Column(
+                                    Row(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalAlignment = Alignment.End,
-                                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                                     ) {
-                                        Text(stringResource(R.string.dj_access_label), style = MaterialTheme.typography.labelSmall, color = Color(0xFF8E8E93), maxLines = 1)
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                        ) {
-                                            Text(
-                                                when { state.moderatorsOnly -> context.getString(R.string.dj_access_moderators); state.followersOnly -> context.getString(R.string.dj_access_followers); else -> context.getString(R.string.dj_access_all) },
-                                                modifier = Modifier.weight(1f),
-                                                style = MaterialTheme.typography.labelMedium,
-                                                fontWeight = FontWeight.Bold,
-                                                maxLines = 1,
-                                                softWrap = false,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Icon(
-                                                Icons.Default.ExpandMore,
-                                                contentDescription = "Cambiar acceso",
-                                                modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = accessArrowRotation }
-                                            )
-                                        }
+                                        Text("Acceso:", style = MaterialTheme.typography.labelSmall, color = Color(0xFF8E8E93), maxLines = 1)
+                                        Text(
+                                            when { state.moderatorsOnly -> context.getString(R.string.dj_access_moderators); state.followersOnly -> context.getString(R.string.dj_access_followers); else -> context.getString(R.string.dj_access_all) },
+                                            modifier = Modifier.weight(1f),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Icon(
+                                            Icons.Default.ExpandMore,
+                                            contentDescription = "Cambiar acceso",
+                                            modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = accessArrowRotation }
+                                        )
                                     }
                                 }
                             }
@@ -315,63 +309,68 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                     }
                 }
 
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Default.MusicNote, contentDescription = null, tint = palette.secondary, modifier = Modifier.size(18.dp))
-                        Text(stringResource(R.string.dj_search_youtube), color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                    }
-                    OutlinedTextField(
-                        value = searchText,
-                        onValueChange = { searchText = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
-                        leadingIcon = { Icon(Icons.Default.MusicNote, contentDescription = null, tint = Color.White) },
-                        label = { Text(stringResource(R.string.dj_search_question)) },
-                        placeholder = { Text(stringResource(R.string.dj_search_placeholder)) },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = Color.White,
-                            unfocusedBorderColor = Color(0xFF333333),
-                            focusedContainerColor = Color(0xFF0F0F0F),
-                            unfocusedContainerColor = Color(0xFF0F0F0F),
-                            cursorColor = Color.White
-                        )
-                    )
-                }
-                Surface(
-                    onClick = {
-                        val query = searchText.trim()
-                        if (query.isNotBlank()) {
-                            DjMusicController.enqueueSearch(query, "Tú")
-                            searchText = ""
-                        }
-                    },
-                    enabled = searchText.isNotBlank() && !searching,
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color.White,
-                    border = BorderStroke(1.dp, Color.White)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Box(
-                        Modifier.fillMaxSize().background(Color.White),
-                        contentAlignment = Alignment.Center
+                    Surface(
+                        modifier = Modifier.weight(1f).height(44.dp),
+                        color = Color(0xFF0F0F0F),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, Color(0xFF222222))
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
+                        Box(
+                            modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
+                            contentAlignment = Alignment.CenterStart
                         ) {
-                            Icon(Icons.Default.PlayCircle, null, modifier = Modifier.size(22.dp), tint = Color.Black)
-                            Spacer(Modifier.width(9.dp))
-                            Text(
-                                if (searching) "Buscando…" else "Buscar canciones",
-                                color = Color.Black,
-                                fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = .65.sp
+                            androidx.compose.foundation.text.BasicTextField(
+                                value = searchText,
+                                onValueChange = { searchText = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                                textStyle = androidx.compose.ui.text.TextStyle(
+                                    color = Color.White,
+                                    fontSize = 15.sp
+                                ),
+                                cursorBrush = SolidColor(Color.White),
+                                decorationBox = { innerTextField ->
+                                    Box {
+                                        if (searchText.isEmpty()) {
+                                            Text(
+                                                stringResource(R.string.dj_search_placeholder),
+                                                color = Color(0xFF8E8E93),
+                                                fontSize = 15.sp,
+                                                maxLines = 1
+                                            )
+                                        }
+                                        innerTextField()
+                                    }
+                                }
                             )
-                            Spacer(Modifier.width(8.dp))
-                            Surface(color = Color.Black.copy(alpha = .08f), shape = RoundedCornerShape(50)) {
-                                Icon(Icons.Default.SkipNext, null, modifier = Modifier.padding(3.dp).size(15.dp), tint = Color.Black)
+                        }
+                    }
+                    Surface(
+                        onClick = {
+                            val query = searchText.trim()
+                            if (query.isNotBlank()) {
+                                DjMusicController.enqueueSearch(query, "Tú")
+                                searchText = ""
                             }
+                        },
+                        enabled = searchText.isNotBlank() && !searching,
+                        modifier = Modifier.widthIn(min = 88.dp).height(44.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color.White,
+                        border = BorderStroke(1.dp, Color.White)
+                    ) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(
+                                if (searching) "Buscando…" else "Buscar",
+                                color = Color.Black,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 14.sp
+                            )
                         }
                     }
                 }
