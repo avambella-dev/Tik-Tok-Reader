@@ -82,7 +82,6 @@ import androidx.lifecycle.lifecycleScope
 import com.myclivebot.ui.shell.FloatingBottomNavigationBar
 import com.myclivebot.ui.components.SectionHeader
 import com.myclivebot.ui.components.GlassCard
-import com.myclivebot.ui.panel.PanelScreen
 import com.myclivebot.ui.settings.SettingSwitch
 import com.myclivebot.ui.settings.LiveSettingSwitch
 import com.myclivebot.ui.settings.EditableStringList
@@ -722,7 +721,6 @@ private fun BotApp(
     var showDeleteVoiceDialog by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showDjMusic by remember { mutableStateOf(false) }
-    var showPanel by remember { mutableStateOf(false) }
     var showVoiceControls by remember { mutableStateOf(false) }
     val voiceSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showPanelHistory by remember { mutableStateOf(false) }
@@ -1021,7 +1019,7 @@ private fun BotApp(
                 containerColor = Color.Transparent,
                 contentColor = Color.White,
                 topBar = {
-                    if (!showSettings && !showDjMusic && !showPanel) {
+                    if (!showSettings && !showDjMusic) {
                     TopAppBar(
                         title = {
                             Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
@@ -1221,9 +1219,9 @@ private fun BotApp(
                         selectedDjMusic = showDjMusic,
                         selectedSoundEffects = false,
                         selectedSettings = showSettings,
-                        onHomeClick = { showSettings = false; showDjMusic = false; showPanel = false },
-                        onDjMusicClick = { showSettings = false; showDjMusic = true; showPanel = false },
-                        onSettingsClick = { showSettings = true; showDjMusic = false; showPanel = false; selectedSettingsCategory = null; selectedSettingsGroup = null; showAppearanceSubpage = false; settingsSearchQuery = "" },
+                        onHomeClick = { showSettings = false; showDjMusic = false },
+                        onDjMusicClick = { showSettings = false; showDjMusic = true },
+                        onSettingsClick = { showSettings = true; showDjMusic = false; selectedSettingsCategory = null; selectedSettingsGroup = null; showAppearanceSubpage = false; settingsSearchQuery = "" },
                         onSoundEffectsClick = {
                             comingSoonSection = "Sonidos"
                             showComingSoonDialog = true
@@ -1343,19 +1341,6 @@ private fun BotApp(
                     ) {
                     if (showDjMusic) {
                         Spacer(Modifier.fillMaxSize())
-                    } else if (showPanel) {
-                        PanelScreen(
-                            liveComments = liveComments,
-                            liveStats = liveStats,
-                            liveHistory = liveHistory,
-                            voiceMuted = voiceMuted,
-                            onToggleMuted = {
-                                voiceMuted = !voiceMuted
-                                prefs.edit().putBoolean("voice_muted", voiceMuted).apply()
-                                onSetMuted(voiceMuted)
-                            },
-                            onOpenVoiceSheet = { showVoiceControls = true }
-                        )
                     } else if (!showSettings) {
                         Box(Modifier.fillMaxSize()) {
                             Column(
@@ -1496,7 +1481,7 @@ private fun BotApp(
                                 }
 
                                 Surface(
-                                    onClick = { showPanel = true },
+                                    onClick = { showVoiceControls = true },
                                     modifier = Modifier.fillMaxWidth().height(44.dp),
                                     shape = RoundedCornerShape(12.dp),
                                     color = Color(0xFF0F0F0F),
@@ -1508,7 +1493,7 @@ private fun BotApp(
                                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
                                         Icon(Icons.Default.Dashboard, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                                        Text("Abrir panel LIVE", modifier = Modifier.weight(1f), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                        Text("Abrir Panel", modifier = Modifier.weight(1f), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                                         Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color(0xFF8E8E93))
                                     }
                                 }
@@ -1756,13 +1741,11 @@ private fun BotApp(
                             onOpenHomeConnections = {
                                 showSettings = false
                                 showDjMusic = false
-                                showPanel = false
                                 connectionsMenuExpanded = true
                             },
                             onOpenHomeProfiles = {
                                 showSettings = false
                                 showDjMusic = false
-                                showPanel = false
                                 profileMenuExpanded = true
                             },
                             profileCount = recentUsernames.size
