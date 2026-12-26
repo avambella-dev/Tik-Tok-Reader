@@ -36,7 +36,7 @@ import com.myclivebot.core.LiveSessionStatsSnapshot
 import com.myclivebot.ui.home.LiveCommentUi
 
 @Composable
-fun PanelScreen(
+internal fun PanelScreen(
     liveComments: List<LiveCommentUi>,
     liveStats: LiveSessionStatsSnapshot,
     liveHistory: List<LiveHistoryRecord>,
