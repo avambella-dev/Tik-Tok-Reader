@@ -772,6 +772,7 @@ private fun BotApp(
     var showDeleteVoiceDialog by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showDjMusic by remember { mutableStateOf(false) }
+    var musicScreenInitialized by remember { mutableStateOf(false) }
     var showVoiceControls by remember { mutableStateOf(false) }
     val voiceSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showPanelHistory by remember { mutableStateOf(false) }
@@ -1271,7 +1272,7 @@ private fun BotApp(
                         selectedSoundEffects = false,
                         selectedSettings = showSettings,
                         onHomeClick = { showSettings = false; showDjMusic = false },
-                        onDjMusicClick = { showSettings = false; showDjMusic = true },
+                        onDjMusicClick = { musicScreenInitialized = true; showSettings = false; showDjMusic = true },
                         onSettingsClick = { showSettings = true; showDjMusic = false; selectedSettingsCategory = null; selectedSettingsGroup = null; showAppearanceSubpage = false; settingsSearchQuery = "" },
                         onSoundEffectsClick = {
                             comingSoonSection = "Sonidos"
@@ -1381,11 +1382,13 @@ private fun BotApp(
                             textContentColor = appTheme.muted
                         )
                     }
-                    // Keep the DJ screen and both WebViews alive while other tabs are displayed.
-                    // The normal page is drawn above it whenever DJ Music is not selected.
-                    DJMusicScreen(
-                        Modifier.fillMaxSize().then(if (showDjMusic) Modifier else Modifier.alpha(0f))
-                    )
+                    // Create the DJ screen and its WebViews only after the first visit.
+                    // Once initialized, keep it composed while other tabs are displayed.
+                    if (musicScreenInitialized) {
+                        DJMusicScreen(
+                            Modifier.fillMaxSize().then(if (showDjMusic) Modifier else Modifier.alpha(0f))
+                        )
+                    }
                     Column(
                         Modifier.fillMaxSize(),
                         verticalArrangement = Arrangement.spacedBy(0.dp)
