@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.myclivebot.LocalAppThemeColors
@@ -64,10 +65,10 @@ internal fun SettingsListRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
+            .heightIn(min = 52.dp)
             .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 7.dp),
+            .padding(horizontal = 9.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -81,8 +82,8 @@ internal fun SettingsListRow(
             Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(19.dp))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-            Text(value ?: subtitle, color = Color(0xFF8E8E93), style = MaterialTheme.typography.bodySmall)
+            Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(value ?: subtitle, color = Color(0xFF8E8E93), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color(0xFF8E8E93))
     }
@@ -99,7 +100,8 @@ fun SettingsCategoryNavigator(
     settingsSearchQuery: String,
     onSettingsSearchQueryChange: (String) -> Unit,
     onOpenHomeConnections: () -> Unit,
-    onOpenHomeProfiles: () -> Unit
+    onOpenHomeProfiles: () -> Unit,
+    profileCount: Int = 0
 ) {
     val appTheme = LocalAppThemeColors.current
     val groups = listOf(
@@ -129,13 +131,13 @@ fun SettingsCategoryNavigator(
             Text(
                 stringResource(R.string.settings_title),
                 color = Color.White,
-                fontSize = 30.sp,
+                fontSize = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 380) 27.sp else 30.sp,
                 fontWeight = FontWeight.Bold
             )
             OutlinedTextField(
                 value = settingsSearchQuery,
                 onValueChange = onSettingsSearchQueryChange,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Color(0xFF8E8E93)) },
@@ -220,7 +222,7 @@ fun SettingsCategoryNavigator(
                             else -> groups.firstOrNull { it.id == selectedSettingsGroup }?.title.orEmpty()
                         },
                         color = Color.White,
-                        fontSize = 24.sp,
+                        fontSize = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 380) 22.sp else 24.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -244,6 +246,7 @@ fun SettingsCategoryNavigator(
                             icon = Icons.Default.Person,
                             title = "Perfiles",
                             subtitle = "Administrar perfiles guardados (máximo 8)",
+                            value = "$profileCount de 8",
                             onClick = onOpenHomeProfiles
                         )
                     }

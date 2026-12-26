@@ -1579,7 +1579,8 @@ private fun BotApp(
                                 showDjMusic = false
                                 showPanel = false
                                 profileMenuExpanded = true
-                            }
+                            },
+                            profileCount = recentUsernames.size
                         )
                     }
                     if (selectedSettingsCategory == "display_language" && !showAppearanceSubpage) {
