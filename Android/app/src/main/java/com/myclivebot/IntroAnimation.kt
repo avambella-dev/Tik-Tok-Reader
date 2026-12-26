@@ -41,7 +41,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.unit.toSp
 import androidx.compose.runtime.withFrameMillis
 import kotlinx.coroutines.flow.first
 
@@ -83,7 +82,7 @@ internal fun IntroAnimation(appLista: Boolean, onTerminado: () -> Unit) {
         listOf(DIADEMA, VASO_IZQ, VASO_DER, ALMOHADA_IZQ, ALMOHADA_DER, ONDA, LIVE).map(::trazo)
     }
     val anchoPantalla = LocalConfiguration.current.screenWidthDp
-    val tamano = with(LocalDensity.current) { (anchoPantalla * .095f).coerceIn(30f, 40f).dp.toSp() }
+    val tamano = (anchoPantalla * .095f).coerceIn(30f, 40f).sp
     val estilo = TextStyle(
         color = Color.White,
         fontFamily = RubikBlack,
