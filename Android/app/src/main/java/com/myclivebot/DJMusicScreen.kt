@@ -470,7 +470,6 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                     }
                 }
             }
-        }
 
         Text("Reproduciendo", color = Color(0xFF8E8E93), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         Surface(
