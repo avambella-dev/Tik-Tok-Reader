@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Category sections settings</title>
+<!--
+  INSTRUCCIONES PARA EL AGENTE IA
+  - Apartados de Ajustes de Tik Tok Reader. Cambia solo la interfaz, no la lógica.
+  - data-accion indica qué función o preferencia existente conectar.
+  - Los valores de los interruptores, voz e idioma son de ejemplo: lee los guardados.
+  - Sin numeración (02, 03, 05) ni títulos en mayúsculas.
+  - Al entrar a un apartado, deslizar desde la derecha 200 ms. 1px = 1dp.
+-->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
+<style>
+:root{--fondo:#000;--tarjeta:#0F0F0F;--chip:#1C1C1C;--reproductor:#161616;--borde:#222;--borde-boton:#333;--texto:#FFF;--gris:#8E8E93}
+*{box-sizing:border-box;margin:0;padding:0}
+body{display:flex;flex-wrap:wrap;justify-content:center;gap:32px;padding:24px;background:#222;font-family:Inter,system-ui,sans-serif}
+.pantalla{width:390px;height:844px;overflow:hidden;display:flex;flex-direction:column;background:var(--fondo);color:var(--texto)}
+main{flex:1;min-height:0;display:flex;flex-direction:column;gap:16px;padding:16px 16px 12px}
+#musica main{gap:12px;padding-bottom:8px}
+header{display:flex;justify-content:space-between;align-items:center;padding:0 4px}
+h1{font-size:24px;font-weight:700} #ajustes h1{font-size:30px}
+h2{font-size:13px;font-weight:600;color:var(--gris);margin:0 0 8px 4px}
+.sub{font-size:13px;color:var(--gris)}
+.icono{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+button,input{font:inherit;color:inherit}
+button{display:flex;align-items:center;justify-content:center;gap:8px;border:0;background:none;cursor:pointer;font-size:15px;font-weight:600;transition:transform .1s,background .2s,color .2s}
+button:active{transform:scale(.97)}
+.btn,.btn-sec{height:44px;padding:0 16px;border-radius:12px}
+.btn{background:#FFF;color:#000}
+.btn-sec{background:#000;border:1px solid var(--borde-boton)}
+.btn-icono{width:44px;height:44px;border-radius:12px;border:1px solid var(--borde);background:var(--tarjeta)}
+.grupo{display:flex;gap:8px} .grupo>*{flex:1}
+.tarjeta{background:var(--tarjeta);border:1px solid var(--borde);border-radius:16px;overflow:hidden}
+.bloque{display:flex;flex-direction:column;gap:10px;padding:16px}
+.fila{display:flex;align-items:center;gap:12px;width:100%;height:56px;padding-left:14px;text-align:left}
+#musica .fila{height:52px} #ajustes .fila{height:60px}
+.chip{flex:none;width:36px;height:36px;border-radius:10px;background:var(--chip);display:flex;align-items:center;justify-content:center;font-weight:600}
+.chip.redondo{border-radius:50%}
+.fila-texto{flex:1;height:100%;display:flex;align-items:center;padding-right:14px}
+.fila+.fila .fila-texto{border-top:1px solid var(--borde)}
+.fila-texto>div{flex:1} .fila b{display:block;font-size:15px;font-weight:600} .fila small{display:block;font-size:12px;color:var(--gris)}
+.fila p{font-size:15px;font-weight:400} #ajustes .fila small{font-size:13px}
+.contadores{display:flex;border-top:1px solid var(--borde);padding:10px 0;text-align:center}
+.contadores div{flex:1;font-size:12px;color:var(--gris)} .contadores div+div{border-left:1px solid var(--borde)}
+.contadores b{display:block;font-size:20px;color:var(--texto)}
+.comentario{font-size:19px;font-weight:700}
+.onda{width:100%;height:28px;fill:#FFF}
+.onda rect{transform-box:fill-box;transform-origin:center;animation:onda .6s ease-in-out infinite alternate}
+.onda rect:nth-child(3n){animation-delay:-.2s} .onda rect:nth-child(3n+1){animation-delay:-.4s}
+.selector{display:flex;gap:4px;padding:4px;margin-bottom:8px;border:1px solid var(--borde);border-radius:12px;background:var(--tarjeta)}
+.selector button{flex:1;height:36px;border-radius:9px;font-size:14px;color:var(--gris)}
+.selector .activo{background:#FFF;color:#000}
+.campo{flex:1;min-width:0;height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--borde);background:var(--tarjeta)}
+.buscador{display:flex;align-items:center;gap:10px;height:48px;padding:0 14px;border-radius:14px;border:1px solid var(--borde);background:var(--tarjeta);color:var(--gris)}
+.buscador input{flex:1;background:none;border:0;color:#FFF;font-size:15px}
+.video{height:200px;background:var(--reproductor);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--gris);font-size:13px}
+.controles{display:flex;justify-content:center;align-items:center;gap:14px}
+.redondo-btn{width:48px;height:48px;border-radius:50%;border:1px solid var(--borde-boton);font-size:13px}
+.redondo-btn.principal{width:56px;height:56px;background:#FFF;color:#000;border:0}
+.volumen{display:flex;align-items:center;gap:10px}
+input[type=range]{flex:1;accent-color:#FFF}
+.titulo-accion{display:flex;justify-content:space-between;align-items:center} .titulo-accion button{font-size:13px;margin-bottom:8px}
+.comando{border:1px solid var(--borde);border-radius:12px;background:var(--tarjeta);padding:8px 12px;font-size:13px;color:var(--gris)} .comando b{color:#FFF}
+nav{display:flex;border-top:1px solid var(--borde);background:var(--fondo);padding:8px 8px 12px}
+nav button{flex:1;flex-direction:column;gap:4px;height:52px;font-size:12px;color:var(--gris)}
+.pildora{width:56px;height:28px;border-radius:14px;display:flex;align-items:center;justify-content:center;transition:background .2s}
+nav .activo{color:#FFF} nav .activo .pildora{background:#FFF;color:#000}
+.vivo{display:inline-block;animation:pulso 1.5s ease-in-out infinite}
+.nuevo{animation:entra .15s ease-out}
+#hoja-voz{justify-content:flex-end;background:#000}
+.hoja{display:flex;flex-direction:column;gap:14px;padding:12px 16px 24px;border-radius:24px 24px 0 0;border:1px solid var(--borde);background:var(--tarjeta);animation:sube .25s ease-out}
+.asa{width:36px;height:4px;border-radius:2px;background:var(--borde-boton);align-self:center}
+.entre{display:flex;justify-content:space-between}
+@keyframes onda{from{transform:scaleY(.35)}}
+@keyframes pulso{50%{opacity:.35}}
+@keyframes entra{from{opacity:0;transform:translateY(8px)}}
+@keyframes sube{from{transform:translateY(100%)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* Apartados de Ajustes */
+.pantalla{height:auto;min-height:844px}
+header.sub-header{justify-content:flex-start;gap:12px;padding:0}
+.opcion{width:100%;min-height:56px;padding:10px 14px;justify-content:space-between;gap:16px;text-align:left}
+.opcion+.opcion,.opcion+.ayuda+.opcion{border-top:1px solid var(--borde)}
+.opcion:active{transform:none;background:var(--chip)}
+.ayuda{padding:0 14px 12px;font-size:13px;line-height:1.45;color:var(--gris)}
+.nota{padding:8px 4px 0;font-size:13px;line-height:1.45;color:var(--gris)}
+.interruptor{flex:none;width:52px;height:32px;border-radius:16px;background:var(--borde-boton);position:relative;transition:background .2s}
+.interruptor::after{content:"";position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:50%;background:var(--gris);transition:transform .2s,background .2s}
+[aria-checked="true"] .interruptor{background:#FFF}
+[aria-checked="true"] .interruptor::after{background:#000;transform:translateX(20px)}
+.ancho{width:100%}
+.pie{display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 0 8px;font-size:12px;color:var(--gris)}
+.pie .avatar{width:56px;height:56px;border-radius:50%;background:var(--chip);border:2px solid #FFF;margin-bottom:4px}
+.pie b{font-size:13px;color:#FFF}
+</style>
+</head>
+<body>
+<!-- Iconos -->
+<svg style="display:none">
+  <symbol id="i-red" viewBox="0 0 24 24"><path d="M12 12V5M12 12l-6 5M12 12l6 5M12 4h.01M5 18h.01M19 18h.01"/></symbol>
+  <symbol id="i-persona" viewBox="0 0 24 24"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21c1-5 15-5 16 0"/></symbol>
+  <symbol id="i-parar" viewBox="0 0 24 24"><path d="M7 7h10v10H7z"/></symbol>
+  <symbol id="i-voz" viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10zM17 9a4 4 0 0 1 0 6"/></symbol>
+  <symbol id="i-controles" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4"/></symbol>
+  <symbol id="i-flecha" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-abajo" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-nota" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0M20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></symbol>
+  <symbol id="i-pausa" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></symbol>
+  <symbol id="i-siguiente" viewBox="0 0 24 24"><path d="M6 6l9 6-9 6zM18 6v12"/></symbol>
+  <symbol id="i-inicio" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></symbol>
+  <symbol id="i-sonidos" viewBox="0 0 24 24"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></symbol>
+  <symbol id="i-pantalla" viewBox="0 0 24 24"><path d="M3 5h18v11H3zM8 20h8M12 16v4"/></symbol>
+  <symbol id="i-almacen" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><path d="M12 11v6M12 7h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0"/></symbol>
+  <symbol id="i-lupa" viewBox="0 0 24 24"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14M20 20l-4-4"/></symbol>
+  <symbol id="i-atras" viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></symbol>
+  <symbol id="i-actualizar" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/></symbol>
+  <symbol id="i-compartir" viewBox="0 0 24 24"><path d="M8.600 10.500l6.800-4M8.600 13.500l6.800 4M9 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0M21 5a3 3 0 1 1-6 0 3 3 0 0 1 6 0M21 19a3 3 0 1 1-6 0 3 3 0 0 1 6 0"/></symbol>
+  <symbol id="i-borrar" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3"/></symbol>
+</svg>
+
+<!-- ========== APARTADO: VOZ Y LECTURA ========== -->
+<div class="pantalla" id="voz-y-lectura">
+  <main>
+    <header class="sub-header">
+      <button class="btn-icono" aria-label="Volver" data-accion="volver"><svg class="icono" aria-hidden="true"><use href="#i-atras"/></svg></button>
+      <div><h1>Voz y lectura</h1><p class="sub">Ajustes</p></div>
+    </header>
+    <section>
+      <h2>Voz</h2>
+      <div class="tarjeta">
+        <button class="fila" data-accion="abrir-proveedor">
+          <span class="chip"><svg class="icono" aria-hidden="true"><use href="#i-voz"/></svg></span>
+          <span class="fila-texto"><div><b>Proveedor de voz</b><small>Motores, voces y catálogo</small></div><svg class="icono" aria-hidden="true"><use href="#i-flecha"/></svg></span>
+        </button>
+      </div>
+    </section>
+    <section>
+      <h2>Lectura</h2>
+      <div class="tarjeta">
+        <button class="fila" data-accion="abrir-live">
+          <span class="chip"><svg class="icono" aria-hidden="true"><use href="#i-controles"/></svg></span>
+          <span class="fila-texto"><div><b>LIVE</b><small>Comentarios, moderación y regalos</small></div><svg class="icono" aria-hidden="true"><use href="#i-flecha"/></svg></span>
+        </button>
+      </div>
+    </section>
+    <footer class="pie">
+      <span class="avatar"><!-- foto real del desarrollador --></span>
+      <b>@avambella-dev</b><span>Tik Tok Reader · v0.13.24</span><span>By A. Vambella-dev</span>
+    </footer>
+  </main>
+  <nav>
+    <button><span class="pildora"><svg class="icono" aria-hidden="true"><use href="#i-inicio"/></svg></span>Inicio</button>
+    <button><span class="pildora"><svg class="icono" aria-hidden="true"><use href="#i-nota"/></svg></span>Música</button>
+    <button><span class="pildora"><svg class="icono" aria-hidden="true"><use href="#i-sonidos"/></svg></span>Sonidos</button>
+    <button class="activo" aria-current="page"><span class="pildora"><svg class="icono" aria-hidden="true"><use href="#i-controles"/></svg></span>Ajustes</button>
+  </nav>
+</div>
+
+<!-- ========== APARTADO: PROVEEDOR DE VOZ ========== -->
+<div class="pantalla" id="proveedor-de-voz">
+  <main>
+    <header class="sub-header">
+      <button class="btn-icono" aria-label="Volver" data-accion="volver"><svg class="icono" aria-hidden="true"><use href="#i-atras"/></svg></button>
+      <div><h1>Proveedor de voz</h1><p class="sub">Ajustes</p></div>
+    </header>
+    <section>
+      <h2>Motor que leerá los comentarios</h2>
+      <div class="selector" role="radiogroup">
+        <button role="radio" aria-checked="false" data-accion="elegir-motor">Piper</button>
+        <button role="radio" aria-checked="false" data-accion="elegir-motor">TikFinity</button>
+        <button role="radio" aria-checked="true" class="activo" data-accion="elegir-motor">Edge</button>
+        <button role="radio" aria-checked="false" data-accion="elegir-motor">TikTok</button>
+      </div>
+      <p class="nota">Edge-TTS utiliza las voces neuronales de Microsoft mediante WebSocket seguro.</p>
+    </section>
+    <section>
+      <h2>Voz seleccionada</h2>
+      <div class="tarjeta">
+        <button class="fila" data-accion="elegir-voz">
+          <span class="chip"><svg class="icono" aria-hidden="true"><use href="#i-voz"/></svg></span>
+          <span class="fila-texto"><div><b>Dalia</b><small>México</small></div><svg class="icono" aria-hidden="true"><use href="#i-abajo"/></svg></span>
+        </button>
+      </div>
+      <p class="nota">Cada proveedor conserva su propia voz. Todos usan la misma cola FIFO; Piper mantiene sus modelos y ajustes locales independientes.</p>
+    </section>
+    <footer class="pie">
+      <span class="avatar"><!-- foto real del desarrollador --></span>
+      <b>@avambella-dev</b><span>Tik Tok Reader · v0.13.24</span><span>By A. Vambella-dev</span>
+    </footer>
+  </main>
+  <nav>
+    <button><span class="pildora"><svg class="icono" aria-hidden="true"><use href="#i-inicio"/></svg></span>Inicio</button>
+    <button><span class="pildora"><svg class="icono" aria-hidden="true"><use href="#i-nota"/></svg></span>Música</button>
+    <button><span class="pildora"><svg class="icono" aria-hidden="true"><use href="#i-sonidos"/></svg></span>Sonidos</button>
+    <button class="activo" aria-current="page"><span class="pildora"><svg class="icono" aria-hidden="true"><use href="#i-controles"/></svg></span>Ajustes</button>
+  </nav>
+</div>
+
+<!-- ========== APARTADO: LIVE ========== -->
+<div class="pantalla" id="live">
+  <main>
+    <header class="sub-header">
+      <button class="btn-icono" aria-label="Volver" data-accion="volver"><svg class="icono" aria-hidden="true"><use href="#i-atras"/></svg></button>
+      <div><h1>LIVE</h1><p class="sub">Ajustes</p></div>
+    </header>
+    <section>
+      <h2>Lectura y moderación</h2>
+      <div class="tarjeta">
+        <button class="opcion" role="switch" aria-checked="true" data-accion="leer-nombre"><span>Leer nombre del usuario</span><span class="interruptor"></span></button>
+        <button class="opcion" role="switch" aria-checked="true" data-accion="leer-arroba"><span>Leer nombre de usuario de la cuenta (@usuario)</span><span class="interruptor"></span></button>
+        <p class="ayuda">Desactivado: usa el nombre visible del perfil. Activado: pronuncia el identificador, por ejemplo karina_fu82.</p>
+        <button class="opcion" role="switch" aria-checked="false" data-accion="solo-nombre"><span>Leer solo el nombre (omitir comentarios)</span><span class="interruptor"></span></button>
+        <button class="opcion" role="switch" aria-checked="true" data-accion="ignorar-emojis"><span>Ignorar emojis</span><span class="interruptor"></span></button>
+        <button class="opcion" role="switch" aria-checked="false" data-accion="ignorar-simbolos"><span>Ignorar símbolos y signos</span><span class="interruptor"></span></button>
+        <button class="opcion" role="switch" aria-checked="true" data-accion="solo-seguidores"><span>Leer solo comentarios de seguidores</span><span class="interruptor"></span></button>
+      </div>
+    </section>
+    <section>
+      <h2>Avisos</h2>
+      <div class="tarjeta">
+        <button class="opcion" role="switch" aria-checked="false" data-accion="aviso-seguidor"><span>Avisar cuando alguien te siga</span><span class="interruptor"></span></button>
+        <button class="opcion" role="switch" aria-checked="true" data-accion="aviso-regalo"><span>Avisar cuando recibas regalos</span><span class="interruptor"></span></button>
+        <button class="opcion" role="switch" aria-checked="true" data-accion="aviso-compartir"><span>Avisar cuando compartan el LIVE (máx. 2 por usuario)</span><span class="interruptor"></span></button>
+        <!-- Conservar aquí el resto de alertas de la app -->
+      </div>
+    </section>
+    <footer class="pie">
+      <span class="avatar"><!-- foto real del desarrollador --></span>
+      <b>@avambella-dev</b><span>Tik Tok Reader · v0.13.24</span><span>By A. Vambella-dev</span>
+    </footer>
+  </main>
+  <nav>
+    <button><span class="pildora"><svg class="icono" aria-hidden="true"><use href="#i-inicio"/></svg></span>Inicio</button>
+    <button><span class="pildora"><svg class="icono" aria-hidden="true"><use href="#i-nota"/></svg></span>Música</button>
+    <button><span class="pildora"><svg class="icono" aria-hidden="true"><use href="#i-sonidos"/></svg></span>Sonidos</button>
+    <button class="activo" aria-current="page"><span class="pildora"><svg class="icono" aria-hidden="true"><use href="#i-controles"/></svg></span>Ajustes</button>
+  </nav>
+</div>
+
+<!-- ========== APARTADO: PANTALLA E IDIOMA ========== -->
+<div class="pantalla" id="pantalla-e-idioma">
+  <main>
+    <header class="sub-header">
+      <button class="btn-icono" aria-label="Volver" data-accion="volver"><svg class="icono" aria-hidden="true"><use href="#i-atras"/></svg></button>
+      <div><h1>Pantalla e idioma</h1><p class="sub">Ajustes</p></div>
+    </header>
+    <section>
+      <h2>Apariencia</h2>
+      <div class="tarjeta">
+        <button class="fila" data-accion="abrir-apariencia">
+          <span class="chip"><svg class="icono" aria-hidden="true"><use href="#i-pantalla"/></svg></span>
+          <span class="fila-texto"><div><b>Apariencia</b><small>Temas visuales y modo AMOLED</small></div><svg class="icono" aria-hidden="true"><use href="#i-flecha"/></svg></span>
+        </button>
+      </div>
+    </section>
+    <section>
+      <h2>Idioma de la aplicación</h2>
+      <div class="tarjeta">
+        <button class="fila" data-accion="elegir-idioma">
+          <span class="chip"><svg class="icono" aria-hidden="true"><use href="#i-info"/></svg></span>
+          <span class="fila-texto"><div><b>Español</b><small>Idioma actual</small></div><svg class="icono" aria-hidden="true"><use href="#i-abajo"/></svg></span>
+        </button>
+      </div>
+      <p class="nota">El cambio se aplica automáticamente. Algunas pantallas se traducirán en próximas actualizaciones.</p>
+    </section>
+    <footer class="pie">
+      <span class="avatar"><!-- foto real del desarrollador --></span>
+      <b>@avambella-dev</b><span>Tik Tok Reader · v0.13.24</span><span>By A. Vambella-dev</span>
+    </footer>
+  </main>
+  <nav>
+    <button><span class="pildora"><svg class="icono" aria-hidden="true"><use href="#i-inicio"/></svg></span>Inicio</button>
+    <button><span class="pildora"><svg class="icono" aria-hidden="true"><use href="#i-nota"/></svg></span>Música</button>
+    <button><span class="pildora"><svg class="icono" aria-hidden="true"><use href="#i-sonidos"/></svg></span>Sonidos</button>
+    <button class="activo" aria-current="page"><span class="pildora"><svg class="icono" aria-hidden="true"><use href="#i-controles"/></svg></span>Ajustes</button>
+  </nav>
+</div>
+
+<!-- ========== APARTADO: ALMACENAMIENTO ========== -->
+<div class="pantalla" id="almacenamiento">
+  <main>
+    <header class="sub-header">
+      <button class="btn-icono" aria-label="Volver" data-accion="volver"><svg class="icono" aria-hidden="true"><use href="#i-atras"/></svg></button>
+      <div><h1>Almacenamiento</h1><p class="sub">Ajustes</p></div>
+    </header>
+    <section>
+      <h2>Caché temporal</h2>
+      <div class="tarjeta">
+        <p class="bloque sub">Elimina solo la caché temporal y las imágenes guardadas por el cargador. No borra preferencias, perfiles ni modelos de voz descargados.</p>
+      </div>
+    </section>
+      <button class="btn ancho" data-accion="limpiar-cache"><svg class="icono" aria-hidden="true"><use href="#i-borrar"/></svg>Limpiar caché</button>
+    <footer class="pie">
+      <span class="avatar"><!-- foto real del desarrollador --></span>
+      <b>@avambella-dev</b><span>Tik Tok Reader · v0.13.24</span><span>By A. Vambella-dev</span>
+    </footer>
+  </main>
+  <nav>
+    <button><span class="pildora"><svg class="icono" aria-hidden="true"><use href="#i-inicio"/></svg></span>Inicio</button>
+    <button><span class="pildora"><svg class="icono" aria-hidden="true"><use href="#i-nota"/></svg></span>Música</button>
+    <button><span class="pildora"><svg class="icono" aria-hidden="true"><use href="#i-sonidos"/></svg></span>Sonidos</button>
+    <button class="activo" aria-current="page"><span class="pildora"><svg class="icono" aria-hidden="true"><use href="#i-controles"/></svg></span>Ajustes</button>
+  </nav>
+</div>
+
+<!-- ========== APARTADO: APP ========== -->
+<div class="pantalla" id="app">
+  <main>
+    <header class="sub-header">
+      <button class="btn-icono" aria-label="Volver" data-accion="volver"><svg class="icono" aria-hidden="true"><use href="#i-atras"/></svg></button>
+      <div><h1>App</h1><p class="sub">Ajustes</p></div>
+    </header>
+    <section>
+      <h2>Actualizaciones</h2>
+      <div class="tarjeta">
+        <div class="bloque"><b>Estado de actualización</b><p class="sub">Tienes la versión más reciente.</p></div>
+      </div>
+      <div style="height:8px"></div>
+      <div class="tarjeta">
+        <button class="opcion" role="switch" aria-checked="true" data-accion="buscar-al-abrir"><span>Buscar actualizaciones al abrir</span><span class="interruptor"></span></button>
+        <p class="ayuda">Si lo desactivas, no aparecerá el aviso de nueva versión. Puedes comprobarla manualmente.</p>
+      </div>
+    </section>
+      <button class="btn ancho" data-accion="comprobar-actualizaciones"><svg class="icono" aria-hidden="true"><use href="#i-actualizar"/></svg>Comprobar actualizaciones</button>
+      <p class="nota">La descarga se verifica mediante SHA-256. Android pedirá confirmar la instalación; los datos se conservan si la firma coincide.</p>
+    <section>
+      <h2>Diagnóstico</h2>
+      <p class="nota">Comparte el registro reciente de la app y los datos del dispositivo.</p>
+      <div style="height:8px"></div>
+      <button class="btn-sec ancho" data-accion="exportar-diagnostico"><svg class="icono" aria-hidden="true"><use href="#i-compartir"/></svg>Exportar diagnóstico</button>
+    </section>
+    <footer class="pie">
+      <span class="avatar"><!-- foto real del desarrollador --></span>
+      <b>@avambella-dev</b><span>Tik Tok Reader · v0.13.24</span><span>By A. Vambella-dev</span>
+    </footer>
+  </main>
+  <nav>
+    <button><span class="pildora"><svg class="icono" aria-hidden="true"><use href="#i-inicio"/></svg></span>Inicio</button>
+    <button><span class="pildora"><svg class="icono" aria-hidden="true"><use href="#i-nota"/></svg></span>Música</button>
+    <button><span class="pildora"><svg class="icono" aria-hidden="true"><use href="#i-sonidos"/></svg></span>Sonidos</button>
+    <button class="activo" aria-current="page"><span class="pildora"><svg class="icono" aria-hidden="true"><use href="#i-controles"/></svg></span>Ajustes</button>
+  </nav>
+</div>
+</body>
+</html>
