@@ -150,7 +150,7 @@ jobs:
           embed = {
               "title": "Nueva actualización disponible",
               "url": release_url,
-              "description": "**Tik Tok Reader** ya tiene una nueva actualización oficial.\\nDescarga la versión correspondiente a tu dispositivo.",
+              "description": "**Tik Tok Reader** ya tiene una nueva actualización oficial.\nDescarga la versión correspondiente a tu dispositivo.",
               "color": 0x8B5CF6,
               "author": {"name": "TIK TOK READER  |  A. Vambella Dev", "icon_url": "https://avatars.githubusercontent.com/u/319782514?v=4"},
               "thumbnail": {"url": "https://raw.githubusercontent.com/avambella-dev/Tik-Tok-Reader/refs/heads/main/icon/1000559989.png"},
