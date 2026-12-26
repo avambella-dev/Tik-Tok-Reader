@@ -417,10 +417,18 @@ class MainActivity : ComponentActivity() {
                     }
                 )
                 if (showBrandSplash) {
-                    IntroAnimation(
-                        appLista = homeReady,
-                        onTerminado = { showBrandSplash = false }
-                    )
+                    // Keep an opaque black backing layer throughout the intro
+                    // fade, so Home is revealed only after the transition ends.
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black)
+                    ) {
+                        IntroAnimation(
+                            appLista = homeReady,
+                            onTerminado = { showBrandSplash = false }
+                        )
+                    }
                 }
             }
         }
