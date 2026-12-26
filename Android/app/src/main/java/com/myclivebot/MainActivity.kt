@@ -1004,8 +1004,17 @@ private fun BotApp(
                 containerColor = Color.Transparent,
                 contentColor = Color.White,
                 topBar = {
+                    if (!showSettings && !showDjMusic && !showPanel) {
                     TopAppBar(
-                        title = {},
+                        title = {
+                            Text(
+                                "Tik Tok Reader",
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = 1
+                            )
+                        },
                         actions = {
                             val profileAvatarScale by animateFloatAsState(
                                 targetValue = if (profileMenuExpanded) 0.94f else 1f,
@@ -1170,12 +1179,14 @@ private fun BotApp(
                                 }
                             }
                         },
+                        modifier = Modifier.fillMaxWidth().background(Color.Black),
                         colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = Color.Transparent,
+                            containerColor = Color.Black,
                             titleContentColor = Color.White,
                             actionIconContentColor = appTheme.secondary
                         )
                     )
+                    }
                 },
                 bottomBar = {
                     FloatingBottomNavigationBar(
@@ -1405,12 +1416,12 @@ private fun BotApp(
                     } else if (!showSettings) {
                         Box(Modifier.fillMaxSize()) {
                             Column(
-                                Modifier.fillMaxSize().verticalScroll(homeScrollState)
-                                    .padding(horizontal = 20.dp, vertical = 18.dp),
-                                verticalArrangement = Arrangement.spacedBy(22.dp)
+                                Modifier.fillMaxSize()
+                                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 // Home status and primary controls, kept directly on the full-screen background.
-                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                         Icon(Icons.Default.GraphicEq, null, tint = appTheme.secondary, modifier = Modifier.size(22.dp))
                                         Text(stringResource(R.string.home_control_center), color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
@@ -1452,7 +1463,7 @@ private fun BotApp(
                                                     else -> onStart(clean, buildReaderSettings())
                                                 }
                                             },
-                                            modifier = Modifier.weight(1f).height(58.dp),
+                                            modifier = Modifier.weight(1f).height(50.dp),
                                             enabled = !downloading,
                                             shape = RoundedCornerShape(18.dp),
                                             color = Color.White,
@@ -1496,7 +1507,7 @@ private fun BotApp(
                                 }
 
                                 GlassCard {
-                                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Text("RECUENTO EN EL LIVE", color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -2631,14 +2642,14 @@ private fun FloatingBottomNavigationBar(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = androidx.compose.ui.graphics.RectangleShape,
-        color = Color.Transparent,
+        color = Color(0xFF080808),
         tonalElevation = 0.dp,
         shadowElevation = 0.dp
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(64.dp)
+                .height(60.dp)
                 .padding(horizontal = 8.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
