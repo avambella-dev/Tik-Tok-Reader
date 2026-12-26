@@ -338,7 +338,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                 Column(Modifier.fillMaxWidth().padding(top = 3.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(stringResource(R.string.dj_quick_commands), color = palette.secondary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                        Box(Modifier.weight(1f).height(1.dp).background(Brush.horizontalGradient(listOf(palette.secondary.copy(alpha = .5f), Color.Transparent))))
+                        Box(Modifier.weight(1f).height(1.dp).background(palette.glassBorder))
                         Text(stringResource(R.string.dj_live_label), color = palette.muted, style = MaterialTheme.typography.labelSmall)
                     }
                     DJShortcutLine(command = "!play", description = stringResource(R.string.dj_shortcut_play_desc))
@@ -377,24 +377,20 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                         }
                     },
                     enabled = searchText.isNotBlank() && !searching,
-                    modifier = Modifier.fillMaxWidth().height(50.dp).shadow(10.dp, RoundedCornerShape(16.dp)),
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
                     shape = RoundedCornerShape(16.dp),
                     color = palette.primary,
                     border = BorderStroke(1.dp, palette.secondary.copy(alpha = .38f))
                 ) {
                     Box(
-                        Modifier.fillMaxSize().background(
-                            Brush.horizontalGradient(
-                                listOf(palette.primary.copy(alpha = .96f), palette.secondary.copy(alpha = .78f), palette.primary.copy(alpha = .96f))
-                            )
-                        ),
+                        Modifier.fillMaxSize().background(Color.White),
                         contentAlignment = Alignment.Center
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center
                         ) {
-                            Icon(Icons.Default.PlayCircle, null, modifier = Modifier.size(22.dp), tint = Color.White)
+                            Icon(Icons.Default.PlayCircle, null, modifier = Modifier.size(22.dp), tint = Color.Black)
                             Spacer(Modifier.width(9.dp))
                             Text(
                                 if (searching) "BUSCANDO…" else "BUSCAR CANCIONES",
@@ -433,9 +429,9 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         Surface(
-                            color = Color(0xFFFF0033).copy(alpha = .12f),
+                            color = palette.surfaceVariant,
                             shape = RoundedCornerShape(13.dp),
-                            border = BorderStroke(1.dp, Color(0xFFFF0033).copy(alpha = .28f))
+                            border = BorderStroke(1.dp, palette.glassBorder)
                         ) {
                             YouTubeVectorMark(Modifier.padding(9.dp).size(23.dp))
                         }
@@ -732,20 +728,12 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(
-                                            Color(0xFF0D0F17),
-                                            Color(0xFF1D162B),
-                                            Color(0xFF0C1C1F)
-                                        )
-                                    )
-                                ),
+                                .background(Color.Black),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = "Tik Tok Reader",
-                                color = Color(0xFFF4EFFF),
+                                color = Color.White,
                                 fontSize = 28.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = 1.2.sp
@@ -1064,7 +1052,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
 private fun YouTubeVectorMark(modifier: Modifier = Modifier) {
     Canvas(modifier = modifier) {
         drawRoundRect(
-            color = Color(0xFFFF0033),
+            color = Color.White,
             topLeft = Offset.Zero,
             size = Size(size.width, size.height),
             cornerRadius = CornerRadius(size.height * .24f)
