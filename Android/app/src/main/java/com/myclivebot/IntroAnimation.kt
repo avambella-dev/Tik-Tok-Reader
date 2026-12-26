@@ -28,7 +28,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -52,7 +51,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.withFrameMillis
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 
 private val RubikBlack = FontFamily(Font(R.font.rubik_black, FontWeight.Black))
@@ -73,22 +72,28 @@ internal fun IntroAnimation(appLista: Boolean, onTerminado: () -> Unit) {
     var quieto by remember { mutableStateOf(false) }
     val contexto = LocalContext.current
 
-    val partes by produceState<List<IntroPath>?>(initialValue = null) {
-        value = try {
-            withContext(Dispatchers.Default) {
-                listOf(DIADEMA, VASO_IZQ, VASO_DER, ALMOHADA_IZQ, ALMOHADA_DER, ONDA, LIVE).map(::trazo)
+    val partes by produceState<List<IntroPath>>(initialValue = emptyList()) {
+        val preparadas = mutableListOf<IntroPath>()
+        try {
+            listOf(DIADEMA, VASO_IZQ, VASO_DER, ALMOHADA_IZQ, ALMOHADA_DER, ONDA, LIVE).forEach { datos ->
+                val parte = withContext(Dispatchers.Default) { trazo(datos) }
+                preparadas.add(parte)
+                // Publish each completed path so the headset can appear while
+                // the much larger waveform is still being parsed.
+                value = preparadas.toList()
             }
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (_: Throwable) {
-            emptyList()
+            // Keep already parsed paths visible; the animation has a timeout
+            // and can still finish if a later decorative path fails.
         }
     }
 
-    DisposableEffect(contexto, partes) {
+    DisposableEffect(contexto, partes.size >= 5) {
         var disposed = false
         var released = false
-        val player = if (partes?.size == 7) MediaPlayer() else null
+        val player = if (partes.size >= 5) MediaPlayer() else null
 
         fun releasePlayer() {
             if (!released) {
@@ -117,7 +122,7 @@ internal fun IntroAnimation(appLista: Boolean, onTerminado: () -> Unit) {
                 }
                 player.setVolume(.7f, .7f)
                 player.setOnPreparedListener { prepared ->
-                    if (!disposed && !released) prepared.start()
+                    if (!disposed && !released) {\n                        runCatching { prepared.start() }.onFailure { releasePlayer() }\n                    }
                 }
                 player.setOnCompletionListener { releasePlayer() }
                 player.setOnErrorListener { _, _, _ ->
@@ -139,25 +144,35 @@ internal fun IntroAnimation(appLista: Boolean, onTerminado: () -> Unit) {
     val lista by rememberUpdatedState(appLista)
     val terminar by rememberUpdatedState(onTerminado)
 
-    LaunchedEffect(partes) {
-        val rutasPreparadas = partes
-        if (rutasPreparadas == null) return@LaunchedEffect
-        if (rutasPreparadas.isEmpty()) {
+    LaunchedEffect(Unit) {
+        // Start as soon as the five headset paths are ready; the waveform
+        // continues parsing off the main thread and is drawn when available.
+        snapshotFlow { partes.size }.first { it >= 5 }
+        snapshotFlow { lista }.first { it }
+
+        if (coroutineContext[androidx.compose.ui.MotionDurationScale]?.scaleFactor == 0f) {
+            quieto = true
+            ms = 2000L
+            salida = 1f
             terminar()
             return@LaunchedEffect
         }
-        if (coroutineContext[MotionDurationScale]?.scaleFactor == 0f) {
-            quieto = true
-            ms = 1700L
-            snapshotFlow { lista }.first { it }
-        } else {
+
+        val completada = withTimeoutOrNull(3500L) {
             val cero = withFrameMillis { it }
             var inicioSalida = -1L
             while (salida < 1f) {
                 ms = withFrameMillis { it } - cero
-                if (inicioSalida < 0 && lista && ms >= 1700L) inicioSalida = ms
-                if (inicioSalida >= 0L) salida = ((ms - inicioSalida) / 300f).coerceAtMost(1f)
+                if (inicioSalida < 0L && ms >= 1700L) inicioSalida = ms
+                if (inicioSalida >= 0L) salida = ((ms - inicioSalida) / 300f).coerceIn(0f, 1f)
             }
+            true
+        } ?: false
+
+        // A stalled frame clock must never leave the splash overlay frozen.
+        if (!completada) {
+            ms = 2000L
+            salida = 1f
         }
         terminar()
     }
@@ -192,42 +207,46 @@ internal fun IntroAnimation(appLista: Boolean, onTerminado: () -> Unit) {
                 .width((anchoPantalla * .58f).coerceAtMost(240f).dp)
                 .aspectRatio(3612f / 2950f)
         ) {
-            if (rutasDibujo.size == 7) {
+            if (rutasDibujo.size >= 5) {
                 val k = size.width / 3612f
                 withTransform({
                     scale(k, k, Offset.Zero)
                     translate(-240f, -560f)
                 }) {
                     val (diadema, vasoIzq, vasoDer, padIzq, padDer) = rutasDibujo
-                val d = fase(ms, 0, 500, Caer)
-                pieza(diadema, alfa = d, dy = -.35f * (1 - d), escala = .9f + .1f * d)
+                    val d = fase(ms, 0, 500, Caer)
+                    pieza(diadema, alfa = d, dy = -.35f * (1 - d), escala = .9f + .1f * d)
 
-                val v = fase(ms, 200, 450, EaseOutCss)
-                pieza(vasoIzq, alfa = v, dx = -1.8f * (1 - v))
-                pieza(vasoDer, alfa = v, dx = 1.8f * (1 - v))
+                    val v = fase(ms, 200, 450, EaseOutCss)
+                    pieza(vasoIzq, alfa = v, dx = -1.8f * (1 - v))
+                    pieza(vasoDer, alfa = v, dx = 1.8f * (1 - v))
 
-                val a = fase(ms, 320, 450, EaseOutCss)
-                pieza(padIzq, alfa = a, dx = -1.8f * (1 - a))
-                pieza(padDer, alfa = a, dx = 1.8f * (1 - a))
+                    val a = fase(ms, 320, 450, EaseOutCss)
+                    pieza(padIzq, alfa = a, dx = -1.8f * (1 - a))
+                    pieza(padDer, alfa = a, dx = 1.8f * (1 - a))
 
-                val onda = rutasDibujo[5]
-                val caja = onda.bounds
-                val dibujo = fase(ms, 550, 550, EaseOutCss)
-                var latido = 0f
-                if (!quieto && ms > 1150) {
-                    val n = (ms - 1150) / 450f
-                    val vuelta = n.toInt()
-                    val x = if (vuelta % 2 == 0) n - vuelta else 1f - (n - vuelta)
-                    latido = EaseInOutCss.transform(x)
-                }
-                withTransform({ scale(1f, 1f - .4f * latido, caja.center) }) {
-                    clipRect(caja.left, caja.top, caja.left + caja.width * dibujo, caja.bottom) {
-                        drawPath(onda.path, Color.White)
+                    if (rutasDibujo.size >= 6) {
+                        val onda = rutasDibujo[5]
+                        val caja = onda.bounds
+                        val dibujo = fase(ms, 550, 550, EaseOutCss)
+                        var latido = 0f
+                        if (!quieto && ms > 1150) {
+                            val n = (ms - 1150) / 450f
+                            val vuelta = n.toInt()
+                            val x = if (vuelta % 2 == 0) n - vuelta else 1f - (n - vuelta)
+                            latido = EaseInOutCss.transform(x)
+                        }
+                        withTransform({ scale(1f, 1f - .4f * latido, caja.center) }) {
+                            clipRect(caja.left, caja.top, caja.left + caja.width * dibujo, caja.bottom) {
+                                drawPath(onda.path, Color.White)
+                            }
+                        }
                     }
-                }
 
-                val l = fase(ms, 1000, 400, Pop)
-                    pieza(rutasDibujo[6], alfa = l, escala = l)
+                    if (rutasDibujo.size >= 7) {
+                        val l = fase(ms, 1000, 400, Pop)
+                        pieza(rutasDibujo[6], alfa = l, escala = l)
+                    }
                 }
             }
         }
