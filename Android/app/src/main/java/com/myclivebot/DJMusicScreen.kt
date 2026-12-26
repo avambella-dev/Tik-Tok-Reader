@@ -312,7 +312,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Surface(
                         modifier = Modifier.weight(1f).height(44.dp),
@@ -338,7 +338,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                                     Box {
                                         if (searchText.isEmpty()) {
                                             Text(
-                                                stringResource(R.string.dj_search_placeholder),
+                                                "¿Qué quieres escuchar?",
                                                 color = Color(0xFF8E8E93),
                                                 fontSize = 15.sp,
                                                 maxLines = 1
@@ -359,7 +359,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                             }
                         },
                         enabled = searchText.isNotBlank() && !searching,
-                        modifier = Modifier.widthIn(min = 88.dp).height(44.dp),
+                        modifier = Modifier.width(78.dp).height(44.dp),
                         shape = RoundedCornerShape(12.dp),
                         color = Color.White,
                         border = BorderStroke(1.dp, Color.White)
