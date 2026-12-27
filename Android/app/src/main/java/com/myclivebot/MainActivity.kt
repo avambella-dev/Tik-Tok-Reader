@@ -21,6 +21,8 @@ import android.os.PowerManager
 import android.os.Bundle
 import android.widget.ImageView
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -102,6 +104,8 @@ import com.myclivebot.core.EdgeTtsVoiceCatalog
 import com.myclivebot.core.TikTokTtsVoiceCatalog
 import com.myclivebot.core.SherpaSpeechEngine
 import com.myclivebot.core.SherpaVoiceCatalog
+import com.myclivebot.core.SherpaCustomVoiceStore
+import com.myclivebot.core.SherpaCustomVoiceProfile
 import com.myclivebot.core.TikTokProfileLookup
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
@@ -434,12 +438,14 @@ class MainActivity : ComponentActivity() {
                     onDownloadVoice = { voiceId, onProgress, callback ->
                         lifecycleScope.launch {
                             runCatching {
-                                if (voiceId == SherpaVoiceCatalog.MODEL_KEY) {
-                                    SherpaSpeechEngine.downloadModel(this@MainActivity) { percent, stage ->
+                                when (voiceId) {
+                                    SherpaVoiceCatalog.MODEL_KEY -> SherpaSpeechEngine.downloadModel(this@MainActivity) { percent, stage ->
                                         runOnUiThread { onProgress(percent, stage) }
                                     }
-                                } else {
-                                    PiperSpeechEngine.downloadVoice(this@MainActivity, voiceId) { percent, stage ->
+                                    SherpaSpeechEngine.POCKET_MODEL_KEY -> SherpaSpeechEngine.downloadPocketModel(this@MainActivity) { percent, stage ->
+                                        runOnUiThread { onProgress(percent, stage) }
+                                    }
+                                    else -> PiperSpeechEngine.downloadVoice(this@MainActivity, voiceId) { percent, stage ->
                                         runOnUiThread { onProgress(percent, stage) }
                                     }
                                 }
@@ -806,6 +812,36 @@ private fun BotApp(
     var sherpaVoiceId by remember { mutableIntStateOf(prefs.getInt("sherpa_voice_id", SherpaVoiceCatalog.DEFAULT_SPEAKER_ID).coerceIn(0, 9)) }
     var sherpaVoiceMenuExpanded by remember { mutableStateOf(false) }
     var sherpaInstalled by remember { mutableStateOf(false) }
+    var pocketInstalled by remember { mutableStateOf(false) }
+    var customVoices by remember { mutableStateOf(SherpaCustomVoiceStore.list(context)) }
+    var selectedCustomVoiceId by remember { mutableStateOf(SherpaCustomVoiceStore.selectedId(context)) }
+    var allowCustomVoiceImport by remember { mutableStateOf(false) }
+    var showCustomVoiceImportDialog by remember { mutableStateOf(false) }
+    var customVoiceName by remember { mutableStateOf("Mi voz personalizada") }
+    var importingCustomVoice by remember { mutableStateOf(false) }
+    var showDeleteCustomVoiceDialog by remember { mutableStateOf(false) }
+    val customVoiceAudioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            importingCustomVoice = true
+            voiceError = ""
+            backgroundScope.launch {
+                try {
+                    val profile = withContext(Dispatchers.IO) {
+                        SherpaCustomVoiceStore.importSample(context, uri, customVoiceName)
+                    }
+                    customVoices = SherpaCustomVoiceStore.list(context)
+                    selectedCustomVoiceId = profile.id
+                    SherpaCustomVoiceStore.select(context, profile.id)
+                    allowCustomVoiceImport = false
+                    voiceError = "Voz «${profile.name}» creada y guardada en este dispositivo."
+                } catch (error: Exception) {
+                    voiceError = error.message ?: "No se pudo importar la muestra de voz."
+                } finally {
+                    importingCustomVoice = false
+                }
+            }
+        }
+    }
     var apiVoiceMenuExpanded by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Detenido") }
     var voiceInstalled by remember(voiceId) { mutableStateOf(false) }
@@ -818,11 +854,21 @@ private fun BotApp(
     }
     LaunchedEffect(startupWorkEnabled) {
         if (!startupWorkEnabled) return@LaunchedEffect
-        sherpaInstalled = withContext(Dispatchers.IO) { SherpaSpeechEngine.isModelInstalled(context) }
+        val state = withContext(Dispatchers.IO) {
+            Triple(
+                SherpaSpeechEngine.isModelInstalled(context),
+                SherpaSpeechEngine.isPocketModelInstalled(context),
+                SherpaCustomVoiceStore.list(context)
+            )
+        }
+        sherpaInstalled = state.first
+        pocketInstalled = state.second
+        customVoices = state.third
+        selectedCustomVoiceId = SherpaCustomVoiceStore.selectedId(context)
     }
     val selectedProviderReady = when (speechProvider) {
         "piper" -> voiceInstalled
-        "sherpa" -> sherpaInstalled
+        "sherpa" -> if (selectedCustomVoiceId != null) pocketInstalled else sherpaInstalled
         else -> true
     }
     var downloading by remember { mutableStateOf(false) }
@@ -2580,6 +2626,8 @@ private fun BotApp(
                                                     Surface(
                                                         onClick = {
                                                             sherpaVoiceId = voice.id
+                                                            selectedCustomVoiceId = null
+                                                            SherpaCustomVoiceStore.select(context, null)
                                                             sherpaVoiceMenuExpanded = false
                                                         },
                                                         color = if (voice.id == sherpaVoiceId) Color.White.copy(alpha = .12f) else Color.White.copy(alpha = .045f),
@@ -2662,7 +2710,171 @@ private fun BotApp(
                                 }
                                 if (voiceError.isNotBlank()) Text(voiceError, color = if (sherpaInstalled) Color.White else Color(0xFFFFA6A6), style = MaterialTheme.typography.bodySmall)
                                 Text(
-                                    "Incluye 10 perfiles sintéticos (F1–F5 y M1–M5). Son voces generadas por IA, no imitaciones oficiales de actores ni personajes. El modelo Supertonic 3 está sujeto a OpenRAIL-M; identifica el audio como generado por IA al compartirlo. Se descarga una sola vez y ocupa aproximadamente 145 MB instalado.",
+                                    "Incluye 10 perfiles sintéticos (F1–F5 y M1–M5). Son voces generadas por IA. Supertonic 3 se descarga una sola vez y ocupa aproximadamente 145 MB instalado.",
+                                    color = Color(0xFF8E8E93),
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                Divider(color = Color(0xFF222222), thickness = 1.dp)
+                                Text("CLONACIÓN DE VOZ · POCKET TTS", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                Text("Crea perfiles de voz desde una muestra de audio. El procesamiento se realiza localmente en el teléfono y no requiere transcripción.", color = Color(0xFF8E8E93), style = MaterialTheme.typography.bodySmall)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Surface(
+                                        color = if (pocketInstalled) Color.White.copy(alpha = .12f) else Color(0xFF8E8E93).copy(alpha = .14f),
+                                        shape = RoundedCornerShape(50)
+                                    ) {
+                                        Text(
+                                            if (pocketInstalled) "Pocket TTS instalado" else "Modelo pendiente · 165 MB",
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                            color = Color.White,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                    Spacer(Modifier.weight(1f))
+                                    if (!pocketInstalled) {
+                                        Button(
+                                            enabled = !downloading,
+                                            onClick = {
+                                                downloading = true
+                                                voiceError = ""
+                                                downloadProgress = 0
+                                                downloadStage = "Preparando modelo de clonación"
+                                                onDownloadVoice(SherpaSpeechEngine.POCKET_MODEL_KEY, { percent, stage ->
+                                                    downloadProgress = percent.coerceIn(0, 100)
+                                                    downloadStage = stage
+                                                }) { error ->
+                                                    downloading = false
+                                                    if (error == null) {
+                                                        backgroundScope.launch {
+                                                            pocketInstalled = withContext(Dispatchers.IO) {
+                                                                SherpaSpeechEngine.isPocketModelInstalled(context)
+                                                            }
+                                                            voiceError = if (pocketInstalled) "Motor de clonación instalado y verificado." else "No se pudo validar Pocket TTS."
+                                                        }
+                                                    } else voiceError = error
+                                                }
+                                            },
+                                            shape = RoundedCornerShape(14.dp)
+                                        ) {
+                                            if (downloading) CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp)
+                                            else Icon(Icons.Default.Download, null)
+                                            Text(if (downloading) " ${downloadProgress}%" else " Descargar")
+                                        }
+                                    }
+                                }
+                                if (customVoices.isEmpty()) {
+                                    Text("Todavía no tienes voces personalizadas.", color = Color(0xFF8E8E93), style = MaterialTheme.typography.bodySmall)
+                                } else {
+                                    customVoices.forEach { profile ->
+                                        Surface(
+                                            onClick = {
+                                                selectedCustomVoiceId = profile.id
+                                                SherpaCustomVoiceStore.select(context, profile.id)
+                                            },
+                                            color = if (selectedCustomVoiceId == profile.id) Color.White.copy(alpha = .12f) else Color(0xFF0F0F0F),
+                                            shape = RoundedCornerShape(12.dp),
+                                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF222222)),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                Icon(Icons.Default.RecordVoiceOver, null, tint = Color.White)
+                                                Column(Modifier.weight(1f).padding(start = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                    Text(profile.name, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                                    Text("Pocket TTS · Español · local", color = Color(0xFF8E8E93), style = MaterialTheme.typography.labelSmall)
+                                                }
+                                                if (selectedCustomVoiceId == profile.id) Icon(Icons.Default.CheckCircle, null, tint = Color.White)
+                                            }
+                                        }
+                                    }
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                    OutlinedButton(
+                                        enabled = pocketInstalled && !importingCustomVoice && !downloading,
+                                        onClick = { showCustomVoiceImportDialog = true },
+                                        modifier = Modifier.weight(1f),
+                                        shape = RoundedCornerShape(13.dp)
+                                    ) {
+                                        if (importingCustomVoice) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                                        else Icon(Icons.Default.Add, null)
+                                        Text(if (importingCustomVoice) " Procesando…" else " Añadir voz")
+                                    }
+                                    if (selectedCustomVoiceId != null) {
+                                        OutlinedButton(
+                                            onClick = { showDeleteCustomVoiceDialog = true },
+                                            shape = RoundedCornerShape(13.dp)
+                                        ) {
+                                            Icon(Icons.Default.DeleteOutline, null)
+                                            Text(" Eliminar")
+                                        }
+                                    } else {
+                                        OutlinedButton(
+                                            enabled = customVoices.isNotEmpty(),
+                                            onClick = {
+                                                selectedCustomVoiceId = null
+                                                SherpaCustomVoiceStore.select(context, null)
+                                            },
+                                            shape = RoundedCornerShape(13.dp)
+                                        ) { Text("Usar perfil IA") }
+                                    }
+                                }
+                                if (showCustomVoiceImportDialog) {
+                                    AlertDialog(
+                                        onDismissRequest = { showCustomVoiceImportDialog = false },
+                                        title = { Text("Crear voz personalizada") },
+                                        text = {
+                                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                                Text("Importa una muestra limpia de 3 a 20 segundos, preferentemente con una sola voz y sin música de fondo.", color = Color(0xFF8E8E93), style = MaterialTheme.typography.bodySmall)
+                                                OutlinedTextField(
+                                                    value = customVoiceName,
+                                                    onValueChange = { customVoiceName = it.take(40) },
+                                                    label = { Text("Nombre del perfil") },
+                                                    singleLine = true,
+                                                    modifier = Modifier.fillMaxWidth()
+                                                )
+                                                Row(verticalAlignment = Alignment.Top) {
+                                                    Checkbox(checked = allowCustomVoiceImport, onCheckedChange = { allowCustomVoiceImport = it })
+                                                    Text("Confirmo que soy titular de esta voz o tengo autorización expresa para clonarla y utilizarla.", color = Color.White, style = MaterialTheme.typography.bodySmall)
+                                                }
+                                                Text("La muestra se guarda únicamente en el almacenamiento privado de la app. Puedes eliminar el perfil cuando quieras.", color = Color(0xFF8E8E93), style = MaterialTheme.typography.bodySmall)
+                                            }
+                                        },
+                                        confirmButton = {
+                                            TextButton(
+                                                enabled = allowCustomVoiceImport && customVoiceName.isNotBlank(),
+                                                onClick = {
+                                                    showCustomVoiceImportDialog = false
+                                                    customVoiceAudioPicker.launch(arrayOf("audio/*"))
+                                                }
+                                            ) { Text("Elegir audio") }
+                                        },
+                                        dismissButton = {
+                                            TextButton(onClick = { showCustomVoiceImportDialog = false }) { Text(stringResource(R.string.common_cancel)) }
+                                        }
+                                    )
+                                }
+                                if (showDeleteCustomVoiceDialog) {
+                                    val selectedProfile = customVoices.firstOrNull { it.id == selectedCustomVoiceId }
+                                    AlertDialog(
+                                        onDismissRequest = { showDeleteCustomVoiceDialog = false },
+                                        title = { Text("Eliminar voz personalizada") },
+                                        text = { Text("Se eliminará «${selectedProfile?.name ?: "esta voz"}» y su muestra local.") },
+                                        confirmButton = {
+                                            TextButton(onClick = {
+                                                selectedCustomVoiceId?.let { id ->
+                                                    SherpaCustomVoiceStore.delete(context, id)
+                                                    selectedCustomVoiceId = SherpaCustomVoiceStore.selectedId(context)
+                                                    customVoices = SherpaCustomVoiceStore.list(context)
+                                                }
+                                                showDeleteCustomVoiceDialog = false
+                                            }) { Text("Eliminar") }
+                                        },
+                                        dismissButton = {
+                                            TextButton(onClick = { showDeleteCustomVoiceDialog = false }) { Text(stringResource(R.string.common_cancel)) }
+                                        }
+                                    )
+                                }
+                                Text(
+                                    "Usa únicamente voces propias o con permiso. No clones ni publiques imitaciones de actores o personas reales sin autorización, ni presentes el audio generado como una grabación auténtica. Pocket TTS: Kyutai, exportación ONNX comunitaria; licencia CC BY 4.0.",
                                     color = Color(0xFF8E8E93),
                                     style = MaterialTheme.typography.bodySmall
                                 )
