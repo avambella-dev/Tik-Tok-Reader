@@ -570,6 +570,9 @@ private fun BotApp(
         onHomeReady()
     }
     val prefs = remember { context.getSharedPreferences("tiklbot_preferences", Context.MODE_PRIVATE) }
+    LaunchedEffect(startupWorkEnabled) {
+        if (startupWorkEnabled) StartupTrace.mark("Startup.deferredWork.enabled")
+    }
     var showInitialSetup by remember { mutableStateOf(false) }
     LaunchedEffect(startupWorkEnabled) {
         if (!startupWorkEnabled) return@LaunchedEffect
