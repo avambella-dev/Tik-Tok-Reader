@@ -202,7 +202,7 @@ class BotForegroundService : Service() {
                     return START_NOT_STICKY
                 }
                 if (settings.speechProvider == SelectableSpeechEngine.PROVIDER_SHERPA && !SherpaSpeechEngine.isReady(this)) {
-                    updateStatus("Descarga el modelo Sherpa AI desde Ajustes antes de iniciar.")
+                    updateStatus("Descarga el modelo del clonador y selecciona una voz personalizada antes de iniciar.")
                     stopForeground(STOP_FOREGROUND_REMOVE)
                     stopSelf(startId)
                     return START_NOT_STICKY
@@ -245,7 +245,7 @@ class BotForegroundService : Service() {
                     var next = readSettings(intent)
                     if (next.speechProvider == SelectableSpeechEngine.PROVIDER_PIPER && !PiperSpeechEngine.isVoiceInstalled(this, next.voiceId)) {
                         next = next.copy(voiceId = previous.voiceId)
-                    } else if (next.speechProvider == SelectableSpeechEngine.PROVIDER_SHERPA && !SherpaSpeechEngine.isModelInstalled(this)) {
+                    } else if (next.speechProvider == SelectableSpeechEngine.PROVIDER_SHERPA && !SherpaSpeechEngine.isReady(this)) {
                         next = next.copy(sherpaVoiceId = previous.sherpaVoiceId, speechProvider = previous.speechProvider)
                     }
                     activeSettings = next
@@ -285,7 +285,7 @@ class BotForegroundService : Service() {
                     val testText = when (provider) {
                         SelectableSpeechEngine.PROVIDER_EDGE -> "Hola, esta es una prueba de voz de Edge TTS."
                         SelectableSpeechEngine.PROVIDER_TIKTOK -> "Hola, esta es una prueba de voz de TikTok TTS."
-                        SelectableSpeechEngine.PROVIDER_SHERPA -> "Hola, soy una voz generada con inteligencia artificial. Esta es una prueba de Sherpa AI en español."
+                        SelectableSpeechEngine.PROVIDER_SHERPA -> "Hola, esta es una prueba del clonador de voz personalizado en español."
                         else -> "Hola, esta es una prueba de voz de TikFinity."
                     }
                     if (activeSettings != null) {
@@ -300,7 +300,7 @@ class BotForegroundService : Service() {
                             try {
                                 testEngine.speak(testText)
                             } catch (error: Exception) {
-                                val errorLabel = if (provider == SelectableSpeechEngine.PROVIDER_SHERPA) "Sherpa AI" else "voz API"
+                                val errorLabel = if (provider == SelectableSpeechEngine.PROVIDER_SHERPA) "Clonador de voz" else "voz API"
                                 updateStatus("Error de $errorLabel: ${error.message ?: "no se pudo generar el audio"}")
                             } finally {
                                 testEngine.release()
@@ -614,7 +614,7 @@ class BotForegroundService : Service() {
         val providerName = when (activeSettings?.speechProvider) {
             SelectableSpeechEngine.PROVIDER_EDGE -> "Edge-TTS"
             SelectableSpeechEngine.PROVIDER_TIKTOK -> "TikTok TTS"
-            SelectableSpeechEngine.PROVIDER_SHERPA -> "Sherpa AI"
+            SelectableSpeechEngine.PROVIDER_SHERPA -> "Clonador de voz"
             else -> "TikFinity API"
         }
         val status = if (activeSettings != null && lastKnownStatus.contains("conect", ignoreCase = true)) {
