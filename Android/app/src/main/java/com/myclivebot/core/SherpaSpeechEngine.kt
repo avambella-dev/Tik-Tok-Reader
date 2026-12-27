@@ -153,6 +153,7 @@ class SherpaSpeechEngine(
             runCatching { track.flush() }
             runCatching { track.stop() }
         }
+        currentTrack = null
     }
 
     fun release() {
