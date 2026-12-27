@@ -137,7 +137,7 @@ class SherpaSpeechEngine(
                     pcm[index] = (samples[offset + index].coerceIn(-1f, 1f) * 32767f).toInt().toShort()
                 }
                 val written = track.write(pcm, 0, count, AudioTrack.WRITE_BLOCKING)
-                if (written < 0) throw IOException("Error reproduciendo audio Sherpa AI ($written).")
+                if (written <= 0) throw IOException("Error reproduciendo audio Sherpa AI ($written).")
                 offset += written
             }
         } finally {
@@ -166,7 +166,6 @@ class SherpaSpeechEngine(
             runCatching { track.pause() }
             runCatching { track.flush() }
             runCatching { track.stop() }
-            runCatching { track.release() }
         }
         currentTrack = null
     }
@@ -237,7 +236,7 @@ class SherpaSpeechEngine(
                 connection.connect()
                 check(connection.responseCode in 200..299) { "Descarga Sherpa AI HTTP ${connection.responseCode}." }
                 val total = connection.contentLengthLong
-                check(total in 1..MAX_ARCHIVE_BYTES) { "El tamaño del paquete Sherpa AI no es válido." }
+                check(total > 0L && total <= MAX_ARCHIVE_BYTES) { "El tamaño del paquete Sherpa AI no es válido." }
                 var downloaded = 0L
                 connection.inputStream.use { input ->
                     FileOutputStream(target).buffered().use { output ->
