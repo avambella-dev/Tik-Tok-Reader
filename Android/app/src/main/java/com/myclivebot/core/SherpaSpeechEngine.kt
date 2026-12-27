@@ -104,8 +104,6 @@ class SherpaSpeechEngine(
     private suspend fun ensurePocketInitialized() {
         if (pocketTts != null) return
         withContext(Dispatchers.IO) {
-            runCatching { tts?.release() }
-            tts = null
             check(isPocketModelInstalled(appContext)) {
                 "Descarga el modelo Pocket TTS para usar voces personalizadas."
             }
