@@ -244,7 +244,7 @@ class BotForegroundService : Service() {
                 if (previous != null) {
                     var next = readSettings(intent)
                     if (next.speechProvider == SelectableSpeechEngine.PROVIDER_PIPER && !PiperSpeechEngine.isVoiceInstalled(this, next.voiceId)) {
-                        next = next.copy(voiceId = previous.voiceId, speechProvider = previous.speechProvider)
+                        next = next.copy(voiceId = previous.voiceId)
                     } else if (next.speechProvider == SelectableSpeechEngine.PROVIDER_SHERPA && !SherpaSpeechEngine.isModelInstalled(this)) {
                         next = next.copy(sherpaVoiceId = previous.sherpaVoiceId, speechProvider = previous.speechProvider)
                     }
