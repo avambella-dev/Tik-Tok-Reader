@@ -44,7 +44,9 @@ class SherpaSpeechEngine(
     @Volatile private var muted = false
 
     fun update(speakerId: Int, volume: Float, speed: Float) {
-        config.set(PlaybackConfig(speakerId.coerceIn(0, 9), volume.coerceIn(0f, 1f), speed.coerceIn(0.65f, 1.5f)))
+        val next = PlaybackConfig(speakerId.coerceIn(0, 9), volume.coerceIn(0f, 1f), speed.coerceIn(0.65f, 1.5f))
+        config.set(next)
+        currentTrack?.setVolume(if (muted) 0f else next.volume)
     }
 
     fun setMuted(value: Boolean) {
