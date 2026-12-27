@@ -2798,20 +2798,20 @@ private fun InitialSetupDialog(onFinish: () -> Unit) {
             Column(
                 Modifier.fillMaxSize()
                     .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(horizontal = 24.dp)
+                    .padding(horizontal = 16.dp)
             ) {
                 Column(
                     Modifier.weight(1f).fillMaxWidth()
                         .verticalScroll(rememberScrollState())
-                        .padding(top = 16.dp, bottom = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                        .padding(top = 10.dp, bottom = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                         AsyncImage(
                             model = "https://avatars.githubusercontent.com/u/319782514?v=4",
                             contentDescription = "Avatar de GitHub avambella-dev",
-                            modifier = Modifier.size(76.dp).clip(CircleShape)
-                                .border(2.dp, Color.White, CircleShape),
+                            modifier = Modifier.size(56.dp).clip(CircleShape)
+                                .border(1.dp, Color(0xFF333333), CircleShape),
                             contentScale = androidx.compose.ui.layout.ContentScale.Crop
                         )
                     }
@@ -2829,12 +2829,12 @@ private fun InitialSetupDialog(onFinish: () -> Unit) {
                             delay(65)
                         }
                     }
-                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(
                             text = if (greetingVisible) "Hola," else " ",
-                            color = Color(0xFF8DE5D5),
+                            color = Color.White,
                             fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.titleLarge,
+                            style = MaterialTheme.typography.titleMedium,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
                         Row(
@@ -2847,26 +2847,26 @@ private fun InitialSetupDialog(onFinish: () -> Unit) {
                                     "Soy ",
                                     color = Color.White,
                                     fontWeight = FontWeight.SemiBold,
-                                    style = MaterialTheme.typography.headlineSmall
+                                    style = MaterialTheme.typography.titleLarge
                                 )
                                 Text(
                                     welcomeName.take(nameVisibleChars),
                                     color = Color.White,
                                     fontWeight = FontWeight.ExtraBold,
-                                    style = MaterialTheme.typography.headlineSmall,
+                                    style = MaterialTheme.typography.titleLarge,
                                     maxLines = 1
                                 )
                             }
                         }
-                        Text("Bienvenido a Tik Tok Reader", color = Color(0xFF8DE5D5), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall)
+                        Text("Bienvenido a Tik Tok Reader", color = Color.White, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall)
                         Text(
-                            "Vamos a preparar tu teléfono para mantener la lectura LIVE estable, incluso cuando la pantalla esté apagada.",
-                            color = Color(0xFFADB8C7), style = MaterialTheme.typography.bodySmall,
+                            "Prepara tu teléfono para mantener la lectura LIVE estable, incluso con la pantalla apagada.",
+                            color = Color(0xFF8E8E93), style = MaterialTheme.typography.bodySmall,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
                     }
-                    HorizontalDivider(color = Color.White.copy(alpha = .10f))
-                    Text("CONFIGURACIÓN INICIAL", color = Color(0xFF8DE5D5), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium, letterSpacing = 1.1.sp)
+                    HorizontalDivider(color = Color(0xFF222222))
+                    Text("CONFIGURACIÓN INICIAL", color = Color(0xFF8E8E93), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelMedium, letterSpacing = 1.sp)
                     InitialSetupRow(
                         icon = Icons.Default.Notifications,
                         title = "Notificaciones",
@@ -2885,29 +2885,33 @@ private fun InitialSetupDialog(onFinish: () -> Unit) {
                         actionLabel = "ABRIR AJUSTES",
                         onClick = { openInitialSetupSettings(context, Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }
                     )
-                    Surface(color = Color.White.copy(alpha = .045f), shape = RoundedCornerShape(16.dp)) {
-                        Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
-                            Icon(Icons.Default.Info, contentDescription = null, tint = Color(0xFF8DE5D5), modifier = Modifier.size(19.dp))
+                    Surface(
+                        color = Color(0xFF0F0F0F),
+                        shape = RoundedCornerShape(14.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF222222))
+                    ) {
+                        Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.Top) {
+                            Icon(Icons.Default.Info, contentDescription = null, tint = Color(0xFF8E8E93), modifier = Modifier.size(18.dp))
                             Text(
-                                "Después, vuelve a Home, selecciona tu perfil de TikTok y pulsa Iniciar LIVE. En algunos teléfonos también existe un ajuste de inicio automático del fabricante.",
-                                color = Color(0xFFADB8C7), style = MaterialTheme.typography.bodySmall
+                                "Después, vuelve a Inicio, selecciona tu perfil de TikTok y pulsa Iniciar LIVE. Algunos teléfonos también requieren activar el inicio automático.",
+                                color = Color(0xFF8E8E93), style = MaterialTheme.typography.bodySmall
                             )
                         }
                     }
                 }
                 Column(
-                    Modifier.fillMaxWidth().padding(bottom = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                    Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Button(
                         onClick = onFinish,
-                        modifier = Modifier.fillMaxWidth().height(54.dp),
-                        shape = RoundedCornerShape(17.dp),
+                        modifier = Modifier.fillMaxWidth().height(46.dp),
+                        shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color.White,
                             contentColor = Color.Black
                         ),
-                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp, pressedElevation = 1.dp)
+                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp)
                     ) {
                         Text("LISTO, CONTINUAR", fontWeight = FontWeight.Bold)
                         Spacer(Modifier.width(8.dp))
@@ -2915,9 +2919,9 @@ private fun InitialSetupDialog(onFinish: () -> Unit) {
                     }
                     TextButton(
                         onClick = onFinish,
-                        modifier = Modifier.fillMaxWidth().height(44.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFB8C4D1))
+                        modifier = Modifier.fillMaxWidth().height(38.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFF8E8E93))
                     ) {
                         Text("CONFIGURAR MÁS TARDE", fontWeight = FontWeight.SemiBold)
                     }
@@ -2938,26 +2942,37 @@ private fun InitialSetupRow(
     onClick: () -> Unit
 ) {
     Surface(
-        color = Color.White.copy(alpha = .045f),
-        shape = RoundedCornerShape(17.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, if (complete) Color(0xFF64D9C5).copy(alpha = .28f) else Color.White.copy(alpha = .08f))
+        color = Color(0xFF0F0F0F),
+        shape = RoundedCornerShape(14.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF222222))
     ) {
-        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                Icon(icon, contentDescription = null, tint = Color(0xFF8DE5D5), modifier = Modifier.size(20.dp))
-                Text(title, modifier = Modifier.weight(1f), color = Color.White, fontWeight = FontWeight.SemiBold)
+                Surface(color = Color(0xFF1C1C1C), shape = RoundedCornerShape(9.dp), modifier = Modifier.size(34.dp)) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                    }
+                }
+                Text(title, modifier = Modifier.weight(1f), color = Color.White, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
                 Icon(
                     if (complete) Icons.Default.CheckCircle else Icons.Default.Info,
                     contentDescription = status,
-                    tint = if (complete) Color(0xFF64D9C5) else Color(0xFFFFC66D),
-                    modifier = Modifier.size(18.dp)
+                    tint = Color(0xFF8E8E93),
+                    modifier = Modifier.size(17.dp)
                 )
             }
-            Text(description, color = Color(0xFFADB8C7), style = MaterialTheme.typography.bodySmall)
+            Text(description, color = Color(0xFF8E8E93), style = MaterialTheme.typography.bodySmall)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(status, modifier = Modifier.weight(1f), color = if (complete) Color(0xFF64D9C5) else Color(0xFFFFC66D), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
-                FilledTonalButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 13.dp, vertical = 5.dp)) {
-                    Text(actionLabel, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                Text(status, modifier = Modifier.weight(1f), color = Color(0xFF8E8E93), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium)
+                OutlinedButton(
+                    onClick = onClick,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 3.dp),
+                    modifier = Modifier.height(34.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF333333)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                ) {
+                    Text(actionLabel, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
