@@ -21,7 +21,7 @@ data class ReaderSettings(
     val tikFinityChannelId: String = "0",
     val edgeVoiceId: String = EdgeTtsVoiceCatalog.DEFAULT_VOICE_ID,
     val tikTokVoiceId: String = TikTokTtsVoiceCatalog.DEFAULT_VOICE_ID,
-    val sherpaVoiceId: Int = SherpaVoiceCatalog.DEFAULT_SPEAKER_ID,
+    val sherpaVoiceId: Int = 5,
     val followerOnlyChat: Boolean = false,
     val readFollows: Boolean = true,
     val readGifts: Boolean = true,
