@@ -36,6 +36,14 @@ android {
         }
     }
 
+    // Piper and sherpa-onnx both bundle ONNX Runtime's shared library.
+    // Package one copy to avoid duplicate JNI entries during APK merging.
+    packaging {
+        jniLibs {
+            pickFirsts += "**/libonnxruntime.so"
+        }
+    }
+
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
