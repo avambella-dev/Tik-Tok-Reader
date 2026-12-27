@@ -57,10 +57,25 @@ class TikTokTtsSpeechEngine(
     }
 
     private fun requestAudio(text: String, voice: String): ByteArray {
+        val failures = mutableListOf<IOException>()
+        API_URLS.forEach { endpoint ->
+            try {
+                return requestAudioFromEndpoint(text, voice, endpoint)
+            } catch (error: IOException) {
+                failures += error
+            }
+        }
+        val details = failures.joinToString(" | ") { it.message ?: "error de conexión" }
+        throw IOException("No se pudo generar audio con TikTok TTS. $details", failures.lastOrNull()).apply {
+            failures.dropLast(1).forEach(::addSuppressed)
+        }
+    }
+
+    private fun requestAudioFromEndpoint(text: String, voice: String, endpoint: String): ByteArray {
         val json = JSONObject().put("text", text).put("voice", voice).toString()
         val body = json.toRequestBody(JSON_MEDIA_TYPE)
         val request = Request.Builder()
-            .url(API_URL)
+            .url(endpoint)
             .post(body)
             .header("Accept", "application/json")
             .header("Content-Type", "application/json")
@@ -69,8 +84,8 @@ class TikTokTtsSpeechEngine(
         activeCall = call
         try {
             call.execute().use { response ->
-                if (!response.isSuccessful) throw IOException("TikTok TTS respondió con HTTP ${response.code}.")
-                val responseBody = response.body ?: throw IOException("TikTok TTS no devolvió contenido.")
+                if (!response.isSuccessful) throw IOException("$endpoint respondió con HTTP ${response.code}.")
+                val responseBody = response.body ?: throw IOException("$endpoint no devolvió contenido.")
                 if (responseBody.contentLength() > MAX_RESPONSE_CHARS.toLong()) throw IOException("La respuesta de TikTok TTS supera el límite permitido.")
                 val raw = responseBody.string()
                 if (raw.isBlank() || raw.length > MAX_RESPONSE_CHARS) throw IOException("Respuesta vacía o demasiado grande de TikTok TTS.")
@@ -123,7 +138,10 @@ class TikTokTtsSpeechEngine(
             bytes[0] == 0xFF.toByte() && (bytes[1].toInt() and 0xE0) == 0xE0)
 
     companion object {
-        private const val API_URL = "https://ottsy.weilbyte.dev/api/generation"
+        private val API_URLS = listOf(
+            "https://ottsy.weilbyte.dev/api/generation",
+            "https://tiktok-tts.weilnet.workers.dev/api/generation"
+        )
         private const val MAX_TEXT_BYTES = 300
         private const val MAX_AUDIO_BYTES = 10 * 1024 * 1024
         private const val MAX_RESPONSE_CHARS = 15 * 1024 * 1024
