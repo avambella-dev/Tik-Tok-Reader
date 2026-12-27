@@ -68,6 +68,8 @@ dependencies {
 
     // Offline neural Piper engine; native dependencies are prepared by CI.
     implementation("dev.ihorshevchuk.piper:piper-engine")
+    // Offline multilingual neural TTS provider (Supertonic 3 through sherpa-onnx).
+    implementation("com.github.k2-fsa:sherpa-onnx:v1.13.5")
     testImplementation("junit:junit:4.13.2")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
