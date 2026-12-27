@@ -16,6 +16,7 @@ class SelectableSpeechEngine(
     private val tikFinity = TikFinitySpeechEngine(appContext, initial.apiVoiceId, initial.tikFinityChannelId, initial.volume, initial.speed)
     private val edge = EdgeTtsSpeechEngine(appContext, initial.edgeVoiceId, initial.volume, initial.speed)
     private val tikTok = TikTokTtsSpeechEngine(appContext, initial.tikTokVoiceId, initial.volume, initial.speed)
+    private val sherpa = SherpaSpeechEngine(appContext, initial.sherpaVoiceId, initial.volume, initial.speed)
 
     fun update(next: ReaderSettings) {
         settings.set(next)
@@ -23,6 +24,7 @@ class SelectableSpeechEngine(
         tikFinity.update(next.apiVoiceId, next.tikFinityChannelId, next.volume, next.speed)
         edge.update(next.edgeVoiceId, next.volume, next.speed)
         tikTok.update(next.tikTokVoiceId, next.volume, next.speed)
+        sherpa.update(next.sherpaVoiceId, next.volume, next.speed)
     }
 
     fun setMuted(value: Boolean) {
@@ -30,6 +32,7 @@ class SelectableSpeechEngine(
         tikFinity.setMuted(value)
         edge.setMuted(value)
         tikTok.setMuted(value)
+        sherpa.setMuted(value)
     }
 
     override suspend fun initialize() {
@@ -37,6 +40,7 @@ class SelectableSpeechEngine(
             PROVIDER_TIKFINITY -> tikFinity.initialize()
             PROVIDER_EDGE -> edge.initialize()
             PROVIDER_TIKTOK -> tikTok.initialize()
+            PROVIDER_SHERPA -> sherpa.initialize()
             else -> piper.initialize()
         }
     }
@@ -58,6 +62,10 @@ class SelectableSpeechEngine(
                     tikTok.update(current.tikTokVoiceId, current.volume, current.speed)
                     tikTok.speak(text)
                 }
+                PROVIDER_SHERPA -> {
+                    sherpa.update(current.sherpaVoiceId, current.volume, current.speed)
+                    sherpa.speak(text)
+                }
                 else -> piper.speak(text)
             }
         } catch (error: Exception) {
@@ -71,6 +79,7 @@ class SelectableSpeechEngine(
         runCatching { tikFinity.stop() }
         runCatching { edge.stop() }
         runCatching { tikTok.stop() }
+        runCatching { sherpa.stop() }
     }
 
     fun release() {
@@ -78,6 +87,7 @@ class SelectableSpeechEngine(
         tikFinity.release()
         edge.release()
         tikTok.release()
+        sherpa.release()
     }
 
     companion object {
@@ -85,5 +95,6 @@ class SelectableSpeechEngine(
         const val PROVIDER_TIKFINITY = "tikfinity"
         const val PROVIDER_EDGE = "edge"
         const val PROVIDER_TIKTOK = "tiktok"
+        const val PROVIDER_SHERPA = "sherpa"
     }
 }
