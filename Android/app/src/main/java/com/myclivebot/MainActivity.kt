@@ -1505,17 +1505,28 @@ private fun BotApp(
                                                         fontSize = 15.sp,
                                                         maxLines = 1
                                                     )
-                                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                                        Box(
-                                                            Modifier.size(6.dp).clip(CircleShape)
-                                                                .background(if (connected) Color.White else Color(0xFF8E8E93))
-                                                        )
-                                                        Text(
-                                                            if (connected) "Al aire" else status,
-                                                            color = Color(0xFF8E8E93),
-                                                            fontSize = 12.sp,
-                                                            maxLines = 1
-                                                        )
+                                                    Surface(
+                                                        shape = RoundedCornerShape(8.dp),
+                                                        color = Color(0xFF1C1C1C),
+                                                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF292929))
+                                                    ) {
+                                                        Row(
+                                                            Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                        ) {
+                                                            Box(
+                                                                Modifier.size(6.dp).clip(CircleShape)
+                                                                    .background(if (connected) Color.White else Color(0xFF8E8E93))
+                                                            )
+                                                            Text(
+                                                                if (connected) "EN VIVO" else status.uppercase(),
+                                                                color = Color.White,
+                                                                fontSize = 10.sp,
+                                                                fontWeight = FontWeight.SemiBold,
+                                                                maxLines = 1
+                                                            )
+                                                        }
                                                     }
                                                 }
                                                 Surface(
