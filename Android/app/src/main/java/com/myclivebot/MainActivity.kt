@@ -2382,7 +2382,7 @@ private fun BotApp(
                             fontWeight = FontWeight.SemiBold
                         )
                         Column(settingsCardModifier()) {
-                            Column(settingsCardModifier(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Surface(
                                     onClick = { voiceMenuExpanded = true },
                                     modifier = Modifier.fillMaxWidth(),
