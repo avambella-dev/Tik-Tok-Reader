@@ -1249,20 +1249,15 @@ private fun BotApp(
                                     modifier = Modifier.padding(end = 2.dp).size(44.dp)
                                         .graphicsLayer { scaleX = profileAvatarScale; scaleY = profileAvatarScale }
                                         .clickable { profileMenuExpanded = !profileMenuExpanded },
-                                    shape = CircleShape,
-                                    color = Color.White.copy(alpha = .07f),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, if (selectedProfileLive == true) Color(0xFFBDBDBD).copy(alpha = .8f) else appTheme.secondary.copy(alpha = .42f))
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = Color(0xFF0F0F0F),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF222222))
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
-                                        if (!selectedProfileAvatar.isNullOrBlank()) AsyncImage(
-                                            model = tikTokAvatarImageRequest(context, selectedProfileAvatar),
-                                            contentDescription = stringResource(R.string.home_selected_profile_accessibility, selectedProfileUsername),
-                                            modifier = Modifier.fillMaxSize().clip(CircleShape),
-                                            contentScale = androidx.compose.ui.layout.ContentScale.Crop
-                                        ) else DesignSvgIcon("profile", Modifier.size(25.dp), Color.White, stringResource(R.string.home_profiles))
+                                        DesignSvgIcon("profile", Modifier.size(22.dp), Color.White, stringResource(R.string.home_profiles))
                                         if (selectedProfileLive == true) Box(
-                                            Modifier.align(Alignment.BottomEnd).padding(1.dp).size(10.dp).clip(CircleShape)
-                                                .background(Color(0xFFBDBDBD)).border(1.5.dp, appTheme.panel, CircleShape)
+                                            Modifier.align(Alignment.BottomEnd).padding(5.dp).size(6.dp).clip(CircleShape)
+                                                .background(Color.White).border(1.dp, Color(0xFF0F0F0F), CircleShape)
                                         )
                                     }
                                 }
