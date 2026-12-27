@@ -17,13 +17,14 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Forum
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -31,7 +32,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -52,11 +52,16 @@ import androidx.compose.ui.unit.sp
 import com.myclivebot.LocalAppThemeColors
 import com.myclivebot.R
 
-data class SettingsCategory(
-    val id: String,
+private data class SettingsRootItem(
     val title: String,
-    val description: String,
-    val icon: ImageVector
+    val subtitle: String,
+    val icon: ImageVector,
+    val onClick: () -> Unit
+)
+
+private data class SettingsRootSection(
+    val title: String,
+    val items: List<SettingsRootItem>
 )
 
 @Composable
@@ -88,7 +93,7 @@ internal fun SettingsListRow(
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(value ?: subtitle, color = Color(0xFF8E8E93), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(value ?: subtitle, color = Color(0xFF8E8E93), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color(0xFF8E8E93))
     }
@@ -106,32 +111,58 @@ fun SettingsCategoryNavigator(
     onSettingsSearchQueryChange: (String) -> Unit,
     onOpenHomeConnections: () -> Unit,
     onOpenHomeProfiles: () -> Unit,
-    profileCount: Int = 0
+    onOpenVoiceControls: () -> Unit,
+    profileCount: Int = 0,
+    voiceSettingsSummary: String = "90%, 1.00x"
 ) {
     val appTheme = LocalAppThemeColors.current
-    val groups = listOf(
-        SettingsCategory("voice_reading", "Voz y lectura", "Proveedor de voz y preferencias de lectura LIVE", Icons.Default.RecordVoiceOver),
-        SettingsCategory("connections", "Conexiones", "Plataformas conectadas y perfiles guardados", Icons.Default.Forum),
-        SettingsCategory("appearance", stringResource(R.string.settings_appearance), stringResource(R.string.settings_appearance_desc), Icons.Default.Palette),
-        SettingsCategory("app", stringResource(R.string.settings_app), "Almacenamiento, actualizaciones y diagnóstico", Icons.Default.Settings)
-    )
-
-    val childCategories = when (selectedSettingsGroup) {
-        "voice_reading" -> listOf(
-            SettingsCategory("voice_provider", stringResource(R.string.settings_voice), stringResource(R.string.settings_voice_desc), Icons.Default.RecordVoiceOver),
-            SettingsCategory("live", stringResource(R.string.settings_live), stringResource(R.string.settings_live_desc), Icons.Default.Tune)
-        )
-        "appearance" -> listOf(
-            SettingsCategory("display_language", stringResource(R.string.settings_display), stringResource(R.string.settings_display_desc), Icons.Default.Palette)
-        )
-        "app" -> listOf(
-            SettingsCategory("storage", stringResource(R.string.settings_storage), stringResource(R.string.settings_storage_desc), Icons.Default.Storage),
-            SettingsCategory("app", stringResource(R.string.settings_app), stringResource(R.string.settings_app_desc), Icons.Default.Settings)
-        )
-        else -> emptyList()
-    }
-
     val keyboardController = LocalSoftwareKeyboardController.current
+
+    val rootSections = listOf(
+        SettingsRootSection(
+            "Voz y lectura",
+            listOf(
+                SettingsRootItem("Proveedor de voz", "Motores y catálogo de voces", Icons.Default.RecordVoiceOver) {
+                    onSelectedSettingsGroupChange("voice_reading")
+                    onSelectedSettingsCategoryChange("voice_provider")
+                    onShowAppearanceSubpageChange(false)
+                },
+                SettingsRootItem("Volumen y velocidad", voiceSettingsSummary, Icons.Default.Tune, onOpenVoiceControls)
+            )
+        ),
+        SettingsRootSection(
+            "Conexiones",
+            listOf(
+                SettingsRootItem("Plataformas", "TikTok", Icons.Default.VideoLibrary, onOpenHomeConnections),
+                SettingsRootItem("Perfiles", "$profileCount de 8 guardados", Icons.Default.Person, onOpenHomeProfiles)
+            )
+        ),
+        SettingsRootSection(
+            "Apariencia",
+            listOf(
+                SettingsRootItem("Pantalla e idioma", "Tema, idioma y diseño", Icons.Default.Palette) {
+                    onSelectedSettingsGroupChange("appearance")
+                    onSelectedSettingsCategoryChange("display_language")
+                    onShowAppearanceSubpageChange(false)
+                }
+            )
+        ),
+        SettingsRootSection(
+            "App",
+            listOf(
+                SettingsRootItem("Almacenamiento", "Caché e imágenes", Icons.Default.Storage) {
+                    onSelectedSettingsGroupChange("app")
+                    onSelectedSettingsCategoryChange("storage")
+                    onShowAppearanceSubpageChange(false)
+                },
+                SettingsRootItem("Actualizaciones", "Versión y diagnóstico", Icons.Default.Info) {
+                    onSelectedSettingsGroupChange("app")
+                    onSelectedSettingsCategoryChange("app")
+                    onShowAppearanceSubpageChange(false)
+                }
+            )
+        )
+    )
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if (selectedSettingsCategory == null && selectedSettingsGroup == null) {
@@ -139,7 +170,8 @@ fun SettingsCategoryNavigator(
                 stringResource(R.string.settings_title),
                 color = Color.White,
                 fontSize = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 380) 27.sp else 30.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 4.dp)
             )
             Surface(
                 modifier = Modifier.fillMaxWidth().height(48.dp),
@@ -165,7 +197,7 @@ fun SettingsCategoryNavigator(
                         decorationBox = { innerTextField ->
                             Box(contentAlignment = Alignment.CenterStart) {
                                 if (settingsSearchQuery.isBlank()) {
-                                    Text(stringResource(R.string.settings_search), color = Color(0xFF8E8E93), fontSize = 15.sp)
+                                    Text("Buscar ajustes", color = Color(0xFF8E8E93), fontSize = 15.sp)
                                 }
                                 innerTextField()
                             }
@@ -181,40 +213,53 @@ fun SettingsCategoryNavigator(
                     }
                 }
             }
-            val filteredGroups = groups.filter {
-                settingsSearchQuery.isBlank() ||
-                    it.title.contains(settingsSearchQuery, true) ||
-                    it.description.contains(settingsSearchQuery, true)
+
+            val filteredSections = rootSections.mapNotNull { section ->
+                val matchingItems = section.items.filter { item ->
+                    settingsSearchQuery.isBlank() ||
+                        section.title.contains(settingsSearchQuery, true) ||
+                        item.title.contains(settingsSearchQuery, true) ||
+                        item.subtitle.contains(settingsSearchQuery, true)
+                }
+                if (matchingItems.isEmpty()) null else section.copy(items = matchingItems)
             }
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                color = Color(0xFF0F0F0F),
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, Color(0xFF222222))
-            ) {
-                Column {
-                    filteredGroups.forEachIndexed { index, group ->
-                        SettingsListRow(
-                            icon = group.icon,
-                            title = group.title,
-                            subtitle = group.description,
-                            onClick = {
-                                onSelectedSettingsGroupChange(group.id)
-                                onSelectedSettingsCategoryChange(null)
-                                onShowAppearanceSubpageChange(false)
-                                onSettingsSearchQueryChange("")
+
+            filteredSections.forEach { section ->
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        section.title,
+                        color = Color(0xFF8E8E93),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(start = 4.dp)
+                    )
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = Color(0xFF0F0F0F),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, Color(0xFF222222))
+                    ) {
+                        Column {
+                            section.items.forEachIndexed { index, item ->
+                                SettingsListRow(
+                                    icon = item.icon,
+                                    title = item.title,
+                                    subtitle = item.subtitle,
+                                    onClick = item.onClick
+                                )
+                                if (index != section.items.lastIndex) {
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(start = 62.dp),
+                                        color = Color(0xFF222222)
+                                    )
+                                }
                             }
-                        )
-                        if (index != filteredGroups.lastIndex) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(start = 62.dp),
-                                color = Color(0xFF222222)
-                            )
                         }
                     }
                 }
             }
-            if (filteredGroups.isEmpty()) {
+
+            if (filteredSections.isEmpty()) {
                 Text(stringResource(R.string.settings_no_categories), color = appTheme.muted, style = MaterialTheme.typography.bodySmall)
             }
         } else {
@@ -228,10 +273,11 @@ fun SettingsCategoryNavigator(
                         when {
                             selectedSettingsCategory == "display_language" && showAppearanceSubpage ->
                                 onShowAppearanceSubpageChange(false)
-                            selectedSettingsCategory != null ->
+                            selectedSettingsCategory != null -> {
                                 onSelectedSettingsCategoryChange(null)
-                            else ->
                                 onSelectedSettingsGroupChange(null)
+                            }
+                            else -> onSelectedSettingsGroupChange(null)
                         }
                     },
                     color = Color(0xFF0F0F0F),
@@ -250,15 +296,13 @@ fun SettingsCategoryNavigator(
                         fontWeight = FontWeight.Medium
                     )
                     Text(
-                        when {
-                            selectedSettingsCategory != null -> when (selectedSettingsCategory) {
-                                "voice_provider" -> stringResource(R.string.settings_voice)
-                                "live" -> stringResource(R.string.settings_live)
-                                "display_language" -> stringResource(R.string.settings_display)
-                                "storage" -> stringResource(R.string.settings_storage)
-                                else -> stringResource(R.string.settings_app)
-                            }
-                            else -> groups.firstOrNull { it.id == selectedSettingsGroup }?.title.orEmpty()
+                        when (selectedSettingsCategory) {
+                            "voice_provider" -> stringResource(R.string.settings_voice)
+                            "live" -> stringResource(R.string.settings_live)
+                            "display_language" -> stringResource(R.string.settings_display)
+                            "storage" -> stringResource(R.string.settings_storage)
+                            "app" -> stringResource(R.string.settings_app)
+                            else -> ""
                         },
                         color = Color.White,
                         fontSize = 24.sp,
@@ -266,55 +310,6 @@ fun SettingsCategoryNavigator(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                }
-            }
-            if (selectedSettingsCategory == null && selectedSettingsGroup == "connections") {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    color = Color(0xFF0F0F0F),
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, Color(0xFF222222))
-                ) {
-                    Column {
-                        SettingsListRow(
-                            icon = Icons.Default.VideoLibrary,
-                            title = "Plataformas",
-                            subtitle = "TikTok está disponible; otras plataformas próximamente",
-                            onClick = onOpenHomeConnections
-                        )
-                        HorizontalDivider(Modifier.padding(start = 62.dp), color = Color(0xFF222222))
-                        SettingsListRow(
-                            icon = Icons.Default.Person,
-                            title = "Perfiles",
-                            subtitle = "Administrar perfiles guardados (máximo 8)",
-                            value = "$profileCount de 8",
-                            onClick = onOpenHomeProfiles
-                        )
-                    }
-                }
-            } else if (selectedSettingsCategory == null && childCategories.isNotEmpty()) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    color = Color(0xFF0F0F0F),
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, Color(0xFF222222))
-                ) {
-                    Column {
-                        childCategories.forEachIndexed { index, category ->
-                            SettingsListRow(
-                                icon = category.icon,
-                                title = category.title,
-                                subtitle = category.description,
-                                onClick = {
-                                    onSelectedSettingsCategoryChange(category.id)
-                                    onShowAppearanceSubpageChange(false)
-                                }
-                            )
-                            if (index != childCategories.lastIndex) {
-                                HorizontalDivider(Modifier.padding(start = 62.dp), color = Color(0xFF222222))
-                            }
-                        }
-                    }
                 }
             }
         }
