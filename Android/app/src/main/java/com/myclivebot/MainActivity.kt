@@ -903,7 +903,7 @@ private fun BotApp(
     val updateScope = rememberCoroutineScope()
     val homeScrollState = rememberScrollState()
     val settingsListState = rememberLazyListState()
-    LaunchedEffect(showSettings) {
+    LaunchedEffect(showSettings, selectedSettingsCategory, selectedSettingsGroup, showAppearanceSubpage) {
         if (showSettings) settingsListState.scrollToItem(0)
     }
 
