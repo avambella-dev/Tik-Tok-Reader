@@ -267,7 +267,7 @@ object SherpaCustomVoiceStore {
                 }
                 if (madeProgress) idleLoops = 0 else {
                     idleLoops++
-                    if (idleLoops > 300) throw IllegalStateException("La decodificación del audio tardó demasiado.")
+                    if (idleLoops > 3000) throw IllegalStateException("La decodificación del audio tardó demasiado.")
                 }
             }
 
