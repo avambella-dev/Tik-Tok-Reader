@@ -820,6 +820,7 @@ private fun BotApp(
     var customVoiceName by remember { mutableStateOf("Mi voz personalizada") }
     var importingCustomVoice by remember { mutableStateOf(false) }
     var showDeleteCustomVoiceDialog by remember { mutableStateOf(false) }
+    var voiceError by remember { mutableStateOf("") }
     val customVoiceAudioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             importingCustomVoice = true
@@ -872,7 +873,6 @@ private fun BotApp(
         else -> true
     }
     var downloading by remember { mutableStateOf(false) }
-    var voiceError by remember { mutableStateOf("") }
     var voiceMenuExpanded by remember { mutableStateOf(false) }
     LaunchedEffect(voiceMenuExpanded) {
         if (voiceMenuExpanded) {
