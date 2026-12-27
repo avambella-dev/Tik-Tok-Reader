@@ -276,8 +276,11 @@ class SherpaSpeechEngine(
         }
 
         fun isReady(context: Context): Boolean {
-            if (!isModelInstalled(context)) return false
-            return SherpaCustomVoiceStore.selectedProfile(context) == null || isPocketModelInstalled(context)
+            return if (SherpaCustomVoiceStore.selectedProfile(context) != null) {
+                isPocketModelInstalled(context)
+            } else {
+                isModelInstalled(context)
+            }
         }
 
         suspend fun downloadPocketModel(
