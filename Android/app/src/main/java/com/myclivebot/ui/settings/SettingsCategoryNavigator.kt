@@ -72,7 +72,6 @@ internal fun SettingsListRow(
         modifier = modifier
             .fillMaxWidth()
             .height(60.dp)
-            .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -220,27 +219,35 @@ fun SettingsCategoryNavigator(
             }
         } else {
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                IconButton(onClick = {
-                    when {
-                        selectedSettingsCategory == "display_language" && showAppearanceSubpage ->
-                            onShowAppearanceSubpageChange(false)
-                        selectedSettingsCategory != null ->
-                            onSelectedSettingsCategoryChange(null)
-                        else ->
-                            onSelectedSettingsGroupChange(null)
+                Surface(
+                    modifier = Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).clickable {
+                        when {
+                            selectedSettingsCategory == "display_language" && showAppearanceSubpage ->
+                                onShowAppearanceSubpageChange(false)
+                            selectedSettingsCategory != null ->
+                                onSelectedSettingsCategoryChange(null)
+                            else ->
+                                onSelectedSettingsGroupChange(null)
+                        }
+                    },
+                    color = Color(0xFF0F0F0F),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, Color(0xFF222222))
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = stringResource(R.string.settings_back_categories), tint = Color.White, modifier = Modifier.size(20.dp))
                     }
-                }) {
-                    Icon(Icons.Default.ArrowBack, contentDescription = stringResource(R.string.settings_back_categories), tint = Color.White)
                 }
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         stringResource(R.string.settings_label),
                         color = Color(0xFF8E8E93),
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.Medium
                     )
                     Text(
                         when {
@@ -254,8 +261,10 @@ fun SettingsCategoryNavigator(
                             else -> groups.firstOrNull { it.id == selectedSettingsGroup }?.title.orEmpty()
                         },
                         color = Color.White,
-                        fontSize = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 380) 22.sp else 24.sp,
-                        fontWeight = FontWeight.Bold
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
