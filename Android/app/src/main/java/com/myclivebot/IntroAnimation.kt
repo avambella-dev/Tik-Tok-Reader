@@ -92,15 +92,7 @@ internal fun IntroAnimation(appLista: Boolean, onTerminado: () -> Unit) {
 
     DisposableEffect(contexto, partes.size >= 7) {
         var disposed = false
-        var released = false
-        val player = if (partes.size >= 5) MediaPlayer() else null
-
-        fun releasePlayer() {
-            if (!released) {
-                released = true
-                player?.let { runCatching { it.release() } }
-            }
-        }
+        val player = if (partes.size >= 7) MediaPlayer() else null
 
         if (player != null) {
             try {
@@ -122,44 +114,44 @@ internal fun IntroAnimation(appLista: Boolean, onTerminado: () -> Unit) {
                 }
                 player.setVolume(.7f, .7f)
                 player.setOnPreparedListener { prepared ->
-                    if (!disposed && !released) {
+                    if (!disposed) {
                         runCatching {
                             prepared.start()
                             audioIniciado = true
                         }.onFailure {
                             audioFinalizado = true
-                            releasePlayer()
                         }
                     }
                 }
+                // Keep the completed player alive until composition disposal.
+                // Releasing it inside a MediaPlayer callback can leave queued
+                // native events behind during the intro's final fade.
                 player.setOnCompletionListener {
                     audioFinalizado = true
-                    releasePlayer()
                 }
                 player.setOnErrorListener { _, _, _ ->
                     audioFinalizado = true
-                    releasePlayer()
                     true
                 }
                 player.prepareAsync()
             } catch (_: Exception) {
                 audioFinalizado = true
-                releasePlayer()
             }
         }
 
         onDispose {
             disposed = true
-            player?.let { runCatching { if (it.isPlaying) it.stop() } }
-            releasePlayer()
+            player?.let {
+                runCatching { if (it.isPlaying) it.stop() }
+                runCatching { it.release() }
+            }
         }
     }
     val lista by rememberUpdatedState(appLista)
     val terminar by rememberUpdatedState(onTerminado)
 
     LaunchedEffect(Unit) {
-        // Start as soon as the five headset paths are ready; the waveform
-        // continues parsing off the main thread and is drawn when available.
+        // Wait until all seven original SVG paths are ready before starting.
         val rutasIniciales = withTimeoutOrNull(8000L) {
             snapshotFlow { partes.size }.first { it >= 7 }
             true
