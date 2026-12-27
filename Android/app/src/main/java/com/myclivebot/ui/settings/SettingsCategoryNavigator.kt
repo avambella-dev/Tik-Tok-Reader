@@ -1,12 +1,14 @@
 package com.myclivebot.ui.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -23,12 +25,18 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -65,10 +73,10 @@ internal fun SettingsListRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 52.dp)
+            .height(60.dp)
             .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 9.dp, vertical = 6.dp),
+            .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -107,8 +115,8 @@ fun SettingsCategoryNavigator(
     val groups = listOf(
         SettingsCategory("voice_reading", "Voz y lectura", "Proveedor de voz y preferencias de lectura LIVE", Icons.Default.RecordVoiceOver),
         SettingsCategory("connections", "Conexiones", "Plataformas conectadas y perfiles guardados", Icons.Default.Forum),
-        SettingsCategory("appearance", stringResource(R.string.settings_display), stringResource(R.string.settings_display_desc), Icons.Default.Palette),
-        SettingsCategory("app", stringResource(R.string.settings_app), stringResource(R.string.settings_app_desc), Icons.Default.Settings)
+        SettingsCategory("appearance", stringResource(R.string.settings_appearance), stringResource(R.string.settings_appearance_desc), Icons.Default.Palette),
+        SettingsCategory("app", stringResource(R.string.settings_app), "Almacenamiento, actualizaciones y diagnóstico", Icons.Default.Settings)
     )
 
     val childCategories = when (selectedSettingsGroup) {
@@ -126,7 +134,9 @@ fun SettingsCategoryNavigator(
         else -> emptyList()
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val keyboardController = LocalSoftwareKeyboardController.current
+
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if (selectedSettingsCategory == null && selectedSettingsGroup == null) {
             Text(
                 stringResource(R.string.settings_title),
@@ -134,18 +144,42 @@ fun SettingsCategoryNavigator(
                 fontSize = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 380) 27.sp else 30.sp,
                 fontWeight = FontWeight.Bold
             )
-            OutlinedTextField(
-                value = settingsSearchQuery,
-                onValueChange = onSettingsSearchQueryChange,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                singleLine = true,
+            Surface(
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                color = Color(0xFF0F0F0F),
                 shape = RoundedCornerShape(14.dp),
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Color(0xFF8E8E93)) },
-                placeholder = { Text(stringResource(R.string.settings_search), color = Color(0xFF8E8E93)) },
-                trailingIcon = {
+                border = BorderStroke(1.dp, Color(0xFF222222))
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(Icons.Default.Search, contentDescription = null, tint = Color(0xFF8E8E93), modifier = Modifier.size(20.dp))
+                    BasicTextField(
+                        value = settingsSearchQuery,
+                        onValueChange = onSettingsSearchQueryChange,
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        textStyle = TextStyle(color = Color.White, fontSize = 15.sp),
+                        cursorBrush = SolidColor(Color.White),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { keyboardController?.hide() }),
+                        decorationBox = { innerTextField ->
+                            Box(contentAlignment = Alignment.CenterStart) {
+                                if (settingsSearchQuery.isBlank()) {
+                                    Text(stringResource(R.string.settings_search), color = Color(0xFF8E8E93), fontSize = 15.sp)
+                                }
+                                innerTextField()
+                            }
+                        }
+                    )
                     if (settingsSearchQuery.isNotBlank()) {
-                        IconButton(onClick = { onSettingsSearchQueryChange("") }) {
-                            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.settings_clear_search))
+                        IconButton(onClick = {
+                            onSettingsSearchQueryChange("")
+                            keyboardController?.hide()
+                        }) {
+                            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.settings_clear_search), tint = Color(0xFF8E8E93))
                         }
                     }
                 }
@@ -159,9 +193,9 @@ fun SettingsCategoryNavigator(
                 modifier = Modifier.fillMaxWidth(),
                 color = Color(0xFF0F0F0F),
                 shape = RoundedCornerShape(16.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF222222))
+                border = BorderStroke(1.dp, Color(0xFF222222))
             ) {
-                Column(Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
+                Column {
                     filteredGroups.forEachIndexed { index, group ->
                         SettingsListRow(
                             icon = group.icon,
@@ -176,7 +210,7 @@ fun SettingsCategoryNavigator(
                         )
                         if (index != filteredGroups.lastIndex) {
                             HorizontalDivider(
-                                modifier = Modifier.padding(start = 58.dp),
+                                modifier = Modifier.padding(start = 62.dp),
                                 color = Color(0xFF222222)
                             )
                         }
@@ -232,9 +266,9 @@ fun SettingsCategoryNavigator(
                     modifier = Modifier.fillMaxWidth(),
                     color = Color(0xFF0F0F0F),
                     shape = RoundedCornerShape(16.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF222222))
+                    border = BorderStroke(1.dp, Color(0xFF222222))
                 ) {
-                    Column(Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
+                    Column {
                         SettingsListRow(
                             icon = Icons.Default.VideoLibrary,
                             title = "Plataformas",
