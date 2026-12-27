@@ -543,7 +543,7 @@ class BotForegroundService : Service() {
         tikFinityChannelId = intent.getStringExtra(EXTRA_TIKFINITY_CHANNEL_ID) ?: "0",
         edgeVoiceId = intent.getStringExtra(EXTRA_EDGE_VOICE_ID) ?: EdgeTtsVoiceCatalog.DEFAULT_VOICE_ID,
         tikTokVoiceId = intent.getStringExtra(EXTRA_TIKTOK_VOICE_ID) ?: TikTokTtsVoiceCatalog.DEFAULT_VOICE_ID,
-        sherpaVoiceId = intent.getIntExtra(EXTRA_SHERPA_VOICE_ID, SherpaVoiceCatalog.DEFAULT_SPEAKER_ID),
+        sherpaVoiceId = intent.getIntExtra(EXTRA_SHERPA_VOICE_ID, 5),
         followerOnlyChat = intent.getBooleanExtra(EXTRA_FOLLOWER_ONLY, false),
         readFollows = intent.getBooleanExtra(EXTRA_READ_FOLLOWS, true),
         readGifts = intent.getBooleanExtra(EXTRA_READ_GIFTS, true),
