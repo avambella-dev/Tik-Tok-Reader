@@ -215,9 +215,10 @@ object SherpaCustomVoiceStore {
                 val outputIndex = codec.dequeueOutputBuffer(info, 10_000)
                 when {
                     outputIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
-                        outputFormat = codec.outputFormat
-                        sourceRate = outputFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-                        sourceChannels = outputFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+                        val format = codec.outputFormat
+                        outputFormat = format
+                        sourceRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                        sourceChannels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
                         madeProgress = true
                     }
                     outputIndex >= 0 -> {
@@ -235,7 +236,7 @@ object SherpaCustomVoiceStore {
                             val decoded = when (encoding) {
                                 AudioFormat.ENCODING_PCM_16BIT -> {
                                     val pcm = output.slice().order(ByteOrder.LITTLE_ENDIAN)
-                                    FloatArray(info.size / 2) { pcm.short / 32768f }
+                                    FloatArray(info.size / 2) { pcm.getShort() / 32768f }
                                 }
                                 AudioFormat.ENCODING_PCM_FLOAT -> {
                                     val pcm = output.slice().order(ByteOrder.LITTLE_ENDIAN)
