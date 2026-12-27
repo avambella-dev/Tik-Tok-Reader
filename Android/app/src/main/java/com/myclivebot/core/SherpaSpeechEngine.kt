@@ -40,6 +40,7 @@ class SherpaSpeechEngine(
     )
     private val mutex = Mutex()
     @Volatile private var tts: OfflineTts? = null
+    @Volatile private var pocketTts: OfflineTts? = null
     @Volatile private var currentTrack: AudioTrack? = null
     @Volatile private var muted = false
 
@@ -54,27 +55,88 @@ class SherpaSpeechEngine(
         currentTrack?.setVolume(if (value) 0f else config.get().volume)
     }
 
+    @Volatile private var cachedReferenceProfileId: String? = null
+    @Volatile private var cachedReferenceSamples: FloatArray? = null
+
     override suspend fun initialize() {
-        mutex.withLock { ensureInitialized() }
+        mutex.withLock {
+            if (SherpaCustomVoiceStore.selectedProfile(appContext) != null) ensurePocketInitialized()
+            else ensureInitialized()
+        }
     }
 
     override suspend fun speak(text: String) {
         if (text.isBlank()) return
         mutex.withLock {
-            ensureInitialized()
             val current = config.get()
-            val engine = tts ?: throw IllegalStateException("Sherpa AI no pudo inicializar el modelo.")
-            val generated = withContext(Dispatchers.Default) {
-                engine.generateWithConfig(
-                    text = text,
-                    config = GenerationConfig(
-                        sid = current.speakerId,
-                        speed = current.speed,
-                        extra = mapOf("lang" to "es")
+            val customProfile = SherpaCustomVoiceStore.selectedProfile(appContext)
+            val generated = if (customProfile != null) {
+                ensurePocketInitialized()
+                val engine = pocketTts ?: throw IllegalStateException("Pocket TTS no pudo inicializar el motor de clonación.")
+                val reference = referenceSamples(customProfile)
+                withContext(Dispatchers.Default) {
+                    engine.generateWithConfig(
+                        text = text,
+                        config = GenerationConfig(
+                            speed = current.speed,
+                            referenceAudio = reference,
+                            referenceSampleRate = SherpaCustomVoiceStore.SAMPLE_RATE,
+                            numSteps = 5,
+                            extra = mapOf("temperature" to "0.7", "chunk_size" to "15")
+                        )
                     )
-                )
+                }
+            } else {
+                ensureInitialized()
+                val engine = tts ?: throw IllegalStateException("Sherpa AI no pudo inicializar el modelo.")
+                withContext(Dispatchers.Default) {
+                    engine.generateWithConfig(
+                        text = text,
+                        config = GenerationConfig(
+                            sid = current.speakerId,
+                            speed = current.speed,
+                            extra = mapOf("lang" to "es")
+                        )
+                    )
+                }
             }
             play(generated.samples, generated.sampleRate, current.volume)
+        }
+    }
+
+    private suspend fun referenceSamples(profile: SherpaCustomVoiceProfile): FloatArray {
+        if (cachedReferenceProfileId == profile.id) {
+            cachedReferenceSamples?.let { return it }
+        }
+        val loaded = withContext(Dispatchers.IO) {
+            SherpaCustomVoiceStore.readReferenceSamples(appContext, profile)
+        }
+        cachedReferenceSamples = loaded
+        cachedReferenceProfileId = profile.id
+        return loaded
+    }
+
+    private suspend fun ensurePocketInitialized() {
+        if (pocketTts != null) return
+        withContext(Dispatchers.IO) {
+            check(isPocketModelInstalled(appContext)) {
+                "Descarga el modelo Pocket TTS para usar voces personalizadas."
+            }
+            val directory = pocketModelDirectory(appContext)
+            val config = getOfflineTtsConfig(
+                modelDir = directory.absolutePath,
+                isPocket = true,
+                lmFlow = "lm_flow.int8.onnx",
+                lmMain = "lm_main.int8.onnx",
+                pocketEncoder = "encoder.onnx",
+                pocketDecoder = "decoder.int8.onnx",
+                textConditioner = "text_conditioner.onnx",
+                vocabJson = "vocab.json",
+                tokenScoresJson = "token_scores.json",
+                numThreads = 2,
+                voiceEmbeddingCacheCapacity = 8
+            )
+            pocketTts = OfflineTts(config = config)
         }
     }
 
@@ -162,6 +224,10 @@ class SherpaSpeechEngine(
         stopTrack()
         runCatching { tts?.release() }
         tts = null
+        runCatching { pocketTts?.release() }
+        pocketTts = null
+        cachedReferenceSamples = null
+        cachedReferenceProfileId = null
     }
 
     private fun stopTrack() {
@@ -176,7 +242,19 @@ class SherpaSpeechEngine(
     companion object {
         private const val ARCHIVE_URL =
             "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2"
+        const val POCKET_MODEL_KEY = "sherpa_pocket_es"
+        private const val POCKET_BASE_URL =
+            "https://huggingface.co/haex-space/pocket-tts-sherpa-onnx/resolve/main/es"
         private const val MAX_ARCHIVE_BYTES = 200L * 1024L * 1024L
+        private val pocketFiles = linkedMapOf(
+            "lm_flow.int8.onnx" to (9_962_530L to "bb929fba3fdeec8dd7532229673273b5ea214c88581164e4587ea9ce38f96065"),
+            "lm_main.int8.onnx" to (76_341_079L to "6ac12c7e93729bf63262c4c687cc8f475f7218ab41121575bb92a316f77e84c0"),
+            "encoder.onnx" to (39_295_448L to "16b8f8c4e809a885188c4d9d6c654086460b19e17e00865ea27b92bec22d69ae"),
+            "decoder.int8.onnx" to (22_693_618L to "952e3bb179dcfbcaa50f79a7b133cd94b7c06f50aea108eaa4e8d701197b72ff"),
+            "text_conditioner.onnx" to (16_388_343L to "31279075102a6d4d046ce10da36c5916d7fe76a0fa5e69098ee4accdef8d505e"),
+            "vocab.json" to (71_300L to "fff363eaaccbd86d0bdfbddbc5cb37bf2d7a806db9f46b883ab8f17a7ca8f4b2"),
+            "token_scores.json" to (125_131L to "77ee74a998f592a9e2e36f9529c29d3f479e4f56999efb29b5200beb47c26877")
+        )
         private val expectedHashes = mapOf(
             "duration_predictor.int8.onnx" to "c3eb91414d5ff8a7a239b7fe9e34e7e2bf8a8140d8375ffb14718b1c639325db",
             "text_encoder.int8.onnx" to "c7befd5ea8c3119769e8a6c1486c4edc6a3bc8365c67621c881bbb774b9902ff",
@@ -186,6 +264,102 @@ class SherpaSpeechEngine(
             "unicode_indexer.bin" to "8402ca48e5189a8950138580b0fff64db6f072f24ac07cd54ba8b2fbb9883b30",
             "tts.json" to "42078d3aef1cd43ab43021f3c54f47d2d75ceb4e75f627f118890128b06a0d09"
         )
+
+        fun pocketModelDirectory(context: Context): File =
+            File(context.filesDir, "sherpa/pocket-es")
+
+        fun isPocketModelInstalled(context: Context): Boolean {
+            val directory = pocketModelDirectory(context)
+            return pocketFiles.all { (name, metadata) ->
+                File(directory, name).let { it.isFile && it.length() == metadata.first }
+            }
+        }
+
+        fun isReady(context: Context): Boolean {
+            if (!isModelInstalled(context)) return false
+            return SherpaCustomVoiceStore.selectedProfile(context) == null || isPocketModelInstalled(context)
+        }
+
+        suspend fun downloadPocketModel(
+            context: Context,
+            onProgress: (Int, String) -> Unit = { _, _ -> }
+        ) = withContext(Dispatchers.IO) {
+            val root = File(context.filesDir, "sherpa")
+            check(root.exists() || root.mkdirs()) { "No se pudo preparar el almacenamiento para Pocket TTS." }
+            val staging = File(root, "pocket-es.installing")
+            val target = pocketModelDirectory(context)
+            val backup = File(root, "pocket-es.previous")
+            staging.deleteRecursively()
+            check(staging.mkdirs()) { "No se pudo crear la carpeta temporal de Pocket TTS." }
+            val totalBytes = pocketFiles.values.sumOf { it.first }
+            var completedBytes = 0L
+            try {
+                pocketFiles.forEach { (name, metadata) ->
+                    val destination = File(staging, name)
+                    downloadPocketFile(name, destination, metadata.first) { downloaded ->
+                        val percent = ((completedBytes + downloaded) * 100L / totalBytes).toInt().coerceIn(0, 99)
+                        onProgress(percent, "Descargando modelo español · $name")
+                    }
+                    check(sha256(destination) == metadata.second) {
+                        "El archivo $name no superó la verificación SHA-256."
+                    }
+                    completedBytes += metadata.first
+                    onProgress((completedBytes * 100L / totalBytes).toInt().coerceIn(1, 99), "Verificado $name")
+                }
+                backup.deleteRecursively()
+                if (target.exists()) check(target.renameTo(backup)) { "No se pudo respaldar el modelo Pocket TTS anterior." }
+                if (!staging.renameTo(target)) {
+                    if (backup.exists()) backup.renameTo(target)
+                    throw IOException("No se pudo activar el modelo Pocket TTS.")
+                }
+                check(isPocketModelInstalled(context)) { "El modelo Pocket TTS no superó la validación final." }
+                backup.deleteRecursively()
+                onProgress(100, "Pocket TTS español instalado y verificado")
+            } finally {
+                staging.deleteRecursively()
+                if (target.exists()) backup.deleteRecursively()
+            }
+        }
+
+        private fun downloadPocketFile(
+            name: String,
+            target: File,
+            expectedSize: Long,
+            onProgress: (Long) -> Unit
+        ) {
+            val connection = (URL("$POCKET_BASE_URL/$name").openConnection() as HttpURLConnection).apply {
+                connectTimeout = 30_000
+                readTimeout = 300_000
+                instanceFollowRedirects = true
+                setRequestProperty("User-Agent", "TikTokReader-Android")
+            }
+            try {
+                connection.connect()
+                check(connection.responseCode in 200..299) {
+                    "Descarga Pocket TTS HTTP ${connection.responseCode} ($name)."
+                }
+                check(connection.contentLengthLong == expectedSize) {
+                    "El tamaño descargado de $name no coincide con el esperado."
+                }
+                var downloaded = 0L
+                connection.inputStream.use { input ->
+                    FileOutputStream(target).buffered().use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            downloaded += count
+                            check(downloaded <= expectedSize) { "El archivo $name supera el tamaño permitido." }
+                            output.write(buffer, 0, count)
+                            onProgress(downloaded)
+                        }
+                    }
+                }
+                check(target.length() == expectedSize) { "La descarga de $name quedó incompleta." }
+            } finally {
+                connection.disconnect()
+            }
+        }
 
         fun isModelInstalled(context: Context): Boolean {
             val directory = SherpaVoiceCatalog.modelDirectory(context)
