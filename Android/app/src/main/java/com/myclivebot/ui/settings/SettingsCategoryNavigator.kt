@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -69,7 +68,6 @@ internal fun SettingsListRow(
     value: String? = null,
     onClick: () -> Unit
 ) {
-    val appTheme = LocalAppThemeColors.current
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -275,7 +273,7 @@ fun SettingsCategoryNavigator(
                             subtitle = "TikTok está disponible; otras plataformas próximamente",
                             onClick = onOpenHomeConnections
                         )
-                        HorizontalDivider(Modifier.padding(start = 58.dp), color = Color(0xFF222222))
+                        HorizontalDivider(Modifier.padding(start = 62.dp), color = Color(0xFF222222))
                         SettingsListRow(
                             icon = Icons.Default.Person,
                             title = "Perfiles",
@@ -290,9 +288,9 @@ fun SettingsCategoryNavigator(
                     modifier = Modifier.fillMaxWidth(),
                     color = Color(0xFF0F0F0F),
                     shape = RoundedCornerShape(16.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF222222))
+                    border = BorderStroke(1.dp, Color(0xFF222222))
                 ) {
-                    Column(Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
+                    Column {
                         childCategories.forEachIndexed { index, category ->
                             SettingsListRow(
                                 icon = category.icon,
@@ -304,7 +302,7 @@ fun SettingsCategoryNavigator(
                                 }
                             )
                             if (index != childCategories.lastIndex) {
-                                HorizontalDivider(Modifier.padding(start = 58.dp), color = Color(0xFF222222))
+                                HorizontalDivider(Modifier.padding(start = 62.dp), color = Color(0xFF222222))
                             }
                         }
                     }
