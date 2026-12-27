@@ -27,7 +27,6 @@ import com.myclivebot.core.DjMusicController
 import com.myclivebot.core.PiperSpeechEngine
 import com.myclivebot.core.PiperVoiceCatalog
 import com.myclivebot.core.SherpaSpeechEngine
-import com.myclivebot.core.SherpaVoiceCatalog
 import com.myclivebot.core.ReaderSettings
 import com.myclivebot.core.SpeechQueueWorker
 import com.myclivebot.core.TikTokLiveConnector
@@ -267,7 +266,7 @@ class BotForegroundService : Service() {
                 val channelId = intent.getStringExtra(EXTRA_TIKFINITY_CHANNEL_ID) ?: "0"
                 val edgeVoiceId = intent.getStringExtra(EXTRA_EDGE_VOICE_ID) ?: EdgeTtsVoiceCatalog.DEFAULT_VOICE_ID
                 val tikTokVoiceId = intent.getStringExtra(EXTRA_TIKTOK_VOICE_ID) ?: TikTokTtsVoiceCatalog.DEFAULT_VOICE_ID
-                val sherpaVoiceId = intent.getIntExtra(EXTRA_SHERPA_VOICE_ID, SherpaVoiceCatalog.DEFAULT_SPEAKER_ID)
+                val sherpaVoiceId = intent.getIntExtra(EXTRA_SHERPA_VOICE_ID, 5)
                 val volume = intent.getFloatExtra(EXTRA_VOLUME, 1.0f).coerceIn(0f, 1f)
                 val speed = intent.getFloatExtra(EXTRA_SPEED, 1.0f).coerceIn(0.65f, 1.5f)
                 if (provider != SelectableSpeechEngine.PROVIDER_PIPER) {
