@@ -115,6 +115,43 @@ import org.json.JSONArray
 private const val MAX_VISIBLE_LIVE_COMMENTS = 300
 private const val MAX_TRACKED_LIVE_COMMENT_IDS = 2_000
 
+@Composable
+private fun DesignSvgIcon(
+    kind: String,
+    modifier: Modifier = Modifier,
+    tint: Color = Color.White,
+    contentDescription: String? = null
+) {
+    androidx.compose.foundation.Canvas(modifier = modifier) {
+        val unit = size.minDimension / 24f
+        val stroke = 1.65f * unit
+        val linePaint = androidx.compose.ui.graphics.drawscope.Stroke(
+            width = stroke,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+            join = androidx.compose.ui.graphics.StrokeJoin.Round
+        )
+        val p = androidx.compose.ui.graphics.Path()
+        if (kind == "connections") {
+            p.moveTo(12f * unit, 12f * unit); p.lineTo(12f * unit, 5f * unit)
+            p.moveTo(12f * unit, 12f * unit); p.lineTo(6f * unit, 17f * unit)
+            p.moveTo(12f * unit, 12f * unit); p.lineTo(18f * unit, 17f * unit)
+            drawPath(p, tint, style = linePaint)
+            drawCircle(tint, 0.95f * unit, androidx.compose.ui.geometry.Offset(12f * unit, 4f * unit))
+            drawCircle(tint, 0.95f * unit, androidx.compose.ui.geometry.Offset(5f * unit, 18f * unit))
+            drawCircle(tint, 0.95f * unit, androidx.compose.ui.geometry.Offset(19f * unit, 18f * unit))
+        } else {
+            p.moveTo(16f * unit, 8f * unit)
+            p.cubicTo(16f * unit, 10.2f * unit, 14.2f * unit, 12f * unit, 12f * unit, 12f * unit)
+            p.cubicTo(9.8f * unit, 12f * unit, 8f * unit, 10.2f * unit, 8f * unit, 8f * unit)
+            p.cubicTo(8f * unit, 5.8f * unit, 9.8f * unit, 4f * unit, 12f * unit, 4f * unit)
+            p.cubicTo(14.2f * unit, 4f * unit, 16f * unit, 5.8f * unit, 16f * unit, 8f * unit)
+            p.moveTo(4f * unit, 21f * unit)
+            p.cubicTo(5f * unit, 16f * unit, 19f * unit, 16f * unit, 20f * unit, 21f * unit)
+            drawPath(p, tint, style = linePaint)
+        }
+    }
+}
+
 private fun tikTokAvatarImageRequest(context: Context, url: String?): ImageRequest? {
     val safeUrl = url?.trim()?.takeIf { it.startsWith("https://") } ?: return null
     return ImageRequest.Builder(context)
@@ -563,6 +600,8 @@ private fun BotApp(
     onDeleteVoice: (String, (String?) -> Unit) -> Unit
 ) {
     val context = LocalContext.current
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val keyboardController = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val backgroundScope = rememberCoroutineScope()
     LaunchedEffect(Unit) {
         withFrameNanos { }
@@ -1086,7 +1125,12 @@ private fun BotApp(
             surfaceVariant = appTheme.surfaceVariant, onSurfaceVariant = appTheme.muted
         )
     ) {
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
+        Box(
+            Modifier.fillMaxSize().background(Color.Black).clickable(
+                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                indication = null
+            ) { focusManager.clearFocus() }
+        ) {
             Scaffold(
                 containerColor = Color.Transparent,
                 contentColor = Color.White,
@@ -1133,7 +1177,7 @@ private fun BotApp(
                                         shadowElevation = 0.dp
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
-                                            Icon(Icons.Default.Hub, contentDescription = stringResource(R.string.home_connections_accessibility), tint = Color.White, modifier = Modifier.size(20.dp))
+                                            DesignSvgIcon("connections", Modifier.size(22.dp), Color.White, stringResource(R.string.home_connections_accessibility))
                                             Box(
                                                 Modifier.align(Alignment.BottomEnd).padding(5.dp).size(5.dp)
                                                     .clip(CircleShape).background(if (connected) Color.White else Color(0xFF8E8E93))
@@ -1219,7 +1263,7 @@ private fun BotApp(
                                             contentDescription = stringResource(R.string.home_selected_profile_accessibility, selectedProfileUsername),
                                             modifier = Modifier.fillMaxSize().clip(CircleShape),
                                             contentScale = androidx.compose.ui.layout.ContentScale.Crop
-                                        ) else Icon(Icons.Default.AccountCircle, null, tint = LocalAppThemeColors.current.secondary, modifier = Modifier.size(27.dp))
+                                        ) else DesignSvgIcon("profile", Modifier.size(25.dp), Color.White, stringResource(R.string.home_profiles))
                                         if (selectedProfileLive == true) Box(
                                             Modifier.align(Alignment.BottomEnd).padding(1.dp).size(10.dp).clip(CircleShape)
                                                 .background(Color(0xFFBDBDBD)).border(1.5.dp, appTheme.panel, CircleShape)
@@ -1425,9 +1469,9 @@ private fun BotApp(
                             ) {
                                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Text(
-                                        "Conexión",
-                                        color = Color(0xFF8E8E93),
-                                        fontSize = 13.sp,
+                                        "Estado de LIVE",
+                                        color = Color.White,
+                                        fontSize = 14.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier.padding(start = 4.dp)
                                     )
@@ -1439,8 +1483,8 @@ private fun BotApp(
                                         shadowElevation = 0.dp
                                     ) {
                                         Column(
-                                            Modifier.fillMaxWidth().padding(14.dp),
-                                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                                            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 15.dp),
+                                            verticalArrangement = Arrangement.spacedBy(13.dp)
                                         ) {
                                             Row(
                                                 Modifier.fillMaxWidth(),
@@ -1596,33 +1640,62 @@ private fun BotApp(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        OutlinedTextField(
-                                            value = username,
-                                            onValueChange = { username = it },
-                                            placeholder = { Text(stringResource(R.string.home_search_profile_placeholder), color = Color(0xFF8E8E93)) },
-                                            leadingIcon = { Icon(Icons.Default.Search, null, tint = Color(0xFF8E8E93)) },
-                                            trailingIcon = {
-                                                if (username.isNotBlank()) {
-                                                    IconButton(onClick = { username = "" }) {
-                                                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.settings_clear_search), tint = Color(0xFF8E8E93))
-                                                    }
-                                                }
-                                            },
-                                            singleLine = true,
-                                            modifier = Modifier.weight(1f).height(56.dp),
-                                            shape = RoundedCornerShape(12.dp),
-                                            colors = OutlinedTextFieldDefaults.colors(
-                                                focusedBorderColor = Color.White,
-                                                unfocusedBorderColor = Color(0xFF333333),
-                                                focusedContainerColor = Color(0xFF0F0F0F),
-                                                unfocusedContainerColor = Color(0xFF0F0F0F),
-                                                focusedTextColor = Color.White,
-                                                unfocusedTextColor = Color.White,
-                                                cursorColor = Color.White
-                                            )
-                                        )
+                                        Row(
+                                            modifier = Modifier.weight(1f).height(48.dp)
+                                                .clip(RoundedCornerShape(14.dp))
+                                                .background(Color(0xFF0F0F0F))
+                                                .border(1.dp, Color(0xFF222222), RoundedCornerShape(14.dp))
+                                                .padding(horizontal = 13.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            Icon(Icons.Default.Search, contentDescription = null, tint = Color(0xFF8E8E93), modifier = Modifier.size(19.dp))
+                                            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                                                androidx.compose.foundation.text.BasicTextField(
+                                                    value = username,
+                                                    onValueChange = { username = it },
+                                                    singleLine = true,
+                                                    textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 15.sp),
+                                                    cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
+                                                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                                        imeAction = androidx.compose.ui.text.input.ImeAction.Search
+                                                    ),
+                                                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(
+                                                        onSearch = {
+                                                            focusManager.clearFocus()
+                                                            keyboardController?.hide()
+                                                            if (normalizedProfileUsername.isNotBlank()) profileSearchNonce++
+                                                        }
+                                                    ),
+                                                    decorationBox = { innerTextField ->
+                                                        Box(contentAlignment = Alignment.CenterStart) {
+                                                            if (username.isBlank()) Text(
+                                                                stringResource(R.string.home_search_profile_placeholder),
+                                                                color = Color(0xFF8E8E93),
+                                                                fontSize = 15.sp,
+                                                                maxLines = 1
+                                                            )
+                                                            innerTextField()
+                                                        }
+                                                    },
+                                                    modifier = Modifier.fillMaxWidth()
+                                                )
+                                            }
+                                            if (username.isNotBlank()) {
+                                                Icon(
+                                                    Icons.Default.Close,
+                                                    contentDescription = stringResource(R.string.settings_clear_search),
+                                                    tint = Color(0xFF8E8E93),
+                                                    modifier = Modifier.size(19.dp).clickable { username = "" }
+                                                )
+                                            }
+                                        }
                                         Button(
-                                            onClick = { if (normalizedProfileUsername.isNotBlank()) profileSearchNonce++ },
+                                            onClick = {
+                                                focusManager.clearFocus()
+                                                keyboardController?.hide()
+                                                if (normalizedProfileUsername.isNotBlank()) profileSearchNonce++
+                                            },
                                             enabled = normalizedProfileUsername.isNotBlank(),
                                             modifier = Modifier.height(44.dp),
                                             shape = RoundedCornerShape(12.dp),
