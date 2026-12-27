@@ -1119,7 +1119,7 @@ private fun BotApp(
         connected, readUsername, readAccountUsername, onlyUsername, ignoreEmojis, ignoreSymbols, followerOnlyChat,
         readFollows, readGifts, readShares, shareFollowerOnly, readJoins, joinFollowerOnly, readLikes,
         randomVoices, maxQueue, blockedWords, ignoredUsers,
-        speed, voiceId, voiceInstalled, speechProvider, apiVoiceId, apiRandomVoice, tikFinityChannelId, edgeVoiceId, tikTokVoiceId, customCommandsEnabled, customCommandsText,
+        speed, voiceId, voiceInstalled, speechProvider, apiVoiceId, apiRandomVoice, tikFinityChannelId, edgeVoiceId, tikTokVoiceId, sherpaVoiceId, customCommandsEnabled, customCommandsText,
         welcomeEnabled, welcomeTemplate, giftMinimumRepeat, giftAlertTemplate
     ) {
         if (connected && selectedProviderReady) {
@@ -2662,7 +2662,7 @@ private fun BotApp(
                                 }
                                 if (voiceError.isNotBlank()) Text(voiceError, color = if (sherpaInstalled) Color.White else Color(0xFFFFA6A6), style = MaterialTheme.typography.bodySmall)
                                 Text(
-                                    "Incluye 10 perfiles sintéticos (F1–F5 y M1–M5). Son voces generadas por IA, no imitaciones oficiales de actores ni personajes. El modelo se descarga una sola vez y ocupa aproximadamente 145 MB instalado.",
+                                    "Incluye 10 perfiles sintéticos (F1–F5 y M1–M5). Son voces generadas por IA, no imitaciones oficiales de actores ni personajes. El modelo Supertonic 3 está sujeto a OpenRAIL-M; identifica el audio como generado por IA al compartirlo. Se descarga una sola vez y ocupa aproximadamente 145 MB instalado.",
                                     color = Color(0xFF8E8E93),
                                     style = MaterialTheme.typography.bodySmall
                                 )
