@@ -179,9 +179,10 @@ object SherpaCustomVoiceStore {
             val inputFormat = extractor.getTrackFormat(trackIndex)
             val mime = inputFormat.getString(MediaFormat.KEY_MIME)
                 ?: throw IllegalArgumentException("No se pudo identificar el formato del audio.")
-            codec = MediaCodec.createDecoderByType(mime)
-            codec.configure(inputFormat, null, null, 0)
-            codec.start()
+            val decoder = MediaCodec.createDecoderByType(mime)
+            codec = decoder
+            decoder.configure(inputFormat, null, null, 0)
+            decoder.start()
 
             var inputEnded = false
             var outputEnded = false
@@ -195,27 +196,27 @@ object SherpaCustomVoiceStore {
             while (!outputEnded) {
                 var madeProgress = false
                 if (!inputEnded) {
-                    val inputIndex = codec.dequeueInputBuffer(10_000)
+                    val inputIndex = decoder.dequeueInputBuffer(10_000)
                     if (inputIndex >= 0) {
-                        val inputBuffer = codec.getInputBuffer(inputIndex)
+                        val inputBuffer = decoder.getInputBuffer(inputIndex)
                             ?: throw IllegalStateException("No se pudo leer el audio de entrada.")
                         inputBuffer.clear()
                         val size = extractor.readSampleData(inputBuffer, 0)
                         if (size < 0) {
-                            codec.queueInputBuffer(inputIndex, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                            decoder.queueInputBuffer(inputIndex, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                             inputEnded = true
                         } else {
-                            codec.queueInputBuffer(inputIndex, 0, size, extractor.sampleTime, 0)
+                            decoder.queueInputBuffer(inputIndex, 0, size, extractor.sampleTime, 0)
                             extractor.advance()
                         }
                         madeProgress = true
                     }
                 }
 
-                val outputIndex = codec.dequeueOutputBuffer(info, 10_000)
+                val outputIndex = decoder.dequeueOutputBuffer(info, 10_000)
                 when {
                     outputIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
-                        val format = codec.outputFormat
+                        val format = decoder.outputFormat
                         outputFormat = format
                         sourceRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
                         sourceChannels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
@@ -223,13 +224,13 @@ object SherpaCustomVoiceStore {
                     }
                     outputIndex >= 0 -> {
                         if (info.size > 0) {
-                            val format = outputFormat ?: codec.outputFormat
+                            val format = outputFormat ?: decoder.outputFormat
                             sourceRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
                             sourceChannels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
                             val encoding = if (format.containsKey(MediaFormat.KEY_PCM_ENCODING)) {
                                 format.getInteger(MediaFormat.KEY_PCM_ENCODING)
                             } else AudioFormat.ENCODING_PCM_16BIT
-                            val output = codec.getOutputBuffer(outputIndex)
+                            val output = decoder.getOutputBuffer(outputIndex)
                                 ?: throw IllegalStateException("No se pudo decodificar la muestra de audio.")
                             output.position(info.offset)
                             output.limit(info.offset + info.size)
@@ -262,7 +263,7 @@ object SherpaCustomVoiceStore {
                             }
                         }
                         outputEnded = (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
-                        codec.releaseOutputBuffer(outputIndex, false)
+                        decoder.releaseOutputBuffer(outputIndex, false)
                         madeProgress = true
                     }
                 }
