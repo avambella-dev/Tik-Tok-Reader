@@ -60,8 +60,10 @@ class SherpaSpeechEngine(
 
     override suspend fun initialize() {
         mutex.withLock {
-            if (SherpaCustomVoiceStore.selectedProfile(appContext) != null) ensurePocketInitialized()
-            else ensureInitialized()
+            check(SherpaCustomVoiceStore.selectedProfile(appContext) != null) {
+                "Crea o selecciona una voz personalizada antes de iniciar el clonador."
+            }
+            ensurePocketInitialized()
         }
     }
 
@@ -70,35 +72,22 @@ class SherpaSpeechEngine(
         mutex.withLock {
             val current = config.get()
             val customProfile = SherpaCustomVoiceStore.selectedProfile(appContext)
-            val generated = if (customProfile != null) {
-                ensurePocketInitialized()
-                val engine = pocketTts ?: throw IllegalStateException("Pocket TTS no pudo inicializar el motor de clonación.")
-                val reference = referenceSamples(customProfile)
-                withContext(Dispatchers.Default) {
-                    engine.generateWithConfig(
-                        text = text,
-                        config = GenerationConfig(
-                            speed = current.speed,
-                            referenceAudio = reference,
-                            referenceSampleRate = SherpaCustomVoiceStore.SAMPLE_RATE,
-                            numSteps = 5,
-                            extra = mapOf("temperature" to "0.7", "chunk_size" to "15")
-                        )
+                ?: throw IllegalStateException("Selecciona una voz personalizada para usar el clonador.")
+            ensurePocketInitialized()
+            val engine = pocketTts
+                ?: throw IllegalStateException("Pocket TTS no pudo inicializar el motor de clonación.")
+            val reference = referenceSamples(customProfile)
+            val generated = withContext(Dispatchers.Default) {
+                engine.generateWithConfig(
+                    text = text,
+                    config = GenerationConfig(
+                        speed = current.speed,
+                        referenceAudio = reference,
+                        referenceSampleRate = SherpaCustomVoiceStore.SAMPLE_RATE,
+                        numSteps = 5,
+                        extra = mapOf("temperature" to "0.7", "chunk_size" to "15")
                     )
-                }
-            } else {
-                ensureInitialized()
-                val engine = tts ?: throw IllegalStateException("Sherpa AI no pudo inicializar el modelo.")
-                withContext(Dispatchers.Default) {
-                    engine.generateWithConfig(
-                        text = text,
-                        config = GenerationConfig(
-                            sid = current.speakerId,
-                            speed = current.speed,
-                            extra = mapOf("lang" to "es")
-                        )
-                    )
-                }
+                )
             }
             play(generated.samples, generated.sampleRate, current.volume)
         }
@@ -250,7 +239,7 @@ class SherpaSpeechEngine(
             "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2"
         const val POCKET_MODEL_KEY = "sherpa_pocket_es"
         private const val POCKET_BASE_URL =
-            "https://huggingface.co/haex-space/pocket-tts-sherpa-onnx/resolve/main/es"
+            "https://huggingface.co/alejandrocordon/hushfox-pocket-tts-es/resolve/main"
         private const val MAX_ARCHIVE_BYTES = 200L * 1024L * 1024L
         private val pocketFiles = linkedMapOf(
             "lm_flow.int8.onnx" to (9_962_530L to "bb929fba3fdeec8dd7532229673273b5ea214c88581164e4587ea9ce38f96065"),
@@ -281,13 +270,8 @@ class SherpaSpeechEngine(
             }
         }
 
-        fun isReady(context: Context): Boolean {
-            return if (SherpaCustomVoiceStore.selectedProfile(context) != null) {
-                isPocketModelInstalled(context)
-            } else {
-                isModelInstalled(context)
-            }
-        }
+        fun isReady(context: Context): Boolean =
+            SherpaCustomVoiceStore.selectedProfile(context) != null && isPocketModelInstalled(context)
 
         suspend fun downloadPocketModel(
             context: Context,
