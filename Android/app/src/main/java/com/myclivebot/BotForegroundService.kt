@@ -201,7 +201,7 @@ class BotForegroundService : Service() {
                     stopSelf(startId)
                     return START_NOT_STICKY
                 }
-                if (settings.speechProvider == SelectableSpeechEngine.PROVIDER_SHERPA && !SherpaSpeechEngine.isModelInstalled(this)) {
+                if (settings.speechProvider == SelectableSpeechEngine.PROVIDER_SHERPA && !SherpaSpeechEngine.isReady(this)) {
                     updateStatus("Descarga el modelo Sherpa AI desde Ajustes antes de iniciar.")
                     stopForeground(STOP_FOREGROUND_REMOVE)
                     stopSelf(startId)
