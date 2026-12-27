@@ -446,18 +446,14 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun enableImmersiveFullscreen() {
-        // Hide the Android status and navigation bars for an immersive app view.
-        // A swipe from a screen edge can temporarily reveal them; focus/resume
-        // reapplies immersive mode after system UI or dialogs take focus.
+        // Keep system bars visible while allowing Compose to draw edge-to-edge.
+        // Scaffold and the navigation bar apply the corresponding safe insets.
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = android.graphics.Color.BLACK
         window.navigationBarColor = android.graphics.Color.BLACK
         WindowInsetsControllerCompat(window, window.decorView).let { controller ->
             controller.isAppearanceLightStatusBars = false
             controller.isAppearanceLightNavigationBars = false
-            controller.systemBarsBehavior =
-                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            controller.hide(WindowInsetsCompat.Type.systemBars())
         }
     }
 
