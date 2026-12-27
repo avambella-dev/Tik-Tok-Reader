@@ -100,6 +100,8 @@ import com.myclivebot.core.LiveSessionStatsSnapshot
 import com.myclivebot.core.TikFinityVoiceCatalog
 import com.myclivebot.core.EdgeTtsVoiceCatalog
 import com.myclivebot.core.TikTokTtsVoiceCatalog
+import com.myclivebot.core.SherpaSpeechEngine
+import com.myclivebot.core.SherpaVoiceCatalog
 import com.myclivebot.core.TikTokProfileLookup
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
@@ -340,6 +342,7 @@ class MainActivity : ComponentActivity() {
                             .putExtra(BotForegroundService.EXTRA_TIKFINITY_CHANNEL_ID, settings.tikFinityChannelId)
                             .putExtra(BotForegroundService.EXTRA_EDGE_VOICE_ID, settings.edgeVoiceId)
                             .putExtra(BotForegroundService.EXTRA_TIKTOK_VOICE_ID, settings.tikTokVoiceId)
+                            .putExtra(BotForegroundService.EXTRA_SHERPA_VOICE_ID, settings.sherpaVoiceId)
                             .putExtra(BotForegroundService.EXTRA_FOLLOWER_ONLY, settings.followerOnlyChat)
                             .putExtra(BotForegroundService.EXTRA_READ_FOLLOWS, settings.readFollows)
                             .putExtra(BotForegroundService.EXTRA_READ_GIFTS, settings.readGifts)
@@ -429,8 +432,14 @@ class MainActivity : ComponentActivity() {
                     onDownloadVoice = { voiceId, onProgress, callback ->
                         lifecycleScope.launch {
                             runCatching {
-                                PiperSpeechEngine.downloadVoice(this@MainActivity, voiceId) { percent, stage ->
-                                    runOnUiThread { onProgress(percent, stage) }
+                                if (voiceId == SherpaVoiceCatalog.MODEL_KEY) {
+                                    SherpaSpeechEngine.downloadModel(this@MainActivity) { percent, stage ->
+                                        runOnUiThread { onProgress(percent, stage) }
+                                    }
+                                } else {
+                                    PiperSpeechEngine.downloadVoice(this@MainActivity, voiceId) { percent, stage ->
+                                        runOnUiThread { onProgress(percent, stage) }
+                                    }
                                 }
                             }
                                 .onSuccess { runOnUiThread { callback(null) } }
@@ -792,6 +801,9 @@ private fun BotApp(
     var tikFinityChannelId by remember { mutableStateOf(prefs.getString("tikfinity_channel_id", "0") ?: "0") }
     var edgeVoiceId by remember { mutableStateOf(prefs.getString("edge_voice_id", EdgeTtsVoiceCatalog.DEFAULT_VOICE_ID) ?: EdgeTtsVoiceCatalog.DEFAULT_VOICE_ID) }
     var tikTokVoiceId by remember { mutableStateOf(prefs.getString("tiktok_voice_id", TikTokTtsVoiceCatalog.DEFAULT_VOICE_ID) ?: TikTokTtsVoiceCatalog.DEFAULT_VOICE_ID) }
+    var sherpaVoiceId by remember { mutableIntStateOf(prefs.getInt("sherpa_voice_id", SherpaVoiceCatalog.DEFAULT_SPEAKER_ID).coerceIn(0, 9)) }
+    var sherpaVoiceMenuExpanded by remember { mutableStateOf(false) }
+    var sherpaInstalled by remember { mutableStateOf(false) }
     var apiVoiceMenuExpanded by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Detenido") }
     var voiceInstalled by remember(voiceId) { mutableStateOf(false) }
@@ -802,7 +814,15 @@ private fun BotApp(
             PiperSpeechEngine.isVoiceInstalled(context, voiceId)
         }
     }
-    val selectedProviderReady = speechProvider != "piper" || voiceInstalled
+    LaunchedEffect(startupWorkEnabled) {
+        if (!startupWorkEnabled) return@LaunchedEffect
+        sherpaInstalled = withContext(Dispatchers.IO) { SherpaSpeechEngine.isModelInstalled(context) }
+    }
+    val selectedProviderReady = when (speechProvider) {
+        "piper" -> voiceInstalled
+        "sherpa" -> sherpaInstalled
+        else -> true
+    }
     var downloading by remember { mutableStateOf(false) }
     var voiceError by remember { mutableStateOf("") }
     var voiceMenuExpanded by remember { mutableStateOf(false) }
@@ -868,6 +888,7 @@ private fun BotApp(
         tikFinityChannelId = tikFinityChannelId.trim().ifBlank { "0" },
         edgeVoiceId = edgeVoiceId,
         tikTokVoiceId = tikTokVoiceId,
+        sherpaVoiceId = sherpaVoiceId,
         followerOnlyChat = followerOnlyChat,
         readFollows = readFollows,
         readGifts = readGifts,
@@ -1026,7 +1047,7 @@ private fun BotApp(
         if (startupWorkEnabled) prefs.edit().putBoolean("voice_muted", voiceMuted).apply()
     }
     LaunchedEffect(externalMuted) { voiceMuted = externalMuted }
-    LaunchedEffect(startupWorkEnabled, readUsername, readAccountUsername, onlyUsername, ignoreEmojis, ignoreSymbols, followerOnlyChat, readFollows, readGifts, readShares, shareFollowerOnly, readJoins, joinFollowerOnly, readLikes, randomVoices, maxQueue, blockedWords, ignoredUsers, volume, speed, voiceId, speechProvider, apiVoiceId, apiRandomVoice, tikFinityChannelId, edgeVoiceId, tikTokVoiceId) {
+    LaunchedEffect(startupWorkEnabled, readUsername, readAccountUsername, onlyUsername, ignoreEmojis, ignoreSymbols, followerOnlyChat, readFollows, readGifts, readShares, shareFollowerOnly, readJoins, joinFollowerOnly, readLikes, randomVoices, maxQueue, blockedWords, ignoredUsers, volume, speed, voiceId, speechProvider, apiVoiceId, apiRandomVoice, tikFinityChannelId, edgeVoiceId, tikTokVoiceId, sherpaVoiceId) {
         if (!startupWorkEnabled) return@LaunchedEffect
         prefs.edit()
             .putBoolean("follower_only_chat", followerOnlyChat)
@@ -1044,10 +1065,11 @@ private fun BotApp(
             .putString("tikfinity_channel_id", tikFinityChannelId)
             .putString("edge_voice_id", edgeVoiceId)
             .putString("tiktok_voice_id", tikTokVoiceId)
+            .putInt("sherpa_voice_id", sherpaVoiceId)
             .apply()
     }
 
-    LaunchedEffect(startupWorkEnabled, readUsername, readAccountUsername, onlyUsername, ignoreEmojis, ignoreSymbols, maxQueue, blockedWords, ignoredUsers, volume, speed, voiceId, speechProvider, apiVoiceId, apiRandomVoice, tikFinityChannelId, edgeVoiceId, tikTokVoiceId) {
+    LaunchedEffect(startupWorkEnabled, readUsername, readAccountUsername, onlyUsername, ignoreEmojis, ignoreSymbols, maxQueue, blockedWords, ignoredUsers, volume, speed, voiceId, speechProvider, apiVoiceId, apiRandomVoice, tikFinityChannelId, edgeVoiceId, tikTokVoiceId, sherpaVoiceId) {
         if (!startupWorkEnabled) return@LaunchedEffect
         prefs.edit()
             .putBoolean("read_username", readUsername)
@@ -1082,6 +1104,7 @@ private fun BotApp(
     }
 
     val selectedVoice = PiperVoiceCatalog.find(voiceId)
+    val selectedSherpaVoice = SherpaVoiceCatalog.find(sherpaVoiceId)
     val apiVoiceItems = when (speechProvider) {
         "edge" -> EdgeTtsVoiceCatalog.voices.map { Triple(it.id, it.name, it.description) }
         "tiktok" -> TikTokTtsVoiceCatalog.voices.map { Triple(it.id, it.name, it.description) }
@@ -2321,7 +2344,7 @@ private fun BotApp(
                                     Modifier.fillMaxWidth().padding(4.dp),
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    listOf("piper" to "Piper", "tikfinity" to "TikFinity", "edge" to "Edge", "tiktok" to "TikTok").forEach { (provider, label) ->
+                                    listOf("piper" to "Piper", "tikfinity" to "TikFinity", "edge" to "Edge", "tiktok" to "TikTok", "sherpa" to "Sherpa").forEach { (provider, label) ->
                                         val selected = speechProvider == provider
                                         Surface(
                                             onClick = { speechProvider = provider },
@@ -2347,6 +2370,7 @@ private fun BotApp(
                                     "piper" -> "Piper genera voz en el dispositivo y puede funcionar sin internet."
                                     "tikfinity" -> "TikFinity genera audio MP3 mediante su API. Requiere conexión a internet."
                                     "edge" -> "Edge-TTS utiliza las voces neuronales de Microsoft mediante WebSocket seguro."
+                                    "sherpa" -> "Sherpa AI ejecuta Supertonic 3 sin conexión: 10 perfiles de voz sintéticos y español."
                                     else -> "TikTok TTS genera audio MP3 mediante el servicio de voces de TikTok."
                                 },
                                 color = Color(0xFF8E8E93),
@@ -2528,6 +2552,119 @@ private fun BotApp(
                             }
                         }
     
+                        } else if (speechProvider == "sherpa") {
+                            SectionHeader("06", "Sherpa AI · voces IA", "Supertonic 3 · español · funcionamiento sin conexión")
+                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("Perfil de voz", color = Color(0xFF8E8E93), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                OutlinedButton(
+                                    onClick = { sherpaVoiceMenuExpanded = true },
+                                    modifier = Modifier.fillMaxWidth().height(54.dp),
+                                    shape = RoundedCornerShape(15.dp)
+                                ) {
+                                    Icon(Icons.Default.RecordVoiceOver, null, tint = Color.White)
+                                    Text("  ${selectedSherpaVoice.name}", modifier = Modifier.weight(1f), color = Color.White)
+                                    Icon(Icons.Default.ExpandMore, null, tint = Color.White)
+                                }
+                                if (sherpaVoiceMenuExpanded) {
+                                    AlertDialog(
+                                        onDismissRequest = { sherpaVoiceMenuExpanded = false },
+                                        title = { Text("Perfiles de voz Sherpa AI") },
+                                        text = {
+                                            Column(
+                                                Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                                                verticalArrangement = Arrangement.spacedBy(7.dp)
+                                            ) {
+                                                SherpaVoiceCatalog.voices.forEach { voice ->
+                                                    Surface(
+                                                        onClick = {
+                                                            sherpaVoiceId = voice.id
+                                                            sherpaVoiceMenuExpanded = false
+                                                        },
+                                                        color = if (voice.id == sherpaVoiceId) Color.White.copy(alpha = .12f) else Color.White.copy(alpha = .045f),
+                                                        shape = RoundedCornerShape(12.dp),
+                                                        modifier = Modifier.fillMaxWidth()
+                                                    ) {
+                                                        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                                Text(voice.name, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                                                Text(voice.description, color = Color(0xFF8E8E93), style = MaterialTheme.typography.bodySmall)
+                                                            }
+                                                            if (voice.id == sherpaVoiceId) Icon(Icons.Default.CheckCircle, null, tint = Color.White)
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        confirmButton = { TextButton(onClick = { sherpaVoiceMenuExpanded = false }) { Text(stringResource(R.string.common_close)) } }
+                                    )
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Surface(
+                                        color = if (sherpaInstalled) Color.White.copy(alpha = .12f) else Color(0xFF8E8E93).copy(alpha = .14f),
+                                        shape = RoundedCornerShape(50)
+                                    ) {
+                                        Text(
+                                            if (sherpaInstalled) "Modelo instalado y verificado" else "Modelo pendiente · 129 MB",
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                            color = Color.White,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                    Spacer(Modifier.weight(1f))
+                                    if (!sherpaInstalled) {
+                                        Button(
+                                            enabled = !downloading,
+                                            onClick = {
+                                                downloading = true
+                                                voiceError = ""
+                                                downloadProgress = 0
+                                                downloadStage = "Preparando descarga"
+                                                onDownloadVoice(SherpaVoiceCatalog.MODEL_KEY, { percent, stage ->
+                                                    downloadProgress = percent.coerceIn(0, 100)
+                                                    downloadStage = stage
+                                                }) { error ->
+                                                    downloading = false
+                                                    if (error == null) {
+                                                        downloadProgress = 100
+                                                        backgroundScope.launch {
+                                                            sherpaInstalled = withContext(Dispatchers.IO) {
+                                                                SherpaSpeechEngine.isModelInstalled(context)
+                                                            }
+                                                            voiceError = if (sherpaInstalled) "Modelo instalado y verificado." else "No se pudo validar el modelo."
+                                                        }
+                                                    } else voiceError = error
+                                                }
+                                            },
+                                            shape = RoundedCornerShape(14.dp)
+                                        ) {
+                                            if (downloading) CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp)
+                                            else Icon(Icons.Default.Download, null)
+                                            Text(if (downloading) " ${downloadProgress}%" else " Descargar modelo")
+                                        }
+                                    }
+                                }
+                                if (downloading) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                            Text(downloadStage, color = Color(0xFF8E8E93), style = MaterialTheme.typography.labelSmall)
+                                            Text("${downloadProgress}%", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                        LinearProgressIndicator(
+                                            progress = downloadProgress / 100f,
+                                            modifier = Modifier.fillMaxWidth(),
+                                            color = Color.White,
+                                            trackColor = Color.White.copy(alpha = .10f)
+                                        )
+                                    }
+                                }
+                                if (voiceError.isNotBlank()) Text(voiceError, color = if (sherpaInstalled) Color.White else Color(0xFFFFA6A6), style = MaterialTheme.typography.bodySmall)
+                                Text(
+                                    "Incluye 10 perfiles sintéticos (F1–F5 y M1–M5). Son voces generadas por IA, no imitaciones oficiales de actores ni personajes. El modelo se descarga una sola vez y ocupa aproximadamente 145 MB instalado.",
+                                    color = Color(0xFF8E8E93),
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
                         } else {
                             SectionHeader("06", stringResource(R.string.voice_api_title), when (speechProvider) { "tikfinity" -> stringResource(R.string.voice_tikfinity_desc); "edge" -> stringResource(R.string.voice_edge_desc); else -> stringResource(R.string.voice_tiktok_desc) })
                             Column(Modifier.fillMaxWidth()) {
