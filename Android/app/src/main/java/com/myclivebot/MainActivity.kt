@@ -1943,52 +1943,9 @@ private fun BotApp(
                     LazyColumn(
                         state = settingsListState,
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                    stickyHeader {
-                        val collapsed = settingsListState.firstVisibleItemIndex > 1 ||
-                            (settingsListState.firstVisibleItemIndex == 1 &&
-                                settingsListState.firstVisibleItemScrollOffset > 96)
-                        if (collapsed) {
-                            val collapsedTitle = when {
-                                selectedSettingsCategory != null -> when (selectedSettingsCategory) {
-                                    "voice_provider" -> stringResource(R.string.settings_voice)
-                                    "live" -> stringResource(R.string.settings_live)
-                                    "display_language" -> stringResource(R.string.settings_display)
-                                    "storage" -> stringResource(R.string.settings_storage)
-                                    else -> stringResource(R.string.settings_app)
-                                }
-                                selectedSettingsGroup != null -> when (selectedSettingsGroup) {
-                                    "voice_reading" -> "Voz y lectura"
-                                    "connections" -> "Conexiones"
-                                    "appearance" -> stringResource(R.string.settings_display)
-                                    else -> stringResource(R.string.settings_app)
-                                }
-                                else -> stringResource(R.string.settings_title)
-                            }
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                color = Color.Black,
-                                shadowElevation = 2.dp
-                            ) {
-                                Box(
-                                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        collapsedTitle,
-                                        color = Color.White,
-                                        fontSize = 17.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1
-                                    )
-                                }
-                            }
-                        } else {
-                            Spacer(Modifier.height(0.dp))
-                        }
-                    }
                     item {
                         SettingsCategoryNavigator(
                             selectedSettingsGroup = selectedSettingsGroup,
