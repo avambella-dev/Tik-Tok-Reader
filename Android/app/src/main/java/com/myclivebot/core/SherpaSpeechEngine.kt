@@ -202,7 +202,7 @@ class SherpaSpeechEngine(
     companion object {
         const val POCKET_MODEL_KEY = "sherpa_pocket_es"
         private const val POCKET_BASE_URL =
-            "https://huggingface.co/alejandrocordon/hushfox-pocket-tts-es/resolve/main"
+            "https://huggingface.co/alejandrocordon/hushfox-pocket-tts-es/resolve/44c6457360bdc6983d50b35e339b8473f70870f5"
         private val pocketFiles = linkedMapOf(
             "lm_flow.int8.onnx" to (9_962_530L to "bb929fba3fdeec8dd7532229673273b5ea214c88581164e4587ea9ce38f96065"),
             "lm_main.int8.onnx" to (76_341_079L to "6ac12c7e93729bf63262c4c687cc8f475f7218ab41121575bb92a316f77e84c0"),
