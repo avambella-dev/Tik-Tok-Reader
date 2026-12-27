@@ -68,7 +68,7 @@ object SherpaCustomVoiceStore {
         }.apply()
     }
 
-    suspend fun import(
+    suspend fun importSample(
         context: Context,
         uri: Uri,
         displayName: String
