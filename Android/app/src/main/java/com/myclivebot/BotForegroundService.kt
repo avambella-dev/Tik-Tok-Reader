@@ -26,6 +26,8 @@ import com.myclivebot.LiveHistoryStore
 import com.myclivebot.core.DjMusicController
 import com.myclivebot.core.PiperSpeechEngine
 import com.myclivebot.core.PiperVoiceCatalog
+import com.myclivebot.core.SherpaSpeechEngine
+import com.myclivebot.core.SherpaVoiceCatalog
 import com.myclivebot.core.ReaderSettings
 import com.myclivebot.core.SpeechQueueWorker
 import com.myclivebot.core.TikTokLiveConnector
@@ -84,6 +86,7 @@ class BotForegroundService : Service() {
         const val EXTRA_TIKFINITY_CHANNEL_ID = "tikfinity_channel_id"
         const val EXTRA_EDGE_VOICE_ID = "edge_voice_id"
         const val EXTRA_TIKTOK_VOICE_ID = "tiktok_voice_id"
+        const val EXTRA_SHERPA_VOICE_ID = "sherpa_voice_id"
         const val EXTRA_FOLLOWER_ONLY = "follower_only_chat"
         const val EXTRA_READ_FOLLOWS = "read_follows"
         const val EXTRA_READ_GIFTS = "read_gifts"
@@ -198,6 +201,12 @@ class BotForegroundService : Service() {
                     stopSelf(startId)
                     return START_NOT_STICKY
                 }
+                if (settings.speechProvider == SelectableSpeechEngine.PROVIDER_SHERPA && !SherpaSpeechEngine.isModelInstalled(this)) {
+                    updateStatus("Descarga el modelo Sherpa AI desde Ajustes antes de iniciar.")
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf(startId)
+                    return START_NOT_STICKY
+                }
                 startReader(username, settings)
             }
 
@@ -235,7 +244,9 @@ class BotForegroundService : Service() {
                 if (previous != null) {
                     var next = readSettings(intent)
                     if (next.speechProvider == SelectableSpeechEngine.PROVIDER_PIPER && !PiperSpeechEngine.isVoiceInstalled(this, next.voiceId)) {
-                        next = next.copy(voiceId = previous.voiceId)
+                        next = next.copy(voiceId = previous.voiceId, speechProvider = previous.speechProvider)
+                    } else if (next.speechProvider == SelectableSpeechEngine.PROVIDER_SHERPA && !SherpaSpeechEngine.isModelInstalled(this)) {
+                        next = next.copy(sherpaVoiceId = previous.sherpaVoiceId, speechProvider = previous.speechProvider)
                     }
                     activeSettings = next
                     pipeline?.updateSettings(next)
@@ -256,6 +267,7 @@ class BotForegroundService : Service() {
                 val channelId = intent.getStringExtra(EXTRA_TIKFINITY_CHANNEL_ID) ?: "0"
                 val edgeVoiceId = intent.getStringExtra(EXTRA_EDGE_VOICE_ID) ?: EdgeTtsVoiceCatalog.DEFAULT_VOICE_ID
                 val tikTokVoiceId = intent.getStringExtra(EXTRA_TIKTOK_VOICE_ID) ?: TikTokTtsVoiceCatalog.DEFAULT_VOICE_ID
+                val sherpaVoiceId = intent.getIntExtra(EXTRA_SHERPA_VOICE_ID, SherpaVoiceCatalog.DEFAULT_SPEAKER_ID)
                 val volume = intent.getFloatExtra(EXTRA_VOLUME, 1.0f).coerceIn(0f, 1f)
                 val speed = intent.getFloatExtra(EXTRA_SPEED, 1.0f).coerceIn(0.65f, 1.5f)
                 if (provider != SelectableSpeechEngine.PROVIDER_PIPER) {
@@ -266,12 +278,14 @@ class BotForegroundService : Service() {
                         tikFinityChannelId = channelId,
                         edgeVoiceId = edgeVoiceId,
                         tikTokVoiceId = tikTokVoiceId,
+                        sherpaVoiceId = sherpaVoiceId,
                         volume = volume,
                         speed = speed
                     )
                     val testText = when (provider) {
                         SelectableSpeechEngine.PROVIDER_EDGE -> "Hola, esta es una prueba de voz de Edge TTS."
                         SelectableSpeechEngine.PROVIDER_TIKTOK -> "Hola, esta es una prueba de voz de TikTok TTS."
+                        SelectableSpeechEngine.PROVIDER_SHERPA -> "Hola, soy una voz generada con inteligencia artificial. Esta es una prueba de Sherpa AI en español."
                         else -> "Hola, esta es una prueba de voz de TikFinity."
                     }
                     if (activeSettings != null) {
@@ -529,6 +543,7 @@ class BotForegroundService : Service() {
         tikFinityChannelId = intent.getStringExtra(EXTRA_TIKFINITY_CHANNEL_ID) ?: "0",
         edgeVoiceId = intent.getStringExtra(EXTRA_EDGE_VOICE_ID) ?: EdgeTtsVoiceCatalog.DEFAULT_VOICE_ID,
         tikTokVoiceId = intent.getStringExtra(EXTRA_TIKTOK_VOICE_ID) ?: TikTokTtsVoiceCatalog.DEFAULT_VOICE_ID,
+        sherpaVoiceId = intent.getIntExtra(EXTRA_SHERPA_VOICE_ID, SherpaVoiceCatalog.DEFAULT_SPEAKER_ID),
         followerOnlyChat = intent.getBooleanExtra(EXTRA_FOLLOWER_ONLY, false),
         readFollows = intent.getBooleanExtra(EXTRA_READ_FOLLOWS, true),
         readGifts = intent.getBooleanExtra(EXTRA_READ_GIFTS, true),
@@ -598,6 +613,7 @@ class BotForegroundService : Service() {
         val providerName = when (activeSettings?.speechProvider) {
             SelectableSpeechEngine.PROVIDER_EDGE -> "Edge-TTS"
             SelectableSpeechEngine.PROVIDER_TIKTOK -> "TikTok TTS"
+            SelectableSpeechEngine.PROVIDER_SHERPA -> "Sherpa AI"
             else -> "TikFinity API"
         }
         val status = if (activeSettings != null && lastKnownStatus.contains("conect", ignoreCase = true)) {
