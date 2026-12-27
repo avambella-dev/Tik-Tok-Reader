@@ -1989,7 +1989,7 @@ private fun BotApp(
                             HorizontalDivider(color = Color.White.copy(alpha = .075f))
                         }
                         item {
-                            SectionHeader("02", stringResource(R.string.settings_language), stringResource(R.string.settings_language_desc))
+                            SettingsSectionHeading(stringResource(R.string.settings_language), stringResource(R.string.settings_language_desc))
                             Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                 Text(stringResource(R.string.settings_language_current), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.labelMedium)
                                 Box {
@@ -2032,7 +2032,7 @@ private fun BotApp(
                     }
                     if (selectedSettingsCategory == "display_language" && showAppearanceSubpage) {
                     item {
-                        SectionHeader("01", stringResource(R.string.settings_appearance), stringResource(R.string.settings_appearance_header))
+                        SettingsSectionHeading(stringResource(R.string.settings_appearance), stringResource(R.string.settings_appearance_header))
                     }
                     item {
                         Column(Modifier.fillMaxWidth()) {
@@ -2079,7 +2079,7 @@ private fun BotApp(
                     }
                     if (selectedSettingsCategory == "storage") {
                         item {
-                            SectionHeader("02", stringResource(R.string.settings_storage), stringResource(R.string.settings_storage_header))
+                            SettingsSectionHeading(stringResource(R.string.settings_storage), stringResource(R.string.settings_storage_header))
                             Column(Modifier.fillMaxWidth()) {
                                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Text(stringResource(R.string.settings_storage_explain), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
@@ -2112,7 +2112,7 @@ private fun BotApp(
                     }
                     if (selectedSettingsCategory == "app") {
                     item {
-                        SectionHeader("02", stringResource(R.string.settings_updater_title), stringResource(R.string.settings_updater_desc))
+                        SettingsSectionHeading(stringResource(R.string.settings_updater_title), stringResource(R.string.settings_updater_desc))
                     }
                     item {
                         Column(Modifier.fillMaxWidth()) {
@@ -2546,7 +2546,7 @@ private fun BotApp(
                         }
     
                         } else if (speechProvider == "sherpa") {
-                            SectionHeader("06", "Clonador de voz", "Voces personalizadas · español · procesamiento local")
+                            SettingsSectionHeading("Clonador de voz", "Voces personalizadas · español · procesamiento local")
                             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text(
                                     "Importa una muestra limpia de 3 a 20 segundos para crear tu perfil. El modelo funciona sin conexión y no requiere transcripción.",
@@ -2732,7 +2732,7 @@ private fun BotApp(
                                 )
                             }
                         } else {
-                            SectionHeader("06", stringResource(R.string.voice_api_title), when (speechProvider) { "tikfinity" -> stringResource(R.string.voice_tikfinity_desc); "edge" -> stringResource(R.string.voice_edge_desc); else -> stringResource(R.string.voice_tiktok_desc) })
+                            SettingsSectionHeading(stringResource(R.string.voice_api_title), when (speechProvider) { "tikfinity" -> stringResource(R.string.voice_tikfinity_desc); "edge" -> stringResource(R.string.voice_edge_desc); else -> stringResource(R.string.voice_tiktok_desc) })
                             Column(Modifier.fillMaxWidth()) {
                                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                     Text(stringResource(R.string.voice_select_api), color = LocalAppThemeColors.current.secondary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
@@ -3300,3 +3300,26 @@ private fun isBackgroundActivityUnrestricted(context: Context): Boolean {
     return ignoresBatteryOptimizations && !backgroundRestricted && appOpsAllowsBackground
 }
 
+
+
+@Composable
+private fun SettingsSectionHeading(title: String, description: String) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        Text(
+            title,
+            color = Color(0xFF8E8E93),
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+        if (description.isNotBlank()) {
+            Text(
+                description,
+                color = Color(0xFF8E8E93),
+                fontSize = 12.sp
+            )
+        }
+    }
+}
