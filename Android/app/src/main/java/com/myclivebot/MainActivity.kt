@@ -571,7 +571,8 @@ private fun BotApp(
     }
     val prefs = remember { context.getSharedPreferences("tiklbot_preferences", Context.MODE_PRIVATE) }
     var showInitialSetup by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(startupWorkEnabled) {
+        if (!startupWorkEnabled) return@LaunchedEffect
         delay(5000)
         if (!prefs.getBoolean("initial_setup_completed", false)) showInitialSetup = true
     }
@@ -757,7 +758,8 @@ private fun BotApp(
     var status by remember { mutableStateOf("Detenido") }
     var voiceInstalled by remember(voiceId) { mutableStateOf(false) }
     var voiceInstallStatuses by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
-    LaunchedEffect(voiceId) {
+    LaunchedEffect(startupWorkEnabled, voiceId) {
+        if (!startupWorkEnabled) return@LaunchedEffect
         voiceInstalled = withContext(Dispatchers.IO) {
             PiperSpeechEngine.isVoiceInstalled(context, voiceId)
         }
@@ -963,9 +965,9 @@ private fun BotApp(
     }
 
     val updaterLifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-    DisposableEffect(updaterLifecycleOwner) {
+    DisposableEffect(updaterLifecycleOwner, startupWorkEnabled) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME && !appUpdateBusy) {
+            if (startupWorkEnabled && event == androidx.lifecycle.Lifecycle.Event.ON_RESUME && !appUpdateBusy) {
                 if (downloadedUpdatePath != null && (Build.VERSION.SDK_INT < 26 || context.packageManager.canRequestPackageInstalls())) {
                     startAppUpdate()
                 } else if (autoCheckUpdatesOnOpen && !autoUpdateCheckPerformed) {
@@ -979,10 +981,15 @@ private fun BotApp(
     }
 
     LaunchedEffect(externalStatus) { status = externalStatus }
-    LaunchedEffect(selectedProfileUsername) { prefs.edit().putString("last_username", selectedProfileUsername).apply() }
-    LaunchedEffect(voiceMuted) { prefs.edit().putBoolean("voice_muted", voiceMuted).apply() }
+    LaunchedEffect(startupWorkEnabled, selectedProfileUsername) {
+        if (startupWorkEnabled) prefs.edit().putString("last_username", selectedProfileUsername).apply()
+    }
+    LaunchedEffect(startupWorkEnabled, voiceMuted) {
+        if (startupWorkEnabled) prefs.edit().putBoolean("voice_muted", voiceMuted).apply()
+    }
     LaunchedEffect(externalMuted) { voiceMuted = externalMuted }
-    LaunchedEffect(readUsername, readAccountUsername, onlyUsername, ignoreEmojis, ignoreSymbols, followerOnlyChat, readFollows, readGifts, readShares, shareFollowerOnly, readJoins, joinFollowerOnly, readLikes, randomVoices, maxQueue, blockedWords, ignoredUsers, volume, speed, voiceId, speechProvider, apiVoiceId, apiRandomVoice, tikFinityChannelId, edgeVoiceId, tikTokVoiceId) {
+    LaunchedEffect(startupWorkEnabled, readUsername, readAccountUsername, onlyUsername, ignoreEmojis, ignoreSymbols, followerOnlyChat, readFollows, readGifts, readShares, shareFollowerOnly, readJoins, joinFollowerOnly, readLikes, randomVoices, maxQueue, blockedWords, ignoredUsers, volume, speed, voiceId, speechProvider, apiVoiceId, apiRandomVoice, tikFinityChannelId, edgeVoiceId, tikTokVoiceId) {
+        if (!startupWorkEnabled) return@LaunchedEffect
         prefs.edit()
             .putBoolean("follower_only_chat", followerOnlyChat)
             .putBoolean("read_follows", readFollows)
@@ -1002,7 +1009,8 @@ private fun BotApp(
             .apply()
     }
 
-    LaunchedEffect(readUsername, readAccountUsername, onlyUsername, ignoreEmojis, ignoreSymbols, maxQueue, blockedWords, ignoredUsers, volume, speed, voiceId, speechProvider, apiVoiceId, apiRandomVoice, tikFinityChannelId, edgeVoiceId, tikTokVoiceId) {
+    LaunchedEffect(startupWorkEnabled, readUsername, readAccountUsername, onlyUsername, ignoreEmojis, ignoreSymbols, maxQueue, blockedWords, ignoredUsers, volume, speed, voiceId, speechProvider, apiVoiceId, apiRandomVoice, tikFinityChannelId, edgeVoiceId, tikTokVoiceId) {
+        if (!startupWorkEnabled) return@LaunchedEffect
         prefs.edit()
             .putBoolean("read_username", readUsername)
             .putBoolean("read_account_username", readAccountUsername)
@@ -1020,7 +1028,8 @@ private fun BotApp(
             .apply()
     }
 
-    LaunchedEffect(customCommandsEnabled, customCommandsText, customCommandEntries, welcomeEnabled, welcomeTemplate, giftMinimumRepeat, giftAlertTemplate) {
+    LaunchedEffect(startupWorkEnabled, customCommandsEnabled, customCommandsText, customCommandEntries, welcomeEnabled, welcomeTemplate, giftMinimumRepeat, giftAlertTemplate) {
+        if (!startupWorkEnabled) return@LaunchedEffect
         customCommandEntries.forEach { entry ->
             prefs.edit().putString("custom_command_title_${entry.trigger}", entry.title).apply()
         }
