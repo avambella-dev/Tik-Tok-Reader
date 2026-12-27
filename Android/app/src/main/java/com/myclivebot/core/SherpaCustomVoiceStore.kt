@@ -155,7 +155,7 @@ object SherpaCustomVoiceStore {
             position(dataOffset)
             limit(dataOffset + count * 2)
         }
-        return FloatArray(count) { pcm.short / 32768f }
+        return FloatArray(count) { pcm.getShort() / 32768f }
     }
 
     private fun saveProfiles(context: Context, profiles: List<SherpaCustomVoiceProfile>) {
@@ -239,7 +239,7 @@ object SherpaCustomVoiceStore {
                                 }
                                 AudioFormat.ENCODING_PCM_FLOAT -> {
                                     val pcm = output.slice().order(ByteOrder.LITTLE_ENDIAN)
-                                    FloatArray(info.size / 4) { pcm.float.coerceIn(-1f, 1f) }
+                                    FloatArray(info.size / 4) { pcm.getFloat().coerceIn(-1f, 1f) }
                                 }
                                 AudioFormat.ENCODING_PCM_8BIT -> {
                                     val pcm = output.slice()
