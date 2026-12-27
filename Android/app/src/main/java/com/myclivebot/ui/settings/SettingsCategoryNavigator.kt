@@ -181,7 +181,7 @@ fun SettingsCategoryNavigator(
                         }
                     }
                 }
-            )
+            }
             val filteredGroups = groups.filter {
                 settingsSearchQuery.isBlank() ||
                     it.title.contains(settingsSearchQuery, true) ||
