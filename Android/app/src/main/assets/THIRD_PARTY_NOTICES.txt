@@ -1,0 +1,15 @@
+THIRD-PARTY MODEL ATTRIBUTION
+
+Pocket TTS — Spanish ONNX model
+- Original model weights: Kyutai, "Pocket TTS", https://huggingface.co/kyutai/pocket-tts
+- ONNX export: KevinAHM, https://huggingface.co/KevinAHM/pocket-tts-onnx
+- Sherpa-ONNX Spanish-compatible packaging and encoder adjustment: haex-space, https://huggingface.co/haex-space/pocket-tts-sherpa-onnx
+- Model weights and ONNX export: Creative Commons Attribution 4.0 International (CC BY 4.0).
+- License: https://creativecommons.org/licenses/by/4.0/
+
+Sherpa-ONNX runtime
+- Project: https://github.com/k2-fsa/sherpa-onnx
+- License: Apache License 2.0.
+- License text: https://www.apache.org/licenses/LICENSE-2.0
+
+The Pocket TTS model is downloaded on demand by the user. This notice is included for attribution; it does not grant rights to clone a voice without the speaker's explicit and lawful authorization.
