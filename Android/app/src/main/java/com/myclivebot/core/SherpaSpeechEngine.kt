@@ -119,6 +119,8 @@ class SherpaSpeechEngine(
     private suspend fun ensurePocketInitialized() {
         if (pocketTts != null) return
         withContext(Dispatchers.IO) {
+            runCatching { tts?.release() }
+            tts = null
             check(isPocketModelInstalled(appContext)) {
                 "Descarga el modelo Pocket TTS para usar voces personalizadas."
             }
@@ -143,6 +145,10 @@ class SherpaSpeechEngine(
     private suspend fun ensureInitialized() {
         if (tts != null) return
         withContext(Dispatchers.IO) {
+            runCatching { pocketTts?.release() }
+            pocketTts = null
+            cachedReferenceSamples = null
+            cachedReferenceProfileId = null
             check(isModelInstalled(appContext)) {
                 "Descarga el modelo Sherpa AI desde Ajustes antes de usar este proveedor."
             }
