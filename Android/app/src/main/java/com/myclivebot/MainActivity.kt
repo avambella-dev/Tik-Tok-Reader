@@ -1966,7 +1966,9 @@ private fun BotApp(
                                 showDjMusic = false
                                 profileMenuExpanded = true
                             },
-                            profileCount = recentUsernames.size
+                            onOpenVoiceControls = { showVoiceControls = true },
+                            profileCount = recentUsernames.size,
+                            voiceSettingsSummary = "${(volume * 100).toInt()}%, ${String.format(java.util.Locale.US, "%.2fx", speed)}"
                         )
                     }
                     if (selectedSettingsCategory == "display_language" && !showAppearanceSubpage) {
