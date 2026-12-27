@@ -300,7 +300,8 @@ class BotForegroundService : Service() {
                             try {
                                 testEngine.speak(testText)
                             } catch (error: Exception) {
-                                updateStatus("Error de voz API: ${error.message ?: "no se pudo generar el audio"}")
+                                val errorLabel = if (provider == SelectableSpeechEngine.PROVIDER_SHERPA) "Sherpa AI" else "voz API"
+                                updateStatus("Error de $errorLabel: ${error.message ?: "no se pudo generar el audio"}")
                             } finally {
                                 testEngine.release()
                             }
