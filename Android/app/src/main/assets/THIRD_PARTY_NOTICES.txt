@@ -3,7 +3,7 @@ THIRD-PARTY MODEL ATTRIBUTION
 Pocket TTS — Spanish ONNX model
 - Original model weights: Kyutai, "Pocket TTS", https://huggingface.co/kyutai/pocket-tts
 - ONNX export: KevinAHM, https://huggingface.co/KevinAHM/pocket-tts-onnx
-- Sherpa-ONNX Spanish-compatible packaging and encoder adjustment: haex-space, https://huggingface.co/haex-space/pocket-tts-sherpa-onnx
+- Spanish Pocket TTS ONNX export and encoder adjustment: alejandrocordon, https://huggingface.co/alejandrocordon/hushfox-pocket-tts-es (CC BY 4.0).
 - Model weights and ONNX export: Creative Commons Attribution 4.0 International (CC BY 4.0).
 - License: https://creativecommons.org/licenses/by/4.0/
 
