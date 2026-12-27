@@ -1990,7 +1990,7 @@ private fun BotApp(
                         }
                         item {
                             SettingsSectionHeading(stringResource(R.string.settings_language), stringResource(R.string.settings_language_desc))
-                            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Column(settingsCardModifier(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text(stringResource(R.string.settings_language_current), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.labelMedium)
                                 Box {
                                     OutlinedButton(
@@ -2035,7 +2035,7 @@ private fun BotApp(
                         SettingsSectionHeading(stringResource(R.string.settings_appearance), stringResource(R.string.settings_appearance_header))
                     }
                     item {
-                        Column(Modifier.fillMaxWidth()) {
+                        Column(settingsCardModifier()) {
                             Column(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                 Text(stringResource(R.string.settings_themes_available), color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
                                 AppThemePresets.all.forEach { theme ->
@@ -2080,7 +2080,7 @@ private fun BotApp(
                     if (selectedSettingsCategory == "storage") {
                         item {
                             SettingsSectionHeading(stringResource(R.string.settings_storage), stringResource(R.string.settings_storage_header))
-                            Column(Modifier.fillMaxWidth()) {
+                            Column(settingsCardModifier()) {
                                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Text(stringResource(R.string.settings_storage_explain), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
                                     OutlinedButton(
@@ -2115,7 +2115,7 @@ private fun BotApp(
                         SettingsSectionHeading(stringResource(R.string.settings_updater_title), stringResource(R.string.settings_updater_desc))
                     }
                     item {
-                        Column(Modifier.fillMaxWidth()) {
+                        Column(settingsCardModifier()) {
                             Column(Modifier.padding(vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Default.SystemUpdate, contentDescription = null, tint = LocalAppThemeColors.current.secondary)
@@ -2379,8 +2379,8 @@ private fun BotApp(
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold
                         )
-                        Column(Modifier.fillMaxWidth()) {
-                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Column(settingsCardModifier()) {
+                            Column(settingsCardModifier(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Surface(
                                     onClick = { voiceMenuExpanded = true },
                                     modifier = Modifier.fillMaxWidth(),
@@ -2547,7 +2547,7 @@ private fun BotApp(
     
                         } else if (speechProvider == "sherpa") {
                             SettingsSectionHeading("Clonador de voz", "Voces personalizadas · español · procesamiento local")
-                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Column(settingsCardModifier(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text(
                                     "Importa una muestra limpia de 3 a 20 segundos para crear tu perfil. El modelo funciona sin conexión y no requiere transcripción.",
                                     color = Color(0xFF8E8E93),
@@ -2733,7 +2733,7 @@ private fun BotApp(
                             }
                         } else {
                             SettingsSectionHeading(stringResource(R.string.voice_api_title), when (speechProvider) { "tikfinity" -> stringResource(R.string.voice_tikfinity_desc); "edge" -> stringResource(R.string.voice_edge_desc); else -> stringResource(R.string.voice_tiktok_desc) })
-                            Column(Modifier.fillMaxWidth()) {
+                            Column(settingsCardModifier()) {
                                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                     Text(stringResource(R.string.voice_select_api), color = LocalAppThemeColors.current.secondary, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
                                     OutlinedButton(
@@ -3300,6 +3300,14 @@ private fun isBackgroundActivityUnrestricted(context: Context): Boolean {
     return ignoresBatteryOptimizations && !backgroundRestricted && appOpsAllowsBackground
 }
 
+
+
+private fun settingsCardModifier(): Modifier = Modifier
+    .fillMaxWidth()
+    .clip(RoundedCornerShape(16.dp))
+    .background(Color(0xFF0F0F0F))
+    .border(1.dp, Color(0xFF222222), RoundedCornerShape(16.dp))
+    .padding(16.dp)
 
 
 @Composable
