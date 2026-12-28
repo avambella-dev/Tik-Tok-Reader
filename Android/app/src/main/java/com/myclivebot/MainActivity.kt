@@ -1744,21 +1744,88 @@ private fun BotApp(
                                                     Icon(Icons.Default.Stop, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(7.dp)); Text("Desconectar", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                                                 }
                                             } else {
-                                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                    Text(if (selectedProfileUsername.isBlank()) "Sin perfil" else if (downloading) "Preparando proveedor de voz…" else "Desliza para conectar", color = Color(0xFFBDBDBD), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.CenterHorizontally))
-                                                    Slider(
-                                                        value = connectSliderValue,
-                                                        onValueChange = { connectSliderValue = it },
-                                                        onValueChangeFinished = {
-                                                            if (connectSliderValue >= 0.9f) {
-                                                                val clean = selectedProfileUsername.trim().removePrefix("@").substringBefore("/")
-                                                                when { clean.isBlank() -> status = "Agrega y selecciona un perfil de TikTok"; !selectedProviderReady -> status = "Descarga primero la voz seleccionada"; else -> onStart(clean, buildReaderSettings()) }
+                                                val sliderEnabled = selectedProfileUsername.isNotBlank() && !downloading && !connectingNow
+                                                val sliderShimmer by orbTransition.animateFloat(
+                                                    initialValue = 0f,
+                                                    targetValue = 1f,
+                                                    animationSpec = infiniteRepeatable(tween(2600, easing = LinearEasing)),
+                                                    label = "connectSliderShimmer"
+                                                )
+                                                val density = androidx.compose.ui.platform.LocalDensity.current
+                                                BoxWithConstraints(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .height(54.dp)
+                                                        .clip(RoundedCornerShape(34.dp))
+                                                        .background(Color(0xFF0F0F0F))
+                                                        .border(1.dp, Color(0xFF2A2A2A), RoundedCornerShape(34.dp))
+                                                        .padding(3.dp)
+                                                ) {
+                                                    val thumbSize = 46.dp
+                                                    val dragRangePx = with(density) { (maxWidth - thumbSize).toPx().coerceAtLeast(1f) }
+                                                    Box(
+                                                        Modifier
+                                                            .fillMaxSize()
+                                                            .pointerInput(dragRangePx, sliderEnabled) {
+                                                                androidx.compose.foundation.gestures.detectDragGestures(
+                                                                    onDragStart = { position ->
+                                                                        if (sliderEnabled) connectSliderValue = ((position.x - with(density) { thumbSize.toPx() / 2f }) / dragRangePx).coerceIn(0f, 1f)
+                                                                    },
+                                                                    onDrag = { change, dragAmount ->
+                                                                        change.consume()
+                                                                        if (sliderEnabled) connectSliderValue = (connectSliderValue + dragAmount.x / dragRangePx).coerceIn(0f, 1f)
+                                                                    },
+                                                                    onDragEnd = {
+                                                                        if (connectSliderValue >= 0.9f && sliderEnabled) {
+                                                                            val clean = selectedProfileUsername.trim().removePrefix("@").substringBefore("/")
+                                                                            when {
+                                                                                clean.isBlank() -> status = "Agrega y selecciona un perfil de TikTok"
+                                                                                !selectedProviderReady -> status = "Descarga primero la voz seleccionada"
+                                                                                else -> onStart(clean, buildReaderSettings())
+                                                                            }
+                                                                        }
+                                                                        connectSliderValue = 0f
+                                                                    },
+                                                                    onDragCancel = { connectSliderValue = 0f }
+                                                                )
                                                             }
-                                                            connectSliderValue = 0f
-                                                        },
-                                                        enabled = selectedProfileUsername.isNotBlank() && !downloading && !connectingNow,
-                                                        colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White, inactiveTrackColor = Color(0xFF333333), disabledThumbColor = Color(0xFF666666), disabledActiveTrackColor = Color(0xFF333333), disabledInactiveTrackColor = Color(0xFF222222))
-                                                    )
+                                                    ) {
+                                                        Text(
+                                                            if (selectedProfileUsername.isBlank()) "Sin perfil" else if (downloading) "Preparando proveedor de voz…" else "Desliza para conectar",
+                                                            modifier = Modifier.fillMaxSize().padding(start = 40.dp),
+                                                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                                            fontSize = 14.sp,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            style = androidx.compose.ui.text.TextStyle(
+                                                                brush = Brush.horizontalGradient(
+                                                                    colors = listOf(Color(0xFF666666), Color.White, Color(0xFF666666)),
+                                                                    startX = sliderShimmer * 520f,
+                                                                    endX = sliderShimmer * 520f + 300f
+                                                                )
+                                                            )
+                                                        )
+                                                        Box(
+                                                            Modifier
+                                                                .offset { androidx.compose.ui.unit.IntOffset((dragRangePx * connectSliderValue).toInt(), 0) }
+                                                                .size(thumbSize)
+                                                                .clip(CircleShape)
+                                                                .background(if (sliderEnabled) Color.White else Color(0xFF777777)),
+                                                            contentAlignment = Alignment.Center
+                                                        ) {
+                                                            androidx.compose.foundation.Canvas(Modifier.size(25.dp)) {
+                                                                val stroke = 2.5.dp.toPx()
+                                                                val path = androidx.compose.ui.graphics.Path().apply {
+                                                                    moveTo(size.width * 0.22f, size.height * 0.18f)
+                                                                    lineTo(size.width * 0.58f, size.height * 0.50f)
+                                                                    lineTo(size.width * 0.22f, size.height * 0.82f)
+                                                                    moveTo(size.width * 0.52f, size.height * 0.18f)
+                                                                    lineTo(size.width * 0.88f, size.height * 0.50f)
+                                                                    lineTo(size.width * 0.52f, size.height * 0.82f)
+                                                                }
+                                                                drawPath(path, Color.Black, style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                                                            }
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }
