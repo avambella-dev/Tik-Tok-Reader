@@ -1218,7 +1218,7 @@ private fun BotApp(
                         },
                         actions = {
                             val profileAvatarScale by animateFloatAsState(
-                                targetValue = if (profileMenuExpanded) 0.94f else 1f,
+                                targetValue = if (showConnectionProfiles) 0.94f else 1f,
                                 animationSpec = tween(durationMillis = 180),
                                 label = "profileAvatarPress"
                             )
@@ -1229,7 +1229,7 @@ private fun BotApp(
                             ) {
                                 Box {
                                     Surface(
-                                        onClick = { connectionsMenuExpanded = !connectionsMenuExpanded },
+                                        onClick = { connectionsMenuExpanded = false; showConnectionPlatforms = true },
                                         modifier = Modifier.size(44.dp),
                                         shape = RoundedCornerShape(12.dp),
                                         color = Color(0xFF0F0F0F),
@@ -1312,7 +1312,7 @@ private fun BotApp(
                                 Surface(
                                     modifier = Modifier.padding(end = 2.dp).size(44.dp)
                                         .graphicsLayer { scaleX = profileAvatarScale; scaleY = profileAvatarScale }
-                                        .clickable { profileMenuExpanded = !profileMenuExpanded },
+                                        .clickable { profileMenuExpanded = false; showConnectionProfiles = true },
                                     shape = RoundedCornerShape(12.dp),
                                     color = Color(0xFF0F0F0F),
                                     border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF222222))
@@ -1951,12 +1951,14 @@ private fun BotApp(
                             onOpenHomeConnections = {
                                 showSettings = false
                                 showDjMusic = false
-                                connectionsMenuExpanded = true
+                                connectionsMenuExpanded = false
+                                showConnectionPlatforms = true
                             },
                             onOpenHomeProfiles = {
                                 showSettings = false
                                 showDjMusic = false
-                                profileMenuExpanded = true
+                                profileMenuExpanded = false
+                                showConnectionProfiles = true
                             },
                             onOpenVoiceControls = { showVoiceControls = true },
                             profileCount = recentUsernames.size,
