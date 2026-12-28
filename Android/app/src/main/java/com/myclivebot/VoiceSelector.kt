@@ -31,8 +31,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.background
-import androidx.compose.ui.draw.border
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
@@ -100,8 +98,8 @@ private data class RasgosVoz(
 private fun rasgosDeVoz(v: Voz): RasgosVoz {
     val r = AzarVoz(v.id)
     val sexo = sexoDeVoz(v)
-    val piel = r.de(listOf(0xFFFFD9B8, 0xFFF1C27D, 0xFFE0AC69, 0xFFC68642, 0xFF8D5524)).let(::Color)
-    val pelo = r.de(listOf(0xFF1F1A17, 0xFF4A2C1D, 0xFF8C5A2B, 0xFFD9A441, 0xFFB23A48, 0xFF5B4B8A)).let(::Color)
+    val piel = r.de(listOf(0xFFFFD9B8, 0xFFF1C27D, 0xFFE0AC69, 0xFFC68642, 0xFF8D5524)).map { Color(it) }
+    val pelo = r.de(listOf(0xFF1F1A17, 0xFF4A2C1D, 0xFF8C5A2B, 0xFFD9A441, 0xFFB23A48, 0xFF5B4B8A)).let { Color(it) }
     val estilo = r.de(when (sexo) {
         SexoVoz.F -> listOf("largo", "melena", "chongo")
         SexoVoz.M -> listOf("corto", "lado", "picos", "rizos")
