@@ -722,12 +722,15 @@ private fun BotApp(
     LaunchedEffect(startupWorkEnabled, recentUsernames, selectedProfileUsername) {
         if (!startupWorkEnabled) return@LaunchedEffect
         recentUsernames.forEach { recent ->
-            if (recent.equals(selectedProfileUsername, ignoreCase = true)) return@forEach
             launch {
                 recentLiveStatuses[recent] = profileLookupSemaphore.withPermit {
                     TikTokProfileLookup.fetchLiveStatus(recent)
                 }
-                if (recentAvatarUrls[recent].isNullOrBlank()) {
+                // Load the selected profile too: it was previously skipped here,
+                // so profiles restored from preferences could remain without an avatar.
+                if (recentAvatarUrls.entries.none { (name, url) ->
+                        name.equals(recent, ignoreCase = true) && url.isNotBlank()
+                    }) {
                     val avatar = profileLookupSemaphore.withPermit {
                         TikTokProfileLookup.fetchAvatarUrl(recent)
                     }
