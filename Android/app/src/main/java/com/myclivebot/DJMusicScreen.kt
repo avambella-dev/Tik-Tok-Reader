@@ -15,6 +15,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
@@ -27,6 +28,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -76,6 +82,56 @@ import java.net.URLEncoder
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.abs
+
+private val PlayerBrandRubik = FontFamily(Font(R.font.rubik_black, FontWeight.Black))
+private val PlayerBrandEasing = CubicBezierEasing(.2f, .8f, .2f, 1.2f)
+
+@Composable
+private fun TikTokReaderPlayerBrand() {
+    var elapsed by remember { mutableLongStateOf(0L) }
+    val screenWidth = LocalConfiguration.current.screenWidthDp
+    val fontSize = (screenWidth * .095f).coerceIn(30f, 40f).sp
+    val textStyle = remember(fontSize) {
+        TextStyle(
+            color = Color.White,
+            fontFamily = PlayerBrandRubik,
+            fontWeight = FontWeight.Black,
+            fontSize = fontSize,
+            letterSpacing = (-0.5).sp
+        )
+    }
+    val characters = remember {
+        "Tik Tok Reader".mapIndexed { index, character ->
+            index to if (character == ' ') "\\u00A0" else character.toString()
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        val start = withFrameMillis { it }
+        do {
+            elapsed = withFrameMillis { it } - start
+        } while (elapsed < 1700L)
+    }
+
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        characters.forEach { (index, character) ->
+            val progress = PlayerBrandEasing.transform(
+                ((elapsed - (900L + index * 30L)) / 400f).coerceIn(0f, 1f)
+            )
+            BasicText(
+                text = character,
+                style = textStyle,
+                softWrap = false,
+                modifier = Modifier.graphicsLayer {
+                    alpha = progress
+                    translationY = 28.dp.toPx() * (1f - progress)
+                    scaleX = .8f + .2f * progress
+                    scaleY = scaleX
+                }
+            )
+        }
+    }
+}
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -579,12 +635,7 @@ fun DJMusicScreen(modifier: Modifier = Modifier) {
                                 .background(Color.Black),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                text = "Reproductor oficial de YouTube",
-                                color = Color(0xFF8E8E93),
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
+                            TikTokReaderPlayerBrand()
                         }
                     }
                 }
