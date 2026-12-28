@@ -39,6 +39,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -1768,7 +1769,7 @@ private fun BotApp(
                                                         Modifier
                                                             .fillMaxSize()
                                                             .pointerInput(dragRangePx, sliderEnabled) {
-                                                                androidx.compose.foundation.gestures.detectDragGestures(
+                                                                detectDragGestures(
                                                                     onDragStart = { position ->
                                                                         if (sliderEnabled) connectSliderValue = ((position.x - with(density) { thumbSize.toPx() / 2f }) / dragRangePx).coerceIn(0f, 1f)
                                                                     },
