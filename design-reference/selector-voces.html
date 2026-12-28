@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Selector de voces con personajes</title>
+<!--
+  INSTRUCCIONES PARA EL AGENTE IA
+  - Solo interfaz: lista de voces, descarga Piper, voces aleatorias, Channel ID y probar voz usan las funciones actuales.
+  - Personajes SVG generados en el teléfono: el ID de la voz es la semilla (misma voz, mismo personaje).
+  - Sexo: campo de la API o texto del ID/nombre. Revisa "female" antes que "male". Sin dato: neutro.
+  - Las voces de abajo son de ejemplo. Clonador conserva su contenido actual.
+-->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#000;color:#fff;font-family:Inter,system-ui,sans-serif;display:flex;justify-content:center}
+button,input{font:inherit;color:inherit;background:none;border:0}
+button{cursor:pointer}
+[hidden]{display:none!important}
+.tel{width:100%;max-width:390px;min-height:100vh;display:flex;flex-direction:column;--c:#7C5CFF}
+main{flex:1;padding:12px 0 16px;overflow:hidden}
+header{display:flex;align-items:center;gap:12px;padding:0 14px}
+header button{width:44px;height:44px;border-radius:14px;border:1px solid #222;font-size:22px}
+header small{font-size:12px;color:#8e8e93} header h1{font-size:21px}
+.motores{display:flex;margin:12px 14px 0;padding:4px;border:1px solid #222;border-radius:14px;background:#0f0f0f}
+.motores button{flex:1;height:34px;border-radius:10px;font-size:11.5px;font-weight:600;color:#8e8e93}
+.motores .activo{background:#fff;color:#000}
+
+.escenario{position:relative;height:300px;isolation:isolate}
+.halo{position:absolute;inset:0;z-index:-2;background:radial-gradient(circle at 50% 52%,var(--c),transparent 62%);opacity:.45;transition:background .4s}
+.marca{position:absolute;z-index:-1;top:6px;width:100%;text-align:center;font-size:140px;font-weight:800;color:transparent;-webkit-text-stroke:1.5px #ffffff22}
+.portal{position:absolute;z-index:-1;top:42px;left:50%;width:220px;height:220px;margin-left:-110px;border-radius:50%;
+  background:conic-gradient(transparent,var(--c),#fff,transparent 40%,transparent 60%,var(--c),transparent);
+  -webkit-mask:radial-gradient(closest-side,transparent 94%,#000 95%);mask:radial-gradient(closest-side,transparent 94%,#000 95%);animation:girar 5s linear infinite}
+.pedestal{position:absolute;z-index:-1;bottom:-78px;left:50%;width:200px;height:200px;margin-left:-100px;border-radius:50%;transform:scaleY(.2);background:#000a;border:4px solid var(--c)}
+.pedestal::after{content:"";position:absolute;inset:18px;border-radius:50%;border:5px dashed #fff8;animation:girar 9s linear infinite}
+.carrusel{position:relative;display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;padding:0 calc(50% - 90px);scrollbar-width:none}
+.carrusel::-webkit-scrollbar{display:none}
+.personaje{flex:none;width:180px;height:100%;scroll-snap-align:center;display:flex;align-items:flex-end;padding-bottom:20px;transform-origin:50% 90%}
+.personaje svg{width:180px;height:222px;overflow:visible;animation:llegar .5s cubic-bezier(.2,.8,.2,1.4) backwards}
+.brazo{opacity:0;transform-origin:158px 204px;transition:opacity .2s}
+.centro .brazo{opacity:1;animation:saludar .35s ease-in-out 6 alternate}
+.centro .ojos{transform-box:fill-box;transform-origin:center;animation:parpadear 3.5s infinite}
+.centro .torso{animation:respirar 2.8s ease-in-out infinite}
+.abierta{opacity:0;transform-box:fill-box;transform-origin:center}
+.hablando .centro .sonrisa{opacity:0}
+.hablando .centro .abierta{opacity:1;animation:boca .16s ease-in-out infinite alternate}
+.hablando .centro .cabeza{transform-origin:100px 150px;animation:asentir .45s ease-in-out infinite alternate}
+.centro.brinco svg{animation:brinco .6s}
+.globo{position:absolute;top:2px;left:50%;transform:translateX(-50%);width:max-content;max-width:88%;background:#fff;color:#000;font-size:13px;font-weight:600;padding:9px 14px;border-radius:18px;animation:llegar .25s}
+.globo::after{content:"";position:absolute;left:50%;bottom:-6px;margin-left:-6px;border:6px solid transparent;border-bottom:0;border-top-color:#fff}
+
+.ficha{text-align:center;min-height:82px;padding:2px 14px}
+.ficha h2{font-size:30px;font-weight:800;letter-spacing:-1px}
+.ficha.cambia>*{animation:subir .35s ease-out backwards}
+.etiquetas{display:flex;justify-content:center;gap:8px;margin-top:5px}
+.etiquetas span{font-size:12px;font-weight:600;padding:5px 12px;border-radius:20px;border:1px solid #333}
+.etiquetas span:first-child{background:var(--c);border-color:var(--c);color:#000}
+#posicion{text-align:center;font-size:11px;color:#8e8e93;margin-top:8px}
+.ecualizador{display:flex;justify-content:center;align-items:center;gap:4px;height:26px}
+.ecualizador i{width:4px;height:4px;border-radius:2px;background:#333}
+.hablando .ecualizador i{background:var(--c);animation:eq .35s ease-in-out infinite alternate}
+.acciones{display:flex;gap:10px;padding:4px 14px 0}
+.acciones button{flex:1;height:52px;border-radius:26px;border:1px solid #333;font-weight:800;font-size:14px}
+#usar{background:#fff;color:#000;border-color:#fff}
+#usar.enuso{background:#000;color:#fff;border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.chispa{position:fixed;width:8px;height:8px;border-radius:2px;pointer-events:none}
+.extra{margin:12px 14px 0;padding:14px;border:1px solid #222;border-radius:18px;background:#0f0f0f;display:grid;gap:12px;font-size:14px}
+.extra label{display:flex;justify-content:space-between;align-items:center}
+.extra input[type=checkbox]{width:22px;height:22px;accent-color:#fff}
+.extra input[type=text]{width:110px;padding:8px 12px;border:1px solid #333;border-radius:10px;text-align:right}
+.vacio{padding:90px 30px;text-align:center;color:#8e8e93;font-size:14px}
+nav{position:sticky;bottom:0;background:#000;display:flex;border-top:1px solid #222;padding:10px 8px 14px;text-align:center;font-size:12px;font-weight:600;color:#8e8e93}
+nav span{flex:1;padding:6px 0;border-radius:20px} nav .activo{background:#fff;color:#000}
+
+@keyframes girar{to{rotate:360deg}}
+@keyframes llegar{from{opacity:0;translate:0 40px}}
+@keyframes subir{from{opacity:0;transform:translateY(12px)}}
+@keyframes saludar{to{transform:rotate(18deg)}}
+@keyframes parpadear{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+@keyframes respirar{50%{transform:translateY(-3px)}}
+@keyframes boca{from{transform:scaleY(.25)}}
+@keyframes asentir{from{transform:rotate(-4deg)}to{transform:rotate(4deg) translateY(-3px)}}
+@keyframes brinco{30%{transform:translateY(-30px) scale(1.06)}60%{transform:scale(1.05,.95)}}
+@keyframes eq{to{height:24px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="tel" id="tel">
+<main>
+  <header><button aria-label="Volver">←</button><div><small>Ajustes</small><h1>Proveedor de voz</h1></div></header>
+  <div class="motores" id="motores"></div>
+  <div id="selector">
+    <div class="escenario" id="escenario">
+      <div class="halo"></div><div class="marca" id="marca"></div><div class="portal"></div><div class="pedestal"></div>
+      <div class="carrusel" id="carrusel"></div>
+    </div>
+    <div class="ficha" id="ficha">
+      <h2 id="nombre"></h2>
+      <div class="etiquetas"><span id="idioma"></span><span id="genero"></span></div>
+    </div>
+    <p id="posicion"></p>
+    <div class="ecualizador" id="eq"></div>
+    <div class="acciones"><button id="escuchar">▶ Escuchar</button><button id="usar"></button></div>
+    <div class="extra" id="extra" hidden>
+      <label>Usar voces aleatorias <input type="checkbox"></label>
+      <label>Channel ID <input type="text" value="0" inputmode="numeric"></label>
+    </div>
+  </div>
+  <p class="vacio" id="vacio" hidden>Aquí va tu pantalla de Clonador, sin cambios.</p>
+</main>
+<nav><span>Inicio</span><span>Música</span><span>Sonidos</span><span class="activo">Ajustes</span></nav>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const v = (id, nombre, lang, sexo = '', instalada = true) => ({id, nombre, lang, sexo, instalada});
+const MOTORES = {
+  Piper: [v('es_MX-claude-high','Claude','es-MX','',false), v('es_ES-davefx-medium','Dave','es-ES','male'), v('es_AR-daniela-high','Daniela','es-AR','female',false)],
+  TikFinity: [v('es_mx_female_1','Sofía','es-MX'), v('es_mx_male_1','Mateo','es-MX'), v('en_us_female_1','Emma','en-US')],
+  Edge: [v('es-MX-DaliaNeural','Dalia','es-MX','Female'), v('es-MX-JorgeNeural','Jorge','es-MX','Male'), v('es-ES-ElviraNeural','Elvira','es-ES','Female'),
+         v('es-ES-AlvaroNeural','Álvaro','es-ES','Male'), v('es-AR-ElenaNeural','Elena','es-AR','Female'), v('es-CO-GonzaloNeural','Gonzalo','es-CO','Male')],
+  TikTok: [v('kr_004','Korean - Male 2','ko-KR'), v('kr_003','Korean - Female','ko-KR'), v('es_mx_002','Spanish MX - Male','es-MX'), v('br_001','Portuguese - Female','pt-BR')],
+  Clonador: []
+};
+const IDIOMAS = {'es-MX':'Español (México)','es-ES':'Español (España)','es-AR':'Español (Argentina)','es-CO':'Español (Colombia)','en-US':'Inglés (EE. UU.)','ko-KR':'Coreano','pt-BR':'Portugués (Brasil)'};
+const ACENTOS = ['#8B6CFF','#FF5C8A','#00D1B2','#FFB020','#3EA6FF','#FF6B4A','#9BE15D'];
+const elegida = {Edge: 'es-MX-DaliaNeural', TikTok: 'kr_004'};
+let motor = 'Edge', indice = -1, fin;
+
+function sexo(voz) {
+  const s = `${voz.sexo} ${voz.id} ${voz.nombre}`.toLowerCase();
+  return /female|femenin|mujer/.test(s) ? 'f' : /male|masculin|hombre/.test(s) ? 'm' : 'n';
+}
+/* Azar con semilla: cada voz conserva su personaje */
+function azar(texto) {
+  let h = 2166136261;
+  for (const c of texto) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return lista => { h = Math.imul(h ^ (h >>> 13), 1274126177); return lista[(h >>> 0) % lista.length]; };
+}
+const acento = voz => azar(voz.id + 'color')(ACENTOS);
+
+function personaje(voz) {
+  const r = azar(voz.id), g = sexo(voz), c = acento(voz);
+  const piel = r(['#FFD9B8','#F1C27D','#E0AC69','#C68642','#8D5524']);
+  const pelo = r(['#1F1A17','#4A2C1D','#8C5A2B','#D9A441','#B23A48','#5B4B8A']);
+  const estilo = r(g === 'f' ? ['largo','melena','chongo'] : g === 'm' ? ['corto','lado','picos','rizos'] : ['melena','lado','rizos','corto']);
+  const rizo = [58,74,92,110,128,142].map((x, i) => `<circle cx="${x}" cy="${[66,52,45,46,53,68][i]}" r="17"/>`).join('');
+  const atras = {largo: '<path d="M50 92C42 18 158 18 150 92L160 182Q130 196 100 180Q70 196 40 182Z"/>',
+                 melena: '<path d="M48 95C40 20 160 20 152 95L154 140Q140 152 124 140H76Q60 152 46 140Z"/>',
+                 chongo: '<circle cx="100" cy="34" r="23"/>'}[estilo] || '';
+  const frente = {corto: '<path d="M54 86C50 32 150 32 146 86C128 60 72 60 54 86Z"/>',
+                  picos: '<path d="M54 88L56 48L72 60L82 28L97 50L114 26L122 52L146 38L140 66L148 90Q118 56 54 88Z"/>',
+                  rizos: rizo}[estilo] || '<path d="M54 94C46 28 154 28 146 94C136 68 120 62 108 52C96 74 76 80 54 94Z"/>';
+  const audifonos = r([1,0,0]) ? '<path d="M52 98C44 18 156 18 148 98" fill="none" stroke="#fff" stroke-width="8"/><rect x="42" y="84" width="17" height="32" rx="8" fill="#fff"/><rect x="141" y="84" width="17" height="32" rx="8" fill="#fff"/>' : '';
+  const lentes = r([1,0,0]) ? '<g fill="none" stroke="#111" stroke-width="3"><circle cx="81" cy="99" r="14"/><circle cx="119" cy="99" r="14"/><path d="M95 99h10"/></g>' : '';
+  const barba = g === 'm' && r([1,0,0]) ? `<path d="M60 108Q62 152 100 152T140 108Q126 134 100 112Q74 134 60 108Z" fill="${pelo}"/>` : '';
+  const pestanas = g === 'f' ? '<path d="M73 93l-6-5M127 93l6-5" stroke="#222" stroke-width="3" stroke-linecap="round"/>' : '';
+  return `<svg viewBox="0 0 200 240" role="img" aria-label="Personaje de ${voz.nombre}">
+  <g class="torso"><g class="cabeza" fill="${pelo}">${atras}</g>
+    <path d="M28 240C30 178 60 156 100 156S170 178 172 240Z" fill="${c}"/>
+    <rect x="86" y="132" width="28" height="36" rx="12" fill="${piel}"/>
+    <path d="M80 160q20 24 40 0" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".7"/>
+    <g class="brazo"><path d="M156 206Q192 186 184 146" fill="none" stroke="${c}" stroke-width="24" stroke-linecap="round"/><circle cx="184" cy="136" r="14" fill="${piel}"/></g>
+    <g class="cabeza">
+      <circle cx="55" cy="102" r="10" fill="${piel}"/><circle cx="145" cy="102" r="10" fill="${piel}"/>
+      <ellipse cx="100" cy="98" rx="46" ry="50" fill="${piel}"/>
+      <g class="ojos"><ellipse cx="81" cy="99" rx="6" ry="8" fill="#222"/><ellipse cx="119" cy="99" rx="6" ry="8" fill="#222"/><circle cx="83" cy="96" r="2.5" fill="#fff"/><circle cx="121" cy="96" r="2.5" fill="#fff"/></g>
+      ${pestanas}
+      <path d="M72 83q9-6 18-1M110 82q9-5 18 1" fill="none" stroke="${pelo}" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="68" cy="116" r="8" fill="#ff5c7a" opacity=".3"/><circle cx="132" cy="116" r="8" fill="#ff5c7a" opacity=".3"/>
+      ${barba}
+      <path class="sonrisa" d="M86 122q14 14 28 0" fill="none" stroke="#3a1414" stroke-width="4" stroke-linecap="round"/>
+      <g class="abierta"><ellipse cx="100" cy="126" rx="12" ry="11" fill="#3a1414"/><ellipse cx="100" cy="132" rx="7" ry="3.500" fill="#ff6b81"/></g>
+      ${lentes}<g fill="${pelo}">${frente}</g>${audifonos}
+    </g>
+  </g></svg>`;
+}
+
+function callar() {
+  clearTimeout(fin); window.speechSynthesis?.cancel();
+  $('selector').classList.remove('hablando'); document.querySelector('.globo')?.remove();
+}
+function mostrar(i) {
+  const voces = MOTORES[motor], voz = voces[i];
+  if (!voz) return;
+  callar(); indice = i;
+  [...$('carrusel').children].forEach((p, n) => p.classList.toggle('centro', n === i));
+  $('tel').style.setProperty('--c', acento(voz));
+  $('nombre').textContent = voz.nombre;
+  $('idioma').textContent = IDIOMAS[voz.lang] || voz.lang;
+  $('genero').textContent = {f: 'Femenina', m: 'Masculina', n: 'Neutra'}[sexo(voz)];
+  $('posicion').textContent = `${i + 1} de ${voces.length}, desliza para ver más`;
+  $('marca').textContent = voz.lang.split('-')[1];
+  boton();
+  $('ficha').classList.remove('cambia'); void $('ficha').offsetWidth; $('ficha').classList.add('cambia');
+}
+function boton() {
+  const voz = MOTORES[motor][indice], enUso = elegida[motor] === voz.id;
+  $('usar').textContent = !voz.instalada ? '⬇ Descargar' : enUso ? '✓ En uso' : 'Usar esta voz';
+  $('usar').classList.toggle('enuso', enUso && voz.instalada);
+}
+/* 3D: el del centro a color, los demás atrás y en gris */
+function mover() {
+  const c = $('carrusel'), medio = c.scrollLeft + c.clientWidth / 2;
+  let cerca = 0, menor = Infinity;
+  [...c.children].forEach((p, i) => {
+    const x = (p.offsetLeft + 90 - medio) / 180, d = Math.min(Math.abs(x), 1.3);
+    if (Math.abs(x) < menor) { menor = Math.abs(x); cerca = i; }
+    p.style.transform = `perspective(600px) rotateY(${Math.max(-1, Math.min(1, x)) * -35}deg) scale(${1 - d * .3})`;
+    p.style.filter = `grayscale(${Math.min(d, 1)}) brightness(${1 - d * .4})`;
+  });
+  if (cerca !== indice) { mostrar(cerca); navigator.vibrate?.(8); }
+}
+const irA = (p, suave) => $('carrusel').scrollTo({left: p.offsetLeft + 90 - $('carrusel').clientWidth / 2, behavior: suave ? 'smooth' : 'auto'});
+
+function cargar(nombre) {
+  callar(); motor = nombre; indice = -1;
+  const voces = MOTORES[motor];
+  [...$('motores').children].forEach(b => b.classList.toggle('activo', b.textContent === motor));
+  $('selector').hidden = !voces.length; $('vacio').hidden = !!voces.length;
+  $('extra').hidden = motor !== 'TikFinity';
+  $('carrusel').replaceChildren(...voces.map((voz, i) => {
+    const p = document.createElement('div');
+    p.className = 'personaje'; p.innerHTML = personaje(voz);
+    p.firstElementChild.style.animationDelay = `${i * 70}ms`;
+    p.onclick = () => irA(p, true);
+    return p;
+  }));
+  if (!voces.length) return;
+  irA($('carrusel').children[Math.max(0, voces.findIndex(x => x.id === elegida[motor]))]);
+  mover();
+}
+
+/* Voz del navegador si existe; si no, "balbuceo" sintetizado */
+function sonar(texto, voz) {
+  if (window.speechSynthesis) {
+    const frase = new SpeechSynthesisUtterance(texto); frase.lang = voz.lang; speechSynthesis.speak(frase); return;
+  }
+  const Audio = window.AudioContext || window.webkitAudioContext;
+  if (!Audio) return;
+  const ctx = sonar.ctx || (sonar.ctx = new Audio()), base = {f: 520, m: 260, n: 390}[sexo(voz)];
+  ctx.resume();
+  [...texto].forEach((letra, i) => {
+    if (!/\p{L}/u.test(letra) || i % 2) return;
+    const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + i * .055;
+    o.type = 'triangle'; o.frequency.value = base + (letra.charCodeAt(0) % 9) * 22;
+    g.gain.setValueAtTime(.12, t); g.gain.exponentialRampToValueAtTime(.001, t + .09);
+    o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + .1);
+  });
+}
+function chispas(el) {
+  const r = el.getBoundingClientRect();
+  for (let i = 0; i < 26; i++) {
+    const s = document.createElement('i'), a = i / 26 * 6.28, d = 60 + Math.random() * 70;
+    s.className = 'chispa'; s.style.cssText = `left:${r.left + r.width / 2}px;top:${r.top + r.height / 2}px;background:${i % 3 ? ACENTOS[i % 7] : '#fff'}`;
+    document.body.append(s);
+    s.animate([{transform: 'none', opacity: 1}, {transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d}px) rotate(300deg)`, opacity: 0}], {duration: 750, easing: 'cubic-bezier(.1,.8,.3,1)'}).onfinish = () => s.remove();
+  }
+}
+
+Object.keys(MOTORES).forEach(n => {
+  const b = document.createElement('button'); b.textContent = n; b.onclick = () => cargar(n); $('motores').append(b);
+});
+for (let i = 0; i < 19; i++) {
+  const barra = document.createElement('i'); barra.style.animationDelay = `${(i % 6) * -.11}s`; $('eq').append(barra);
+}
+$('carrusel').addEventListener('scroll', () => requestAnimationFrame(mover));
+$('escuchar').onclick = () => {
+  const voz = MOTORES[motor][indice], texto = `¡Hola! Soy ${voz.nombre}, yo leeré tu chat.`;
+  callar();
+  const globo = document.createElement('div'); globo.className = 'globo'; globo.textContent = texto;
+  $('escenario').append(globo); $('selector').classList.add('hablando');
+  sonar(texto, voz);
+  fin = setTimeout(callar, 2800);
+};
+$('usar').onclick = () => {
+  const voz = MOTORES[motor][indice], b = $('usar');
+  if (!voz.instalada) { // demo de descarga
+    b.disabled = true; let n = 0;
+    const paso = setInterval(() => {
+      n += 5;
+      if (MOTORES[motor][indice] === voz) { b.textContent = `${n}%`; b.style.background = `linear-gradient(90deg,#fff ${n}%,#555 ${n}%)`; }
+      if (n >= 100) { clearInterval(paso); voz.instalada = true; b.disabled = false; b.style.background = ''; boton(); }
+    }, 70);
+    return;
+  }
+  elegida[motor] = voz.id; boton(); chispas(b);
+  const p = $('carrusel').children[indice];
+  p.classList.remove('brinco'); void p.offsetWidth; p.classList.add('brinco');
+};
+cargar(motor);
+</script>
+</body>
+</html>
