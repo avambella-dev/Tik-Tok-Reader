@@ -645,7 +645,16 @@ private fun BotApp(
 
     var username by remember { mutableStateOf("") }
     var recentUsernames by remember {
-        mutableStateOf((prefs.getString("recent_usernames_order", null)?.split("|")?.filter { it.isNotBlank() } ?: prefs.getStringSet("recent_usernames", mutableSetOf<String>()).orEmpty().toList()).take(8))
+        val storedProfiles = prefs.getString("recent_usernames_order", null)?.split("|")?.filter { it.isNotBlank() }
+            ?: prefs.getStringSet("recent_usernames", mutableSetOf<String>()).orEmpty().toList()
+        val limitedProfiles = storedProfiles.distinctBy { it.lowercase() }.take(3)
+        if (storedProfiles.size != limitedProfiles.size) {
+            prefs.edit()
+                .putStringSet("recent_usernames", limitedProfiles.toSet())
+                .putString("recent_usernames_order", limitedProfiles.joinToString("|"))
+                .apply()
+        }
+        mutableStateOf(limitedProfiles)
     }
     var recentAvatarUrls by remember {
         mutableStateOf(
@@ -732,7 +741,7 @@ private fun BotApp(
     }
     fun saveRecentProfile(cleanUsername: String, avatarUrl: String? = profileAvatarUrl) {
         val exists = recentUsernames.any { it.equals(cleanUsername, true) }
-        recentUsernames = if (exists) recentUsernames else (recentUsernames + cleanUsername).take(8)
+        recentUsernames = if (exists) recentUsernames else (recentUsernames + cleanUsername).take(3)
         if (!avatarUrl.isNullOrBlank()) recentAvatarUrls = recentAvatarUrls + (cleanUsername to avatarUrl)
         selectedProfileUsername = cleanUsername
         username = ""
@@ -885,6 +894,7 @@ private fun BotApp(
     var showConnectionProfiles by remember { mutableStateOf(false) }
     var showProfileSearchSheet by remember { mutableStateOf(false) }
     val voiceSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val profilesSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showPanelHistory by remember { mutableStateOf(false) }
     var selectedHomeActivityTab by remember { mutableStateOf("Chat") }
     var selectedSettingsCategory by remember { mutableStateOf<String?>(null) }
@@ -1345,7 +1355,7 @@ private fun BotApp(
                                             Text(stringResource(R.string.home_switch_account), color = appTheme.muted, style = MaterialTheme.typography.labelSmall)
                                         }
                                         Surface(shape = RoundedCornerShape(20.dp), color = appTheme.primary.copy(alpha = .16f), border = androidx.compose.foundation.BorderStroke(1.dp, appTheme.primary.copy(alpha = .30f))) {
-                                            Text("${recentUsernames.size}/8", modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp), color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                            Text("${recentUsernames.size}/3", modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp), color = appTheme.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                         }
                                     }
                                     HorizontalDivider(Modifier.padding(horizontal = 12.dp), color = Color.White.copy(alpha = .10f))
@@ -1429,6 +1439,7 @@ private fun BotApp(
                     if (showConnectionProfiles) {
                         ModalBottomSheet(
                             onDismissRequest = { showConnectionProfiles = false },
+                            sheetState = profilesSheetState,
                             containerColor = Color(0xFF0F0F0F), contentColor = Color.White,
                             scrimColor = Color.Black.copy(alpha = 0.72f),
                             shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
@@ -1440,7 +1451,7 @@ private fun BotApp(
                                         Text("Tus perfiles", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                                         Text("Cambia de cuenta al instante", color = Color(0xFF8E8E93), fontSize = 13.sp)
                                     }
-                                    Text(recentUsernames.size.toString() + "/8", color = Color(0xFF8E8E93), fontSize = 12.sp)
+                                    Text(recentUsernames.size.toString() + "/3", color = Color(0xFF8E8E93), fontSize = 12.sp)
                                 }
                                 recentUsernames.forEach { profileName ->
                                     val selected = profileName.equals(selectedProfileUsername, true)
@@ -1459,7 +1470,7 @@ private fun BotApp(
                                         }
                                     }
                                 }
-                                if (recentUsernames.size < 8) {
+                                if (recentUsernames.size < 3) {
                                     OutlinedButton(onClick = { showConnectionProfiles = false; username = ""; showProfileSearchSheet = true }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(26.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color.White)) {
                                         Icon(Icons.Default.Add, null, tint = Color.White); Spacer(Modifier.width(8.dp)); Text("Agregar perfil", color = Color.White, fontWeight = FontWeight.Bold)
                                     }
@@ -1491,7 +1502,7 @@ private fun BotApp(
                                                 Text("@" + normalizedProfileUsername, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                                 Text(when { profileLookupBusy -> "Buscando perfil…"; profileIsLive == true -> "EN LIVE AHORA"; profileIsLive == false -> "FUERA DE LIVE"; else -> "Perfil listo para agregar" }, color = Color(0xFF8E8E93), fontSize = 11.sp)
                                             }
-                                            Button(onClick = { saveRecentProfile(normalizedProfileUsername, profileAvatarUrl); showProfileSearchSheet = false }, enabled = !profileLookupBusy && !recentUsernames.any { it.equals(normalizedProfileUsername, true) } && recentUsernames.size < 8, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black, disabledContainerColor = Color(0xFF1C1C1C), disabledContentColor = Color(0xFF8E8E93)), contentPadding = PaddingValues(horizontal = 11.dp), modifier = Modifier.height(40.dp), shape = RoundedCornerShape(11.dp)) { Text("Agregar", fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
+                                            Button(onClick = { saveRecentProfile(normalizedProfileUsername, profileAvatarUrl); showProfileSearchSheet = false }, enabled = !profileLookupBusy && !recentUsernames.any { it.equals(normalizedProfileUsername, true) } && recentUsernames.size < 3, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black, disabledContainerColor = Color(0xFF1C1C1C), disabledContentColor = Color(0xFF8E8E93)), contentPadding = PaddingValues(horizontal = 11.dp), modifier = Modifier.height(40.dp), shape = RoundedCornerShape(11.dp)) { Text("Agregar", fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
                                         }
                                     }
                                     if (recentUsernames.any { it.equals(normalizedProfileUsername, true) }) Text("Este perfil ya está guardado.", color = Color(0xFF8E8E93), fontSize = 12.sp)
@@ -1707,9 +1718,10 @@ private fun BotApp(
                                             }
                                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                                                 Text("Perfiles", color = Color(0xFF8E8E93), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                                                Text(recentUsernames.size.toString() + "/8", color = Color(0xFF8E8E93), fontSize = 11.sp)
+                                                Text(recentUsernames.size.toString() + "/3", color = Color(0xFF8E8E93), fontSize = 11.sp)
                                             }
-                                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
                                                 recentUsernames.forEach { profileName ->
                                                     val isSelected = profileName.equals(selectedProfileUsername, true)
                                                     Surface(
@@ -1725,6 +1737,7 @@ private fun BotApp(
                                                             else Text(profileName.firstOrNull()?.uppercase() ?: "?", color = if (isSelected) Color.Black else Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                                         }
                                                     }
+                                                }
                                                 }
                                                 Surface(onClick = { showConnectionProfiles = true }, modifier = Modifier.size(42.dp), shape = CircleShape, color = Color(0xFF0F0F0F), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF555555))) {
                                                     Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Add, contentDescription = "Agregar perfiles", tint = Color.White, modifier = Modifier.size(22.dp)) }
@@ -1792,20 +1805,25 @@ private fun BotApp(
                                                                 )
                                                             }
                                                     ) {
-                                                        Text(
-                                                            if (selectedProfileUsername.isBlank()) "Sin perfil" else if (downloading) "Preparando proveedor de voz…" else "Desliza para conectar",
+                                                        Box(
                                                             modifier = Modifier.fillMaxSize().padding(start = 40.dp),
-                                                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                                            fontSize = 14.sp,
-                                                            fontWeight = FontWeight.SemiBold,
-                                                            style = androidx.compose.ui.text.TextStyle(
-                                                                brush = Brush.horizontalGradient(
-                                                                    colors = listOf(Color(0xFF666666), Color.White, Color(0xFF666666)),
-                                                                    startX = sliderShimmer * 520f,
-                                                                    endX = sliderShimmer * 520f + 300f
+                                                            contentAlignment = Alignment.Center
+                                                        ) {
+                                                            Text(
+                                                                if (selectedProfileUsername.isBlank()) "Sin perfil" else if (downloading) "Preparando proveedor de voz…" else "Desliza para conectar",
+                                                                modifier = Modifier.fillMaxWidth(),
+                                                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                                                fontSize = 14.sp,
+                                                                fontWeight = FontWeight.SemiBold,
+                                                                style = androidx.compose.ui.text.TextStyle(
+                                                                    brush = Brush.horizontalGradient(
+                                                                        colors = listOf(Color(0xFF666666), Color.White, Color(0xFF666666)),
+                                                                        startX = sliderShimmer * 520f,
+                                                                        endX = sliderShimmer * 520f + 300f
+                                                                    )
                                                                 )
                                                             )
-                                                        )
+                                                        }
                                                         Box(
                                                             Modifier
                                                                 .offset { androidx.compose.ui.unit.IntOffset((dragRangePx * connectSliderValue).toInt(), 0) }
