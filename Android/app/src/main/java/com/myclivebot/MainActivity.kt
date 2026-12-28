@@ -2694,7 +2694,9 @@ private fun BotApp(
                                     item.first.startsWith("br_") || item.first.startsWith("bp_") -> "pt-BR"
                                     else -> item.third.substringBefore(" ·").ifBlank { "und" }
                                 }
-                                val gender = when {
+                                val gender = if (speechProvider == "edge") {
+                                    EdgeTtsVoiceCatalog.find(item.first).gender
+                                } else when {
                                     item.third.contains("femenina", true) || item.first.contains("female", true) -> "female"
                                     item.third.contains("masculina", true) || item.first.contains("male", true) -> "male"
                                     else -> ""
