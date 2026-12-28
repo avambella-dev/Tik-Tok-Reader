@@ -885,8 +885,8 @@ private fun BotApp(
         else -> true
     }
     var downloading by remember { mutableStateOf(false) }
-    LaunchedEffect(startupWorkEnabled, selectedSettingsCategory, speechProvider) {
-        if (!startupWorkEnabled || selectedSettingsCategory != "voice_provider" || speechProvider != "piper") return@LaunchedEffect
+    LaunchedEffect(startupWorkEnabled, speechProvider) {
+        if (!startupWorkEnabled || speechProvider != "piper") return@LaunchedEffect
         voiceInstallStatuses = withContext(Dispatchers.IO) {
             PiperVoiceCatalog.voices.associate { voice -> voice.id to PiperSpeechEngine.isVoiceInstalled(context, voice.id) }
         }
