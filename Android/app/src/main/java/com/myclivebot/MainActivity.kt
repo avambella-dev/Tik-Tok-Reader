@@ -1435,14 +1435,7 @@ private fun BotApp(
                             shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
                             dragHandle = { Box(Modifier.padding(top = 12.dp, bottom = 10.dp).size(38.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFF444444))) }
                         ) {
-                            Column(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .height((LocalConfiguration.current.screenHeightDp * 0.70f).dp)
-                                    .padding(horizontal = 20.dp)
-                                    .padding(bottom = 28.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
+                            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text("Tus perfiles", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -1450,25 +1443,20 @@ private fun BotApp(
                                     }
                                     Text(recentUsernames.size.toString() + "/8", color = Color(0xFF8E8E93), fontSize = 12.sp)
                                 }
-                                LazyColumn(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(0.dp)
-                                ) {
-                                    items(recentUsernames, key = { it }) { profileName ->
-                                        val selected = profileName.equals(selectedProfileUsername, true)
-                                        Surface(onClick = { if (!connected) { selectedProfileUsername = profileName; username = ""; showConnectionProfiles = false } }, modifier = Modifier.fillMaxWidth().height(62.dp), shape = RoundedCornerShape(15.dp), color = if (selected) Color(0xFF161616) else Color.Transparent, border = androidx.compose.foundation.BorderStroke(if (selected) 1.dp else 0.dp, if (selected) Color.White else Color.Transparent)) {
-                                            Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                                Box(Modifier.size(42.dp).clip(CircleShape).background(Color(0xFF1C1C1C)), contentAlignment = Alignment.Center) {
-                                                    val avatar = recentAvatarUrls[profileName]
-                                                    if (!avatar.isNullOrBlank()) AsyncImage(model = tikTokAvatarImageRequest(context, avatar), contentDescription = null, modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                                                    else Text(profileName.firstOrNull()?.uppercase() ?: "?", color = Color.White, fontWeight = FontWeight.Bold)
-                                                }
-                                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                    Text("@" + profileName, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                                                    Text(if (selected) "En uso" else if (recentLiveStatuses[profileName] == true) "Transmitiendo en LIVE" else "Toca para cambiar", color = Color(0xFF8E8E93), fontSize = 12.sp)
-                                                }
-                                                if (selected) Icon(Icons.Default.Check, null, tint = Color.White)
+                                recentUsernames.forEach { profileName ->
+                                    val selected = profileName.equals(selectedProfileUsername, true)
+                                    Surface(onClick = { if (!connected) { selectedProfileUsername = profileName; username = ""; showConnectionProfiles = false } }, modifier = Modifier.fillMaxWidth().height(62.dp), shape = RoundedCornerShape(15.dp), color = if (selected) Color(0xFF161616) else Color.Transparent, border = androidx.compose.foundation.BorderStroke(if (selected) 1.dp else 0.dp, if (selected) Color.White else Color.Transparent)) {
+                                        Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            Box(Modifier.size(42.dp).clip(CircleShape).background(Color(0xFF1C1C1C)), contentAlignment = Alignment.Center) {
+                                                val avatar = recentAvatarUrls[profileName]
+                                                if (!avatar.isNullOrBlank()) AsyncImage(model = tikTokAvatarImageRequest(context, avatar), contentDescription = null, modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                                else Text(profileName.firstOrNull()?.uppercase() ?: "?", color = Color.White, fontWeight = FontWeight.Bold)
                                             }
+                                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                Text("@" + profileName, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                                Text(if (selected) "En uso" else if (recentLiveStatuses[profileName] == true) "Transmitiendo en LIVE" else "Toca para cambiar", color = Color(0xFF8E8E93), fontSize = 12.sp)
+                                            }
+                                            if (selected) Icon(Icons.Default.Check, null, tint = Color.White)
                                         }
                                     }
                                 }
