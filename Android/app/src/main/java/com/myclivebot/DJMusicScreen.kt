@@ -102,7 +102,7 @@ private fun TikTokReaderPlayerBrand() {
     }
     val characters = remember {
         "Tik Tok Reader".mapIndexed { index, character ->
-            index to if (character == ' ') "\\u00A0" else character.toString()
+            index to if (character == ' ') "\u00A0" else character.toString()
         }
     }
 
