@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tik Tok Reader: conexión LIVE</title>
+<!--
+  INSTRUCCIONES PARA EL AGENTE IA
+  - Solo interfaz. Conecta: agregar/elegir perfil, iniciar y detener, con las funciones actuales.
+  - Pantalla solo con Conexión. Plataformas y Perfiles son hojas inferiores deslizables.
+  - Al cambiar o agregar perfil, respeta el comportamiento actual de la app.
+  - Todo va en la tarjeta "Conexión" de Inicio. Usa los logos de plataformas que ya tiene la app.
+  - El menú de plataformas es una hoja inferior, sin recuadro detrás de las esquinas.
+  - Sin perfil: deslizador deshabilitado y texto "Sin perfil".
+  - Estados: listo, conectando, vivo (añade también error y sin perfil).
+  - Las barras reaccionan al audio de la voz si la app lo expone; si no, usa esta animación.
+  - Nombres, contadores y tiempos son de demostración. Máximo 8 perfiles.
+-->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#000;color:#fff;font-family:Inter,system-ui,sans-serif;display:flex;justify-content:center}
+button,input{font:inherit;color:inherit;background:none;border:0}
+h3{align-self:flex-start;font-size:13px;font-weight:600;color:#8e8e93;margin:18px 4px 8px}
+.tarjeta{width:100%;display:flex;flex-direction:column;align-items:center;padding:14px;border-radius:24px;background:#0b0b0b;border:1px solid #222;transition:border-color .4s}
+.vivo .tarjeta{border-color:#fff}
+.barra{width:100%;display:flex;justify-content:space-between;align-items:center}
+.plataforma,.insignia{height:36px;padding:0 14px;border-radius:18px;border:1px solid #2a2a2a;font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px}
+.insignia{color:#8e8e93}
+.vivo .insignia{background:#fff;color:#000;border-color:#fff}
+.fila-panel{width:100%;height:56px;margin-top:12px;padding:0 18px;display:flex;align-items:center;justify-content:space-between;border:1px solid #222;border-radius:16px;background:#0f0f0f;font-weight:600}
+.selector{width:100%;display:flex;text-align:center;font-size:14px;font-weight:600;color:#8e8e93;padding:4px;border:1px solid #222;border-radius:12px}
+.selector>*{flex:1;padding:8px 0;border-radius:9px} .selector b{background:#fff;color:#000}
+.vacio{width:100%;margin-top:8px;padding:20px;border:1px solid #222;border-radius:16px;font-size:13px;color:#8e8e93}
+.velo{position:fixed;inset:0;z-index:5;background:#000c;display:flex;align-items:flex-end;justify-content:center}
+.hoja{width:100%;max-width:390px;padding:4px 20px 28px;border-radius:28px 28px 0 0;background:#0f0f0f;border-top:1px solid #333;animation:entrar .25s ease-out;display:flex;flex-direction:column}
+.red{display:flex;align-items:center;gap:14px;height:60px;font-weight:600}
+.red i{width:36px;height:36px;border-radius:50%;background:#1c1c1c;display:grid;place-items:center;font-style:normal}
+.red small{margin-left:auto;font-size:12px;font-weight:400;color:#8e8e93} .red.off{opacity:.45}
+button{cursor:pointer;transition:transform .12s}
+button:active{transform:scale(.94)}
+[hidden]{display:none!important}
+.tel{width:100%;max-width:390px;min-height:100vh;display:flex;flex-direction:column}
+header{display:flex;justify-content:space-between;align-items:center;padding:16px 20px 0}
+header h1{font-size:24px} header p{font-size:13px;color:#8e8e93}
+header button{width:44px;height:44px;border-radius:14px;border:1px solid #222;margin-left:8px}
+main{flex:1;display:flex;flex-direction:column;align-items:center;padding:0 20px 16px}
+
+/* Orbe central */
+.orbe{position:relative;width:min(68vw,260px);aspect-ratio:1;display:grid;place-items:center}
+.orbe svg{position:absolute;inset:0;width:100%;height:100%}
+.orbe line{stroke:#fff;stroke-width:3;stroke-linecap:round}
+.aro{position:absolute;width:47%;aspect-ratio:1;border-radius:50%;
+  background:conic-gradient(transparent 10%,#fff 50%,transparent 52%,transparent 60%,#fff);
+  animation:girar 6s linear infinite}
+.avatar{position:relative;width:43%;aspect-ratio:1;border-radius:50%;background:#0d0d0d;border:4px solid #000;
+  display:grid;place-items:center;font-size:56px;font-weight:800}
+.onda{position:absolute;width:47%;aspect-ratio:1;border-radius:50%;border:2px solid #fff;opacity:0}
+.vivo .onda{animation:explotar 1s ease-out}
+.vivo .onda+.onda{animation-delay:.18s}
+.sello{position:absolute;bottom:22%;background:#fff;color:#000;font-size:12px;font-weight:800;
+  padding:4px 12px;border-radius:20px;border:3px solid #000;opacity:0;transform:scale(0);transition:.35s cubic-bezier(.3,1.7,.5,1)}
+.vivo .sello{opacity:1;transform:none}
+.conectando .aro{animation-duration:.8s}
+
+h2{font-size:24px;font-weight:800;letter-spacing:-1px}
+#estado{font-size:14px;color:#8e8e93;margin-top:4px;font-variant-numeric:tabular-nums}
+
+/* Perfiles guardados */
+.zona{width:100%;height:104px;margin:10px 0;display:flex;flex-direction:column;justify-content:center}
+.riel{display:flex;gap:14px;overflow-x:auto;padding:4px;justify-content:safe center}
+.perfil{flex:none;width:60px;height:60px;border-radius:50%;border:1px solid #2a2a2a;background:#0f0f0f;font-size:20px;font-weight:800}
+.perfil.activo{border:2px solid #fff;box-shadow:inset 0 0 0 4px #000;background:#fff;color:#000}
+.mas{border-style:dashed;border-color:#555;font-weight:400;font-size:28px}
+#cuenta{text-align:center;font-size:12px;color:#8e8e93;margin-top:10px}
+.buscar{display:flex;align-items:center;gap:8px;height:60px;padding:0 8px 0 20px;border-radius:30px;
+  border:1px solid #fff;animation:entrar .3s ease-out}
+.buscar input{flex:1;min-width:0;outline:0;font-size:17px}
+.buscar button{width:44px;height:44px;border-radius:50%;background:#fff;color:#000;font-size:22px}
+.contadores{display:flex;text-align:center;font-size:12px;color:#8e8e93;animation:entrar .4s ease-out}
+.contadores div{flex:1} .contadores div+div{border-left:1px solid #222}
+.contadores b{display:block;font-size:34px;font-weight:800;color:#fff}
+
+/* Deslizar para conectar */
+.deslizar{position:relative;width:100%;height:68px;border-radius:34px;border:1px solid #2a2a2a;background:#0f0f0f;padding:5px}
+.deslizar span{position:absolute;inset:0;display:grid;place-items:center;padding-left:40px;font-weight:600;
+  background:linear-gradient(90deg,#666 35%,#fff 50%,#666 65%) 0/300% 100%;
+  -webkit-background-clip:text;background-clip:text;color:transparent;animation:brillar 2.6s linear infinite}
+.deslizar input{position:relative;width:100%;height:56px;-webkit-appearance:none;appearance:none}
+.deslizar input::-webkit-slider-thumb{-webkit-appearance:none;width:56px;height:56px;border-radius:50%;
+  background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M6 6l6 6-6 6M13 6l6 6-6 6'/%3E%3C/svg%3E") center/26px no-repeat}
+.detener{width:100%;height:68px;border-radius:34px;background:#fff;color:#000;font-weight:800;font-size:17px}
+
+nav{position:sticky;bottom:0;background:#000;z-index:2;display:flex;border-top:1px solid #222;padding:10px 8px 14px;text-align:center;font-size:12px;font-weight:600;color:#8e8e93}
+nav span{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px} nav i{width:56px;height:28px;border-radius:14px;display:grid;place-items:center} nav .activo{color:#fff} nav .activo i{background:#fff;color:#000}
+
+@keyframes girar{to{transform:rotate(360deg)}}
+@keyframes explotar{from{opacity:1}to{opacity:0;transform:scale(2.3)}}
+@keyframes entrar{from{opacity:0;transform:translateY(14px)}}
+@keyframes brillar{from{background-position:100% 0}to{background-position:0 0}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Versión compacta: orbe a la izquierda, datos a la derecha */
+main{padding:0 14px 16px}
+h3{margin:12px 4px 8px}
+.tarjeta{padding:12px;gap:12px;border-radius:20px}
+.principal{width:100%;display:flex;align-items:center;gap:10px}
+.principal .orbe{flex:none;width:min(34vw,132px)}
+.orbe line{stroke-width:5}
+.avatar{font-size:24px;border-width:3px}
+.sello{bottom:15%;font-size:8px;padding:2px 6px;border-width:2px}
+.info{flex:1;min-width:0}
+h2{font-size:18px;letter-spacing:-.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#estado{font-size:12px;margin-top:2px}
+.zona{height:58px;margin:8px 0 0}
+.riel{gap:8px;padding:0;justify-content:flex-start}
+.perfil{width:40px;height:40px;font-size:15px}
+.mas{font-size:22px}
+#cuenta{text-align:left;font-size:11px;margin-top:4px}
+.buscar{height:44px;gap:4px;padding:0 4px 0 12px}
+.buscar input{font-size:14px}
+.buscar button{flex:none;width:36px;height:36px;font-size:18px}
+.contadores{font-size:10px}
+.contadores b{font-size:20px}
+.deslizar{height:54px;padding:3px}
+.deslizar span{font-size:14px}
+.deslizar input{height:46px}
+.deslizar input::-webkit-slider-thumb{width:46px;height:46px}
+.detener{height:54px;font-size:15px}
+.fila-panel{height:52px;margin-top:10px}
+
+/* Solo la sección de Conexión y sus hojas */
+main{justify-content:center}
+.hoja{max-height:80vh;overflow-y:auto;padding:0 20px 28px;transition:transform .2s}
+.agarre{touch-action:none;padding-bottom:8px}
+.asa{display:block;width:40px;height:4px;margin:10px auto 14px;border-radius:2px;background:#444}
+.cab{display:flex;justify-content:space-between;align-items:center}
+.cab h4{font-size:20px} .cab p{font-size:13px;color:#8e8e93}
+#total{font-size:12px;font-weight:600;border:1px solid #333;border-radius:20px;padding:6px 12px}
+.red.elegida i{background:#fff;color:#000}
+.cuenta{width:100%;display:flex;align-items:center;gap:14px;height:68px;padding:0 12px;border-radius:18px;text-align:left;border:1px solid transparent}
+.cuenta.activo{border-color:#fff;background:#161616}
+.cuenta i{width:44px;height:44px;border-radius:50%;background:#1c1c1c;display:grid;place-items:center;font-style:normal;font-weight:800}
+.cuenta.activo i{background:#fff;color:#000}
+.cuenta span{flex:1} .cuenta b{display:block;font-size:15px} .cuenta small{font-size:12px;color:#8e8e93}
+.cuenta em{font-style:normal;opacity:0} .cuenta.activo em{opacity:1}
+.agregar{flex:none;height:54px;margin-top:14px;border-radius:27px;background:#fff;color:#000;font-weight:800}
+</style>
+</head>
+<body>
+<div class="tel">
+  <header>
+    <div><h1>Inicio</h1><p>Tik Tok Reader</p></div>
+    <div><button aria-label="Conexiones" data-red><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12V5M12 12l-6 5M12 12l6 5M12 4h.01M5 18h.01M19 18h.01"/></svg></button><button aria-label="Perfiles" data-perfiles><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21c1-5 15-5 16 0"/></svg></button></div>
+  </header>
+
+  <main id="escena">
+    <h3>Conexión</h3>
+    <section class="tarjeta">
+    <div class="barra"><button class="plataforma" data-red>TikTok LIVE ▾</button><span class="insignia" id="insignia">Desconectado</span></div>
+    <div class="principal">
+    <div class="orbe">
+      <svg id="barras" viewBox="-165 -165 330 330" aria-hidden="true"></svg>
+      <i class="onda"></i><i class="onda"></i>
+      <div class="aro"></div>
+      <div class="avatar" id="avatar">T</div>
+      <b class="sello">CONECTADO</b>
+    </div>
+    <div class="info">
+    <h2 id="nombre">@tu_usuario</h2>
+    <p id="estado">Listo para conectar</p>
+
+    <div class="zona">
+      <div id="perfiles">
+        <div class="riel" id="riel">
+          <button class="perfil activo" data-usuario="tu_usuario">T</button>
+          <button class="perfil" data-usuario="segunda_cuenta">S</button>
+          <button class="perfil mas" id="mas" aria-label="Agregar perfil">+</button>
+        </div>
+        <p id="cuenta">2 de 8 perfiles</p>
+      </div>
+      <form class="buscar" id="buscar" hidden>
+        <b>@</b><input id="texto" placeholder="usuario de TikTok" autocomplete="off" aria-label="Usuario de TikTok">
+        <button aria-label="Agregar">→</button>
+      </form>
+      <div class="contadores" id="contadores" hidden>
+        <div><b id="c1">0</b>Comentarios</div><div><b id="c2">0</b>Seguidores</div><div><b id="c3">0</b>Likes</div>
+      </div>
+    </div>
+
+    </div></div>
+
+    <div class="deslizar" id="deslizar">
+      <span>Desliza para conectar</span>
+      <input type="range" id="control" value="0" aria-label="Desliza para conectar">
+    </div>
+    <button class="detener" id="detener" hidden>Desconectar</button>
+    </section>
+    
+  </main>
+
+  <nav><span class="activo"><i><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg></i>Inicio</span><span class=""><i><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0M20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0"/></svg></i>Música</span><span class=""><i><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></svg></i>Sonidos</span><span class=""><i><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4"/></svg></i>Ajustes</span></nav>
+</div>
+
+<!-- Hoja: plataformas -->
+<div class="velo" id="velo" hidden>
+  <div class="hoja">
+    <div class="agarre"><i class="asa"></i><div class="cab"><div><h4>Plataformas</h4><p>Elige dónde leer tu chat</p></div></div></div>
+    <div class="red elegida"><i>T</i>TikTok<small id="red-estado">Disponible ✓</small></div><div class="red off"><i>T</i>Twitch<small>Próximamente</small></div><div class="red off"><i>K</i>Kick<small>Próximamente</small></div><div class="red off"><i>Y</i>YouTube<small>Próximamente</small></div>
+  </div>
+</div>
+
+<!-- Hoja: perfiles de cuentas -->
+<div class="velo" id="velo2" hidden>
+  <div class="hoja">
+    <div class="agarre"><i class="asa"></i><div class="cab"><div><h4>Tus perfiles</h4><p>Cambia de cuenta al instante</p></div><span id="total"></span></div></div>
+    <div id="lista"></div>
+    <button class="agregar" id="agregar">+ Agregar perfil</button>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let estado = 'listo', reloj, espera, segundos = 0;
+
+/* 72 barras alrededor del avatar */
+const barras = Array.from({length: 72}, (_, i) => {
+  const l = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+  const a = i / 72 * Math.PI * 2;
+  $('barras').appendChild(l);
+  return {l, a, i, largo: 4};
+});
+const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function dibujar(ms) {
+  const t = ms / 1000;
+  for (const b of barras) {
+    let meta = 5;
+    if (!quieto && estado === 'conectando') meta = 5 + 32 * Math.max(0, Math.cos(b.a - t * 6)) ** 8;
+    if (!quieto && estado === 'vivo') meta = 6 + 36 * Math.abs(Math.sin(b.i * .55 + t * 7) * Math.sin(b.i * .17 - t * 2.3));
+    b.largo += (meta - b.largo) * .25;
+    const c = Math.cos(b.a), s = Math.sin(b.a), r = 100;
+    b.l.setAttribute('x1', c * r);              b.l.setAttribute('y1', s * r);
+    b.l.setAttribute('x2', c * (r + b.largo));  b.l.setAttribute('y2', s * (r + b.largo));
+    b.l.style.opacity = .25 + b.largo / 45;
+  }
+  requestAnimationFrame(dibujar);
+}
+requestAnimationFrame(dibujar);
+
+function cambiar(nuevo) {
+  estado = nuevo;
+  $('escena').className = nuevo;
+  $('insignia').textContent = {listo: 'Desconectado', conectando: 'Conectando…', vivo: '● Conectado'}[nuevo];
+  $('red-estado').textContent = nuevo === 'vivo' ? 'Conectado ✓' : 'Disponible ✓';
+  const vivo = nuevo === 'vivo';
+  $('deslizar').hidden = nuevo !== 'listo';
+  $('detener').hidden = nuevo === 'listo';
+  $('perfiles').hidden = nuevo !== 'listo';
+  $('buscar').hidden = true;
+  $('contadores').hidden = !vivo;
+  $('control').value = 0;
+  clearInterval(reloj); clearTimeout(espera);
+  if (nuevo === 'listo') $('estado').textContent = 'Listo para conectar';
+  if (nuevo === 'conectando') {
+    $('estado').textContent = 'Conectando…';
+    espera = setTimeout(() => cambiar('vivo'), 1800); // demo
+  }
+  if (vivo) {
+    segundos = 0;
+    [1, 2, 3].forEach(n => $('c' + n).textContent = 0);
+    const tic = () => {
+      const m = String(Math.floor(segundos / 60)).padStart(2, '0');
+      $('estado').textContent = `Leyendo tu chat, ${m}:${String(segundos % 60).padStart(2, '0')}`;
+      $('c1').textContent = segundos * 3; $('c2').textContent = Math.floor(segundos / 4); $('c3').textContent = segundos * 17;
+      segundos++;
+    };
+    tic(); reloj = setInterval(tic, 1000);
+  }
+}
+
+/* Hojas deslizables: se cierran tocando fuera o arrastrando hacia abajo */
+for (const velo of [$('velo'), $('velo2')]) {
+  const hoja = velo.firstElementChild, agarre = hoja.querySelector('.agarre');
+  let inicio = 0, dy = 0;
+  velo.addEventListener('click', e => { if (e.target === velo) velo.hidden = true; });
+  agarre.addEventListener('touchstart', e => { inicio = e.touches[0].clientY; dy = 0; hoja.style.transition = 'none'; });
+  agarre.addEventListener('touchmove', e => { dy = Math.max(0, e.touches[0].clientY - inicio); hoja.style.transform = `translateY(${dy}px)`; });
+  agarre.addEventListener('touchend', () => { hoja.style.transition = ''; hoja.style.transform = ''; if (dy > 80) velo.hidden = true; });
+}
+function pintar() {
+  const perfiles = [...document.querySelectorAll('.perfil:not(.mas)')];
+  $('total').textContent = `${perfiles.length} de 8`;
+  $('agregar').hidden = perfiles.length >= 8;
+  $('lista').replaceChildren(...perfiles.map(p => {
+    const activo = p.classList.contains('activo'), b = document.createElement('button');
+    b.className = 'cuenta' + (activo ? ' activo' : '');
+    b.innerHTML = '<i></i><span><b></b><small></small></span><em>✓</em>';
+    b.querySelector('i').textContent = p.textContent;
+    b.querySelector('b').textContent = '@' + p.dataset.usuario;
+    b.querySelector('small').textContent = activo ? 'En uso' : 'Toca para cambiar';
+    b.onclick = () => { if (!activo) { cambiar('listo'); elegir(p); } $('velo2').hidden = true; };
+    return b;
+  }));
+}
+document.querySelector('[data-perfiles]').addEventListener('click', () => { pintar(); $('velo2').hidden = false; });
+document.querySelectorAll('[data-red]').forEach(b => b.addEventListener('click', () => $('velo').hidden = false));
+$('agregar').addEventListener('click', () => {
+  $('velo2').hidden = true; cambiar('listo');
+  $('perfiles').hidden = true; $('buscar').hidden = false; $('texto').focus();
+});
+$('control').addEventListener('change', e => { if (e.target.value >= 90) cambiar('conectando'); else e.target.value = 0; });
+$('detener').addEventListener('click', () => cambiar('listo'));
+
+function elegir(boton) {
+  document.querySelectorAll('.perfil').forEach(p => p.classList.toggle('activo', p === boton));
+  $('nombre').textContent = '@' + boton.dataset.usuario;
+  $('avatar').textContent = boton.textContent;
+}
+$('riel').addEventListener('click', e => {
+  const p = e.target.closest('.perfil');
+  if (!p) return;
+  if (p.id === 'mas') { $('perfiles').hidden = true; $('buscar').hidden = false; $('texto').focus(); }
+  else elegir(p);
+});
+$('buscar').addEventListener('submit', e => {
+  e.preventDefault();
+  const usuario = $('texto').value.trim().replace(/^@/, '');
+  if (usuario) {
+    const p = document.createElement('button');
+    p.className = 'perfil'; p.dataset.usuario = usuario; p.textContent = usuario[0].toUpperCase();
+    $('riel').insertBefore(p, $('mas'));
+    elegir(p);
+    const total = document.querySelectorAll('.perfil:not(.mas)').length;
+    $('cuenta').textContent = `${total} de 8 perfiles`;
+    $('mas').hidden = total >= 8;
+    $('texto').value = '';
+  }
+  $('buscar').hidden = true; $('perfiles').hidden = false;
+});
+pintar(); $('velo2').hidden = false; // abre esta hoja al cargar
+</script>
+</body>
+</html>
