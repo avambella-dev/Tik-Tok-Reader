@@ -138,6 +138,16 @@ fun SettingsCategoryNavigator(
             )
         ),
         SettingsRootSection(
+            "LIVE",
+            listOf(
+                SettingsRootItem("Configuración de LIVE", "Bot, chat, avisos y automatizaciones", Icons.Default.Settings) {
+                    onSelectedSettingsGroupChange("live")
+                    onSelectedSettingsCategoryChange("live")
+                    onShowAppearanceSubpageChange(false)
+                }
+            )
+        ),
+        SettingsRootSection(
             "Apariencia",
             listOf(
                 SettingsRootItem("Pantalla e idioma", "Tema, idioma y diseño", Icons.Default.Palette) {
