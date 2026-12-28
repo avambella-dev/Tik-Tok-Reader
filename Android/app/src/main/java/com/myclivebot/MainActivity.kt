@@ -1722,20 +1722,26 @@ private fun BotApp(
                                                 Text("Perfiles", color = Color(0xFF8E8E93), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                                 Text(recentUsernames.size.toString() + "/8", color = Color(0xFF8E8E93), fontSize = 11.sp)
                                             }
-                                            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                recentUsernames.forEach { profileName ->
-                                                    val isSelected = profileName.equals(selectedProfileUsername, true)
-                                                    Surface(
-                                                        onClick = { if (!connected) { selectedProfileUsername = profileName; username = "" } },
-                                                        modifier = Modifier.size(42.dp),
-                                                        shape = CircleShape,
-                                                        color = if (isSelected) Color.White else Color(0xFF0F0F0F),
-                                                        border = androidx.compose.foundation.BorderStroke(if (isSelected) 2.dp else 1.dp, if (isSelected) Color.White else Color(0xFF2A2A2A))
-                                                    ) {
-                                                        Box(contentAlignment = Alignment.Center) {
-                                                            val avatar = recentAvatarUrls[profileName]
-                                                            if (!avatar.isNullOrBlank()) AsyncImage(model = tikTokAvatarImageRequest(context, avatar), contentDescription = "Perfil " + profileName, modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                                                            else Text(profileName.firstOrNull()?.uppercase() ?: "?", color = if (isSelected) Color.Black else Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                Row(
+                                                    modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                                                    horizontalArrangement = Arrangement.spacedBy(9.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    recentUsernames.forEach { profileName ->
+                                                        val isSelected = profileName.equals(selectedProfileUsername, true)
+                                                        Surface(
+                                                            onClick = { if (!connected) { selectedProfileUsername = profileName; username = "" } },
+                                                            modifier = Modifier.size(42.dp),
+                                                            shape = CircleShape,
+                                                            color = if (isSelected) Color.White else Color(0xFF0F0F0F),
+                                                            border = androidx.compose.foundation.BorderStroke(if (isSelected) 2.dp else 1.dp, if (isSelected) Color.White else Color(0xFF2A2A2A))
+                                                        ) {
+                                                            Box(contentAlignment = Alignment.Center) {
+                                                                val avatar = recentAvatarUrls[profileName]
+                                                                if (!avatar.isNullOrBlank()) AsyncImage(model = tikTokAvatarImageRequest(context, avatar), contentDescription = "Perfil " + profileName, modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                                                else Text(profileName.firstOrNull()?.uppercase() ?: "?", color = if (isSelected) Color.Black else Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                                            }
                                                         }
                                                     }
                                                 }
