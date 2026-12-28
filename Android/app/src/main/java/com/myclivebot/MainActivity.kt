@@ -2380,17 +2380,6 @@ private fun BotApp(
                                     }
                                 }
                             }
-                            Text(
-                                when (speechProvider) {
-                                    "piper" -> "Piper genera voz en el dispositivo y puede funcionar sin internet."
-                                    "tikfinity" -> "TikFinity genera audio MP3 mediante su API. Requiere conexión a internet."
-                                    "edge" -> "Edge-TTS utiliza las voces neuronales de Microsoft mediante WebSocket seguro."
-                                    "sherpa" -> "Clona una voz desde una muestra autorizada. La generación se realiza localmente y no requiere transcripción."
-                                    else -> "TikTok TTS genera audio MP3 mediante el servicio de voces de TikTok."
-                                },
-                                color = Color(0xFF8E8E93),
-                                fontSize = 13.sp
-                            )
                         }
                     }
                     item {
@@ -2446,23 +2435,14 @@ private fun BotApp(
                                                     val installed = withContext(Dispatchers.IO) { PiperSpeechEngine.isVoiceInstalled(context, voice.id) }
                                                     voiceInstalled = installed
                                                     voiceInstallStatuses = voiceInstallStatuses + (voice.id to installed)
-                                                    voiceError = if (installed) "Voz instalada y validada." else "No se pudo validar el modelo."
+                                                    voiceError = if (installed) "" else "No se pudo validar el modelo."
                                                 }
                                             } else voiceError = error
                                         }
                                     }
                                 )
                             }
-                            if (!selectedVoice.official) Text(stringResource(R.string.voice_community_notice), color = Color(0xFFFFD18A), style = MaterialTheme.typography.bodySmall)
-                            if (downloading) {
-                                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        Text(downloadStage, color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.labelSmall)
-                                        Text("${downloadProgress}%", color = LocalAppThemeColors.current.secondary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
-                                    }
-                                    LinearProgressIndicator(progress = downloadProgress / 100f, modifier = Modifier.fillMaxWidth(), color = LocalAppThemeColors.current.secondary, trackColor = Color.White.copy(alpha = .10f))
-                                }
-                            }
+
                             if (voiceInstalled) {
                                 Button(onClick = { showDeleteVoiceDialog = true }, enabled = !downloading && !connected, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black), shape = RoundedCornerShape(14.dp)) {
                                     Icon(Icons.Default.Delete, null)
@@ -2471,7 +2451,6 @@ private fun BotApp(
                                 if (connected) Text(stringResource(R.string.voice_stop_live_before_delete), color = Color(0xFFFFA6A6), style = MaterialTheme.typography.bodySmall)
                             }
                             if (voiceError.isNotBlank()) Text(voiceError, color = if (voiceInstalled) LocalAppThemeColors.current.secondary else Color(0xFFFFA6A6), style = MaterialTheme.typography.bodySmall)
-                            Text(stringResource(R.string.voice_catalog_note), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
                             if (showDeleteVoiceDialog) {
                                 AlertDialog(
                                     onDismissRequest = { showDeleteVoiceDialog = false },
@@ -2484,7 +2463,7 @@ private fun BotApp(
                                                 if (error == null) {
                                                     voiceInstalled = false
                                                     voiceInstallStatuses = voiceInstallStatuses + (voiceId to false)
-                                                    voiceError = "Voz eliminada del dispositivo."
+                                                    voiceError = ""
                                                 } else voiceError = error
                                             }
                                         }) { Text(stringResource(R.string.voice_delete), color = Color(0xFFFF6B75)) }
@@ -2679,7 +2658,6 @@ private fun BotApp(
                                 )
                             }
                         } else {
-                            SettingsSectionHeading(stringResource(R.string.voice_api_title), when (speechProvider) { "tikfinity" -> stringResource(R.string.voice_tikfinity_desc); "edge" -> stringResource(R.string.voice_edge_desc); else -> stringResource(R.string.voice_tiktok_desc) })
                             val selectorApiVoces = apiVoiceItems.map { item ->
                                 val language = when {
                                     speechProvider == "edge" -> item.first.substringBeforeLast("-")
