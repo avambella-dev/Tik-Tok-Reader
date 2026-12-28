@@ -885,14 +885,10 @@ private fun BotApp(
         else -> true
     }
     var downloading by remember { mutableStateOf(false) }
-    var voiceMenuExpanded by remember { mutableStateOf(false) }
-    LaunchedEffect(voiceMenuExpanded) {
-        if (voiceMenuExpanded) {
-            voiceInstallStatuses = withContext(Dispatchers.IO) {
-                PiperVoiceCatalog.voices.associate { voice ->
-                    voice.id to PiperSpeechEngine.isVoiceInstalled(context, voice.id)
-                }
-            }
+    LaunchedEffect(startupWorkEnabled, selectedSettingsCategory, speechProvider) {
+        if (!startupWorkEnabled || selectedSettingsCategory != "voice_provider" || speechProvider != "piper") return@LaunchedEffect
+        voiceInstallStatuses = withContext(Dispatchers.IO) {
+            PiperVoiceCatalog.voices.associate { voice -> voice.id to PiperSpeechEngine.isVoiceInstalled(context, voice.id) }
         }
     }
     var downloadProgress by remember { mutableIntStateOf(0) }
@@ -2244,6 +2240,161 @@ private fun BotApp(
                                         LiveSettingSwitch(stringResource(R.string.live_alert_likes), readLikes) { readLikes = it }
                                         Text(stringResource(R.string.live_alerts_help), modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
                                         if (speechProvider == "piper") {
+                                            HorizontalDivider(color = Color(0xFF222222), modifier = Modifier.padding(horizontal = 14.dp))
+                                            LiveSettingSwitch(stringResource(R.string.live_random_piper), randomVoices) { randomVoices = it }
+                                            Text(stringResource(R.string.live_random_piper_help), modifier = Modifier.padding(horizontal = 14.dp, vertical = 2.dp), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                                        }
+                                    }
+                                }
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Filtros y cola", color = LocalAppThemeColors.current.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp))
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    color = Color(0xFF0F0F0F),
+                                    shape = RoundedCornerShape(16.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF222222))
+                                ) {
+                                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        EditableStringList(
+                                            title = stringResource(R.string.live_blocked_words),
+                                            placeholder = stringResource(R.string.live_add_word),
+                                            items = splitList(blockedWords),
+                                            onItemsChange = { blockedWords = it.joinToString("\\n") }
+                                        )
+                                        HorizontalDivider(color = Color(0xFF222222))
+                                        EditableStringList(
+                                            title = stringResource(R.string.live_ignored_users),
+                                            placeholder = stringResource(R.string.live_username_placeholder),
+                                            items = splitList(ignoredUsers),
+                                            onItemsChange = { ignoredUsers = it.joinToString("\\n") }
+                                        )
+                                        OutlinedTextField(
+                                            value = maxQueue,
+                                            onValueChange = { maxQueue = it.filter(Char::isDigit).take(3) },
+                                            label = { Text(stringResource(R.string.live_queue_size)) },
+                                            leadingIcon = { Icon(Icons.Default.Queue, null, tint = LocalAppThemeColors.current.primary) },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            singleLine = true,
+                                            shape = RoundedCornerShape(14.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(stringResource(R.string.settings_chat_automation_title), color = LocalAppThemeColors.current.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp))
+                            Text(stringResource(R.string.settings_chat_automation_desc), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 4.dp))
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                color = Color(0xFF0F0F0F),
+                                shape = RoundedCornerShape(16.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF222222))
+                            ) {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    SettingSwitch(stringResource(R.string.automation_custom_commands), customCommandsEnabled) { customCommandsEnabled = it }
+                                    CustomCommandEditor(
+                                        commands = customCommandEntries,
+                                        onCommandsChange = { updated ->
+                                            customCommandEntries = updated
+                                            customCommandsText = updated.joinToString("\\n") { "${it.trigger}=${it.response}" }
+                                        }
+                                    )
+                                    Text(stringResource(R.string.automation_command_help), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                                    HorizontalDivider(color = Color(0xFF222222))
+                                    SettingSwitch(stringResource(R.string.automation_welcome_toggle), welcomeEnabled) { welcomeEnabled = it }
+                                    OutlinedTextField(
+                                        value = welcomeTemplate,
+                                        onValueChange = { welcomeTemplate = it.take(280) },
+                                        label = { Text(stringResource(R.string.automation_welcome_label)) },
+                                        supportingText = { Text(stringResource(R.string.automation_welcome_help)) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        singleLine = false,
+                                        minLines = 2,
+                                        shape = RoundedCornerShape(14.dp)
+                                    )
+                                    HorizontalDivider(color = Color(0xFF222222))
+                                    OutlinedTextField(
+                                        value = giftMinimumRepeat,
+                                        onValueChange = { giftMinimumRepeat = it.filter(Char::isDigit).take(3) },
+                                        label = { Text(stringResource(R.string.automation_gift_repeat_label)) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        singleLine = true,
+                                        shape = RoundedCornerShape(14.dp)
+                                    )
+                                    OutlinedTextField(
+                                        value = giftAlertTemplate,
+                                        onValueChange = { giftAlertTemplate = it.take(280) },
+                                        label = { Text(stringResource(R.string.automation_gift_template_label)) },
+                                        placeholder = { Text(stringResource(R.string.automation_gift_template_placeholder)) },
+                                        supportingText = { Text(stringResource(R.string.automation_gift_template_help)) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        minLines = 2,
+                                        shape = RoundedCornerShape(14.dp)
+                                    )
+                                    Text(stringResource(R.string.automation_gift_counter_help), color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                    }
+                    }
+                    if (selectedSettingsCategory == "voice_provider") {
+                    item {
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Text(
+                                stringResource(R.string.settings_voice_provider_title),
+                                color = Color(0xFF8E8E93),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                color = Color(0xFF0F0F0F),
+                                shape = RoundedCornerShape(12.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF222222))
+                            ) {
+                                Row(
+                                    Modifier.fillMaxWidth().padding(4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    listOf("piper" to "Piper", "tikfinity" to "TikFinity", "edge" to "Edge", "tiktok" to "TikTok", "sherpa" to "Clonador").forEach { (provider, label) ->
+                                        val selected = speechProvider == provider
+                                        Surface(
+                                            onClick = { speechProvider = provider },
+                                            modifier = Modifier.weight(1f).height(36.dp),
+                                            color = if (selected) Color.White else Color.Transparent,
+                                            shape = RoundedCornerShape(9.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Text(
+                                                    label,
+                                                    color = if (selected) Color.Black else Color(0xFF8E8E93),
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            Text(
+                                when (speechProvider) {
+                                    "piper" -> "Piper genera voz en el dispositivo y puede funcionar sin internet."
+                                    "tikfinity" -> "TikFinity genera audio MP3 mediante su API. Requiere conexión a internet."
+                                    "edge" -> "Edge-TTS utiliza las voces neuronales de Microsoft mediante WebSocket seguro."
+                                    "sherpa" -> "Clona una voz desde una muestra autorizada. La generación se realiza localmente y no requiere transcripción."
+                                    else -> "TikTok TTS genera audio MP3 mediante el servicio de voces de TikTok."
+                                },
+                                color = Color(0xFF8E8E93),
+                                fontSize = 13.sp
+                            )
+                        }
+                    }
+                    item {
+                        if (speechProvider == "piper") {
                             val selectorVoces = PiperVoiceCatalog.voices.map { voice ->
                                 val installed = voiceInstallStatuses[voice.id] ?: (voice.id == voiceId && voiceInstalled)
                                 val language = when {
@@ -2265,9 +2416,7 @@ private fun BotApp(
                                     voces = selectorVoces,
                                     vozEnUso = voiceId,
                                     hablando = voicePreviewPlaying,
-                                    progresoDescarga = { voice ->
-                                        if (downloading && voice.id == voiceId) downloadProgress / 100f else null
-                                    },
+                                    progresoDescarga = { voice -> if (downloading && voice.id == voiceId) downloadProgress / 100f else null },
                                     onEscuchar = { voice ->
                                         voicePreviewRequest++
                                         onTestVoice(buildReaderSettings().copy(speechProvider = "piper", voiceId = voice.id))
@@ -2294,45 +2443,28 @@ private fun BotApp(
                                             if (error == null) {
                                                 downloadProgress = 100
                                                 backgroundScope.launch {
-                                                    val installed = withContext(Dispatchers.IO) {
-                                                        PiperSpeechEngine.isVoiceInstalled(context, voice.id)
-                                                    }
+                                                    val installed = withContext(Dispatchers.IO) { PiperSpeechEngine.isVoiceInstalled(context, voice.id) }
                                                     voiceInstalled = installed
                                                     voiceInstallStatuses = voiceInstallStatuses + (voice.id to installed)
                                                     voiceError = if (installed) "Voz instalada y validada." else "No se pudo validar el modelo."
                                                 }
-                                            } else {
-                                                voiceError = error
-                                            }
+                                            } else voiceError = error
                                         }
                                     }
                                 )
                             }
-                            if (!selectedVoice.official) {
-                                Text(stringResource(R.string.voice_community_notice), color = Color(0xFFFFD18A), style = MaterialTheme.typography.bodySmall)
-                            }
+                            if (!selectedVoice.official) Text(stringResource(R.string.voice_community_notice), color = Color(0xFFFFD18A), style = MaterialTheme.typography.bodySmall)
                             if (downloading) {
                                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                         Text(downloadStage, color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.labelSmall)
                                         Text("${downloadProgress}%", color = LocalAppThemeColors.current.secondary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
                                     }
-                                    LinearProgressIndicator(
-                                        progress = downloadProgress / 100f,
-                                        modifier = Modifier.fillMaxWidth(),
-                                        color = LocalAppThemeColors.current.secondary,
-                                        trackColor = Color.White.copy(alpha = .10f)
-                                    )
+                                    LinearProgressIndicator(progress = downloadProgress / 100f, modifier = Modifier.fillMaxWidth(), color = LocalAppThemeColors.current.secondary, trackColor = Color.White.copy(alpha = .10f))
                                 }
                             }
                             if (voiceInstalled) {
-                                Button(
-                                    onClick = { showDeleteVoiceDialog = true },
-                                    enabled = !downloading && !connected,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
-                                    shape = RoundedCornerShape(14.dp)
-                                ) {
+                                Button(onClick = { showDeleteVoiceDialog = true }, enabled = !downloading && !connected, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black), shape = RoundedCornerShape(14.dp)) {
                                     Icon(Icons.Default.Delete, null)
                                     Text("  " + stringResource(R.string.voice_delete))
                                 }
@@ -2346,25 +2478,21 @@ private fun BotApp(
                                     title = { Text(stringResource(R.string.voice_delete_title)) },
                                     text = { Text(stringResource(R.string.voice_delete_confirm, selectedVoice.name)) },
                                     confirmButton = {
-                                        TextButton(
-                                            onClick = {
-                                                showDeleteVoiceDialog = false
-                                                onDeleteVoice(voiceId) { error ->
-                                                    if (error == null) {
-                                                        voiceInstalled = false
-                                                        voiceInstallStatuses = voiceInstallStatuses + (voiceId to false)
-                                                        voiceError = "Voz eliminada del dispositivo."
-                                                    } else voiceError = error
-                                                }
+                                        TextButton(onClick = {
+                                            showDeleteVoiceDialog = false
+                                            onDeleteVoice(voiceId) { error ->
+                                                if (error == null) {
+                                                    voiceInstalled = false
+                                                    voiceInstallStatuses = voiceInstallStatuses + (voiceId to false)
+                                                    voiceError = "Voz eliminada del dispositivo."
+                                                } else voiceError = error
                                             }
-                                        ) { Text(stringResource(R.string.voice_delete), color = Color(0xFFFF6B75)) }
+                                        }) { Text(stringResource(R.string.voice_delete), color = Color(0xFFFF6B75)) }
                                     },
-                                    dismissButton = {
-                                        TextButton(onClick = { showDeleteVoiceDialog = false }) { Text(stringResource(R.string.common_cancel)) }
-                                    }
+                                    dismissButton = { TextButton(onClick = { showDeleteVoiceDialog = false }) { Text(stringResource(R.string.common_cancel)) } }
                                 )
                             }
-                                                } else if (speechProvider == "sherpa") {
+                        } else if (speechProvider == "sherpa") {
                             SettingsSectionHeading("Clonador de voz", "Voces personalizadas · español · procesamiento local")
                             Column(settingsCardModifier(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text(
