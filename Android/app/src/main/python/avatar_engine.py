@@ -113,7 +113,7 @@ def extract_avatar_urls(payload):
             continue
         except (ValueError, TypeError):
             pass
-        for match in re.finditer(r"[{[]", text):
+        for match in re.finditer(r"[\\[{]", text):
             try:
                 value, _ = decoder.raw_decode(text[match.start():])
                 _walk_json(value, candidates)
