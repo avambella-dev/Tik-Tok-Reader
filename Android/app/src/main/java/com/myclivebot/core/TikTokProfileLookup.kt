@@ -62,7 +62,7 @@ object TikTokProfileLookup {
                     .header("Referer", "https://www.tiktok.com/@$clean/live")
                     .build()
 
-                val (httpCode, body) = TikTokRequestCoordinator.execute(request).use { response ->
+                val (httpCode, body) = TikTokRequestCoordinator.execute(request) { response ->
                     response.code to response.body?.string().orEmpty()
                 }
                 if (httpCode == 403 || httpCode == 429) {
