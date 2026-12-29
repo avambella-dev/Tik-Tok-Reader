@@ -146,15 +146,15 @@ class TikTokLiveConnector(
         var lastHost: String? = null
         var lastRedirectCount = 0
         repeat(4) { attempt ->
-            TikTokRequestCoordinator.execute(request) { response ->
+            val cookie = TikTokRequestCoordinator.execute(request) { response ->
                 lastHttpCode = response.code
                 lastContentType = response.header("Content-Type")
                 lastHost = response.request.url.host
                 var previous: Response? = response
                 var redirects = 0
-                var cookie: String? = null
-                while (previous != null && redirects < 10 && cookie == null) {
-                    cookie = previous.headers.values("Set-Cookie")
+                var foundCookie: String? = null
+                while (previous != null && redirects < 10 && foundCookie == null) {
+                    foundCookie = previous.headers.values("Set-Cookie")
                         .firstNotNullOfOrNull { header ->
                             TtwidCookieParser.fromCookieHeader(header)
                         }
@@ -162,18 +162,21 @@ class TikTokLiveConnector(
                     if (previous != null) redirects++
                 }
                 lastRedirectCount = redirects
-                if (cookie != null) {
-                    cachedTtwid = cookie
+                if (foundCookie != null) {
+                    cachedTtwid = foundCookie
                     cachedTtwidAt = System.currentTimeMillis()
-                    return cookie
-                }
-                if (response.code == 403 || response.code == 429) {
-                    throw IOException("TikTok limitó la preparación anónima (HTTP ${response.code}). Espera antes de volver a intentarlo; cambiar la IP desde la app no resolvería este límite.")
-                }
-                if (!response.isSuccessful) {
-                    throw IOException("TikTok respondió HTTP ${response.code} al solicitar la cookie anónima.")
+                    foundCookie
+                } else {
+                    if (response.code == 403 || response.code == 429) {
+                        throw IOException("TikTok limitó la preparación anónima (HTTP ${response.code}). Espera antes de volver a intentarlo; cambiar la IP desde la app no resolvería este límite.")
+                    }
+                    if (!response.isSuccessful) {
+                        throw IOException("TikTok respondió HTTP ${response.code} al solicitar la cookie anónima.")
+                    }
+                    null
                 }
             }
+            if (cookie != null) return cookie
             if (attempt < 3) Thread.sleep(1_000L shl attempt)
         }
         val contentType = lastContentType?.substringBefore(";") ?: "desconocido"
