@@ -3,6 +3,7 @@ package com.myclivebot.core
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Request
+import okhttp3.Response
 
 /**
  * Resolves public TikTok LIVE rooms independently from public profile/avatar lookups.
