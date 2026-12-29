@@ -19,6 +19,14 @@ object TikTokPublicProfileApi {
     private val cache = ConcurrentHashMap<String, CachedAvatar>()
     private val singleFlight = SingleFlight<String, LookupResult>()
 
+    suspend fun retryAvatarUrl(username: String, failedUrl: String): String? = withContext(Dispatchers.IO) {
+        val clean = normalizeUsername(username) ?: return@withContext null
+        TikTokAvatarFailureRegistry.markFailed(clean, failedUrl)
+        cache.remove(clean.lowercase())
+        log("retry", "failed_candidate_suppressed")
+        fetchAvatarUrl(clean)
+    }
+
     suspend fun fetchAvatarUrl(username: String): String? = withContext(Dispatchers.IO) {
         val clean = normalizeUsername(username) ?: run {
             log("lookup", "invalid_username")
@@ -67,7 +75,7 @@ object TikTokPublicProfileApi {
             if (candidates.isNotEmpty()) {
                 log("extract", "profile_html_candidates=" + candidates.size)
                 candidates.forEach { candidate ->
-                    if (validateImage(candidate)) return candidate
+                    if (!TikTokAvatarFailureRegistry.isFailed(username, candidate) && validateImage(candidate)) return candidate
                 }
             } else log("extract", "profile_html_no_avatar")
         }
@@ -97,7 +105,7 @@ object TikTokPublicProfileApi {
             if (candidates.isNotEmpty()) {
                 log("extract", "user_detail_candidates=" + candidates.size)
                 candidates.forEach { candidate ->
-                    if (validateImage(candidate)) return candidate
+                    if (!TikTokAvatarFailureRegistry.isFailed(username, candidate) && validateImage(candidate)) return candidate
                 }
             } else log("extract", "user_detail_no_avatar")
         }
