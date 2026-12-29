@@ -651,11 +651,13 @@ private fun BotApp(
     )
 
     var username by remember { mutableStateOf("") }
-    var recentUsernames by remember {
-        val storedProfiles = prefs.getString("recent_usernames_order", null)?.split("|")?.filter { it.isNotBlank() }
+    val storedRecentProfiles = remember {
+        prefs.getString("recent_usernames_order", null)?.split("|")?.filter { it.isNotBlank() }
             ?: prefs.getStringSet("recent_usernames", mutableSetOf<String>()).orEmpty().toList()
-        val limitedProfiles = storedProfiles.distinctBy { it.lowercase() }.take(3)
-        if (storedProfiles.size != limitedProfiles.size) {
+    }
+    var recentUsernames by remember {
+        val limitedProfiles = storedRecentProfiles.distinctBy { it.lowercase() }.take(3)
+        if (storedRecentProfiles.size != limitedProfiles.size) {
             prefs.edit()
                 .putStringSet("recent_usernames", limitedProfiles.toSet())
                 .putString("recent_usernames_order", limitedProfiles.joinToString("|"))
@@ -668,7 +670,7 @@ private fun BotApp(
             val parts = entry.split("\t", limit = 2)
             if (parts.size == 2 && parts[0].isNotBlank() && parts[1].startsWith("https://")) parts[0] to parts[1] else null
         }.toMap()
-        val legacyAvatars = limitedProfiles.mapNotNull { profile ->
+        val legacyAvatars = storedRecentProfiles.distinctBy { it.lowercase() }.take(3).mapNotNull { profile ->
             prefs.getString("profile_avatar_cache_$profile", null)
                 ?.takeIf { it.startsWith("https://") }
                 ?.let { profile to it }
