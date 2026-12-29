@@ -118,7 +118,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 -m unittest discover -s Android/app/src/main/python -p 'test_*.py'
+          python3 -m unittest discover -s Android/scripts/avatar_engine_tests -p 'test_*.py'
 
       - name: Run unit tests and build debug APK (pull requests)
         if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main') }}
