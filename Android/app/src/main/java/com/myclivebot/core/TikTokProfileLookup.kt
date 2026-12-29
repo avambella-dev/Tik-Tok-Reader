@@ -27,11 +27,15 @@ object TikTokProfileLookup {
      */
     internal fun extractAvatarUrls(payload: String): List<String> {
         if (payload.isBlank()) return emptyList()
+        val normalizedPayload = payload
+            .replace("\\\"", "\"", false)
+            .replace("&quot;", "\"", true)
+            .replace("&#34;", "\"", true)
         val candidates = mutableListOf<String>()
 
         // Public profile HTML can expose a usable image even when TikTok changes
         // the shape or location of its embedded hydration JSON.
-        META_TAG.findAll(payload).forEach { match ->
+        META_TAG.findAll(normalizedPayload).forEach { match ->
             val attributes = META_ATTRIBUTE.findAll(match.value).associate { attr ->
                 val value = attr.groups[2]?.value ?: attr.groups[3]?.value
                     ?: attr.groups[4]?.value.orEmpty()
@@ -42,15 +46,15 @@ object TikTokProfileLookup {
         }
 
         AVATAR_FIELDS.forEach { field ->
-            AVATAR_FIELD.findAll(payload).filter { it.groupValues[1].equals(field, true) }.forEach { match ->
+            AVATAR_FIELD.findAll(normalizedPayload).filter { it.groupValues[1].equals(field, true) }.forEach { match ->
                 var index = match.range.last + 1
                 while (index < payload.length && payload[index].isWhitespace()) index++
                 when (payload.getOrNull(index)) {
-                    '"' -> readJsonString(payload, index)?.let(candidates::add)
+                    '"' -> readJsonString(normalizedPayload, index)?.let(candidates::add)
                     '{' -> {
-                        val objectEnd = findJsonObjectEnd(payload, index)
+                        val objectEnd = findJsonObjectEnd(normalizedPayload, index)
                         if (objectEnd > index) {
-                            val avatarObject = payload.substring(index, objectEnd + 1)
+                            val avatarObject = normalizedPayload.substring(index, objectEnd + 1)
                             URL_LIST.findAll(avatarObject).forEach { listMatch ->
                                 QUOTED_VALUE.findAll(listMatch.groupValues[1]).forEach { value ->
                                     candidates.add(decodeTransportEscapes(value.groupValues[1]))
