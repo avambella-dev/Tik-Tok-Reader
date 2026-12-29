@@ -25,7 +25,7 @@ object TikTokPublicProfileApi {
                 .header("Accept", "text/html,application/xhtml+xml")
                 .header("Accept-Language", "es-MX,es;q=0.9,en;q=0.7")
                 .build()
-            val profileAvatar = TikTokRequestCoordinator.execute(profileRequest).use { response ->
+            val profileAvatar = TikTokRequestCoordinator.execute(profileRequest) { response ->
                 if (!response.isSuccessful) null
                 else response.body?.string()?.let(TikTokProfileLookup::extractAvatarUrl)
             }
@@ -47,7 +47,7 @@ object TikTokPublicProfileApi {
                 .header("Accept-Language", "es-MX,es;q=0.9,en;q=0.8")
                 .header("Referer", "https://www.tiktok.com/@$clean")
                 .build()
-            TikTokRequestCoordinator.execute(detailRequest).use { response ->
+            TikTokRequestCoordinator.execute(detailRequest) { response ->
                 if (!response.isSuccessful) null
                 else response.body?.string()?.let(TikTokProfileLookup::extractAvatarUrl)
             }
