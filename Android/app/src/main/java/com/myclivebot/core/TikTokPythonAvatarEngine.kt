@@ -23,7 +23,7 @@ internal object TikTokPythonAvatarEngine {
                     .mapNotNull { value -> value.toString().takeIf { it.isNotBlank() } }
             }
         } catch (error: Exception) {
-            Log.w(TAG, "Python extractor unavailable; using native fallback (${error.javaClass.simpleName})")
+            Log.w(TAG, "Python extractor unavailable (${error.javaClass.simpleName})")
             emptyList()
         }
     }
