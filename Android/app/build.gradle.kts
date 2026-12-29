@@ -15,6 +15,10 @@ android {
         targetSdk = 35
         versionCode = 41
         versionName = "0.13.24"
+        ndk {
+            // Keep all ABIs supported by Python 3.11 and the existing Android app.
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+        }
     }
 
     signingConfigs {
@@ -50,9 +54,11 @@ android {
     kotlinOptions { jvmTarget = "17" }
 }
 
-python {
-    // Embedded runtime is initialized only on the first avatar lookup.
-    version = "3.11"
+chaquopy {
+    defaultConfig {
+        // Runtime is initialized only on the first avatar lookup.
+        version = "3.11"
+    }
 }
 
 dependencies {
