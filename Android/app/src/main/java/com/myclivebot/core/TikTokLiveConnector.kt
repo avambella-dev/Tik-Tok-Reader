@@ -116,7 +116,7 @@ class TikTokLiveConnector(
 
     /** Reuses the same validated HTTP/WebView cookie recovery path for initial and retry connections. */
     private fun obtainTtwid(): String {
-        return try {
+        val acquired = try {
             fetchAnonymousDeviceCookie()
         } catch (httpError: Exception) {
             // Do not switch transports after an explicit platform rate-limit/deny response.
@@ -126,6 +126,8 @@ class TikTokLiveConnector(
             validateTtwid(recovered)
                 ?: throw IOException("WebView terminó la carga, pero TikTok no entregó una cookie ttwid válida.", httpError)
         }
+        return TikTokAnonymousCookieStore.remember(acquired)
+            ?: throw IOException("TikTok no proporcionó una cookie anónima válida.")
     }
 
     private fun fetchAnonymousDeviceCookie(): String =
