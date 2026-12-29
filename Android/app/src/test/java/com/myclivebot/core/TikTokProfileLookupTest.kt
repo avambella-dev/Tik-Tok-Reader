@@ -97,4 +97,40 @@ class TikTokProfileLookupTest {
         )
     }
 
+    @Test
+    fun extractsAvatarFromOpenGraphMetaTag() {
+        val html = """<html><head><meta property="og:image" content="https://p16-sign.tiktokcdn-us.com/avatar.jpg?x=1&amp;y=2"></head></html>"""
+        assertEquals(
+            "https://p16-sign.tiktokcdn-us.com/avatar.jpg?x=1&y=2",
+            TikTokProfileLookup.extractAvatarUrl(html)
+        )
+    }
+
+    @Test
+    fun extractsEveryUrlFromAvatarObjectUrlList() {
+        val payload = """{"avatarLarger":{"urlList":["https://p16-sign.tiktokcdn-us.com/a.jpeg","https://p16-sign.tiktokcdn-us.com/b.jpeg"]}}"""
+        assertEquals(
+            listOf(
+                "https://p16-sign.tiktokcdn-us.com/a.jpeg",
+                "https://p16-sign.tiktokcdn-us.com/b.jpeg"
+            ),
+            TikTokProfileLookup.extractAvatarUrls(payload)
+        )
+    }
+
+    @Test
+    fun extractsAvatarObjectUriAndDecodesEscapedUrl() {
+        val payload = """{"avatarMedium":{"uri":"https:\/\/p16-sign.tiktokcdn-us.com\/avatar.webp?x=1\u0026y=2"}}"""
+        assertEquals(
+            "https://p16-sign.tiktokcdn-us.com/avatar.webp?x=1&y=2",
+            TikTokProfileLookup.extractAvatarUrl(payload)
+        )
+    }
+
+    @Test
+    fun rejectsUntrustedOpenGraphImageHost() {
+        val html = """<meta property="og:image" content="https://tiktokcdn-us.com.attacker.example/avatar.jpg">"""
+        assertNull(TikTokProfileLookup.extractAvatarUrl(html))
+    }
+
 }
