@@ -69,7 +69,6 @@ class TikTokProfileLookupTest {
         val payload = """{"avatar":{"url_list":["https://evil.example/avatar.jpeg"]}}"""
         assertNull(TikTokProfileLookup.extractAvatarUrl(payload))
     }
-}
 
     @Test
     fun rejectsAvatarUrlOnLookalikeHost() {
@@ -86,3 +85,4 @@ class TikTokProfileLookupTest {
             TikTokProfileLookup.extractAvatarUrl(payload)
         )
     }
+}
