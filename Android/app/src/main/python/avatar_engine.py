@@ -64,12 +64,12 @@ def _walk_json(value, output):
 
 
 def _decode_transport(value):
-    value = unescape(str(value)).strip().replace("\\/", "/")
+    value = unescape(str(value)).strip().replace(r"\/", "/")
     for encoded, decoded in (
-        ("\\\\u002F", "/"), ("\\u002F", "/"),
-        ("\\\\u0026", "&"), ("\\u0026", "&"),
-        ("\\\\u003D", "="), ("\\u003D", "="),
-        ("\\\\u003F", "?"), ("\\u003F", "?"),
+        (r"\\u002F", "/"), (r"\u002F", "/"),
+        (r"\\u0026", "&"), (r"\u0026", "&"),
+        (r"\\u003D", "="), (r"\u003D", "="),
+        (r"\\u003F", "?"), (r"\u003F", "?"),
     ):
         value = value.replace(encoded, decoded)
     return value.strip("\"' ")
@@ -101,7 +101,7 @@ def extract_avatar_urls(payload):
     except Exception:
         pass
 
-    scripts = re.findall(r"<script\\b[^>]*>(.*?)</script\\s*>", payload,
+    scripts = re.findall(r"<script\b[^>]*>(.*?)</script\s*>", payload,
                          flags=re.IGNORECASE | re.DOTALL)
     decoder = json.JSONDecoder()
     for script in scripts:
@@ -121,7 +121,7 @@ def extract_avatar_urls(payload):
                 continue
 
     field_pattern = re.compile(
-        r"""["'](?:avatarLarger|avatarMedium|avatarThumb|avatar_larger|avatar_medium|avatar_thumb|avatarUrl|avatar_url|avatar)["']\\s*:\\s*["']((?:\\\\.|[^"'])+)["']""",
+        r"""["'](?:avatarLarger|avatarMedium|avatarThumb|avatar_larger|avatar_medium|avatar_thumb|avatarUrl|avatar_url|avatar)["']\s*:\s*["']((?:\\.|[^"'])+)["']""",
         re.IGNORECASE,
     )
     candidates.extend(match.group(1) for match in field_pattern.finditer(payload))
