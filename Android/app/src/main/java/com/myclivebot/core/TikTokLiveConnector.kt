@@ -109,47 +109,11 @@ class TikTokLiveConnector(
     }
 
     private fun resolveLiveRoom(username: String): String {
-        val url = HttpUrl.Builder()
-            .scheme("https")
-            .host("www.tiktok.com")
-            .addPathSegments("api-live/user/room/")
-            .addQueryParameter("aid", "1988")
-            .addQueryParameter("app_name", "tiktok_web")
-            .addQueryParameter("device_platform", "web_pc")
-            .addQueryParameter("uniqueId", username)
-            .addQueryParameter("sourceType", "54")
-            .build()
-
-        val request = Request.Builder()
-            .url(url)
-            .header("User-Agent", USER_AGENT)
-            .header("Accept", "application/json")
-            .header("Accept-Language", "es-MX,es;q=0.9,en;q=0.8")
-            .header("Referer", "https://www.tiktok.com/@$username/live")
-            .build()
-
-        http.newCall(request).execute().use { response ->
-            val body = response.body?.string().orEmpty()
-            if (!response.isSuccessful) {
-                throw IOException("TikTok respondió HTTP ${response.code} al buscar el LIVE.")
-            }
-            if (body.isBlank()) throw IOException("TikTok devolvió una respuesta vacía.")
-            val json = JSONObject(body)
-            val statusCode = json.optInt("statusCode", 0)
-            if (statusCode != 0) {
-                throw IOException(json.optString("message", "TikTok rechazó la consulta."))
-            }
-            val data = json.optJSONObject("data")
-                ?: throw IOException("TikTok no devolvió datos del usuario.")
-            val user = data.optJSONObject("user")
-                ?: throw IOException("No se encontró ese usuario o no puede transmitir.")
-            val liveRoom = data.optJSONObject("liveRoom")
-            val roomId = user.optString("roomId")
-            if (roomId.isBlank() || roomId == "0" || liveRoom?.optInt("status", 4) != 2) {
-                throw IOException("@$username no está transmitiendo en LIVE en este momento.")
-            }
-            return roomId
+        val roomId = TikTokProfileLookup.resolveLiveRoomIdBlocking(username)
+        if (roomId.isBlank()) {
+            throw IOException("@$username no está transmitiendo en LIVE en este momento.")
         }
+        return roomId
     }
 
     private fun validateTtwid(value: String): String? =
