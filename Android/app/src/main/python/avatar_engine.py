@@ -1,4 +1,4 @@
-"""Local TikTok avatar candidate extractor. No network or background tasks."""
+"""Local TikTok avatar candidate extractor. No network or background tasks. Runtime is demand-driven."""
 from html import unescape
 from html.parser import HTMLParser
 import json
