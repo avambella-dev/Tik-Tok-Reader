@@ -2,70 +2,22 @@ package com.myclivebot.core
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.net.URI
-import java.util.concurrent.TimeUnit
 
 /**
  * Reads public TikTok profile data for the Home avatar and LIVE indicator.
  * It is independent from LIVE connection, authentication and reader services.
  */
 object TikTokProfileLookup {
-    private val client = OkHttpClient.Builder()
-        .callTimeout(10, TimeUnit.SECONDS)
-        .connectTimeout(6, TimeUnit.SECONDS)
-        .readTimeout(8, TimeUnit.SECONDS)
-        .followRedirects(true)
-        .build()
-
     private const val LIVE_ROOM_CACHE_TTL_MS = 6_000L
     private const val LIVE_ROOM_OFFLINE_CACHE_TTL_MS = 2_000L
     private const val LIVE_ROOM_REQUEST_INTERVAL_MS = 900L
     private const val LIVE_ROOM_TRANSIENT_RETRIES = 2
     private const val LIVE_ROOM_RETRY_BASE_MS = 900L
 
-    suspend fun fetchAvatarUrl(username: String): String? = withContext(Dispatchers.IO) {
-        val clean = username.trim().removePrefix("@").substringBefore("/").takeIf {
-            it.matches(Regex("[A-Za-z0-9._]{1,24}"))
-        } ?: return@withContext null
-
-        runCatching {
-            val userAgent = "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/130.0 Mobile Safari/537.36"
-            val profileRequest = Request.Builder()
-                .url("https://www.tiktok.com/@$clean")
-                .header("User-Agent", userAgent)
-                .header("Accept", "text/html,application/xhtml+xml")
-                .header("Accept-Language", "es-MX,es;q=0.9,en;q=0.7")
-                .build()
-            val profileAvatar = client.newCall(profileRequest).execute().use { response ->
-                if (!response.isSuccessful) null else response.body?.string()?.let(::extractAvatarUrl)
-            }
-            if (!profileAvatar.isNullOrBlank()) return@runCatching profileAvatar
-
-            // TikTok may omit avatarLarger from the public profile HTML.
-            // The public user-detail endpoint can still expose avatarMedium/avatarThumb.
-            val detailUrl = okhttp3.HttpUrl.Builder()
-                .scheme("https")
-                .host("www.tiktok.com")
-                .addPathSegments("api/user/detail/")
-                .addQueryParameter("aid", "1988")
-                .addQueryParameter("app_name", "tiktok_web")
-                .addQueryParameter("device_platform", "web_pc")
-                .addQueryParameter("uniqueId", clean)
-                .build()
-            val detailRequest = Request.Builder()
-                .url(detailUrl)
-                .header("User-Agent", userAgent)
-                .header("Accept", "application/json")
-                .header("Accept-Language", "es-MX,es;q=0.9,en;q=0.8")
-                .header("Referer", "https://www.tiktok.com/@$clean")
-                .build()
-            client.newCall(detailRequest).execute().use { response ->
-                if (!response.isSuccessful) null else response.body?.string()?.let(::extractAvatarUrl)
-            }
-        }.getOrNull()
-    }
+    suspend fun fetchAvatarUrl(username: String): String? =
+        TikTokPublicProfileApi.fetchAvatarUrl(username)
 
     private data class LiveRoomCacheEntry(val roomId: String, val expiresAtMs: Long)
 
@@ -110,7 +62,7 @@ object TikTokProfileLookup {
                     .header("Referer", "https://www.tiktok.com/@$clean/live")
                     .build()
 
-                val (httpCode, body) = client.newCall(request).execute().use { response ->
+                val (httpCode, body) = TikTokRequestCoordinator.execute(request).use { response ->
                     response.code to response.body?.string().orEmpty()
                 }
                 if (httpCode == 403 || httpCode == 429) {
