@@ -1,6 +1,7 @@
 package com.myclivebot.core
 
 import android.util.Log
+import android.webkit.CookieManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -185,12 +186,25 @@ object TikTokPublicProfileApi {
         return false
     }
 
-    private fun baseRequest(url: String): Request.Builder = Request.Builder()
-        .url(url)
-        .header("User-Agent", USER_AGENT)
-        .header("Accept-Language", "es-MX,es;q=0.9,en;q=0.8")
-        .header("Cache-Control", "no-cache")
-        .header("Pragma", "no-cache")
+    private fun baseRequest(url: String): Request.Builder {
+        val builder = Request.Builder()
+            .url(url)
+            .header("User-Agent", USER_AGENT)
+            .header("Accept-Language", "es-MX,es;q=0.9,en;q=0.8")
+            .header("Cache-Control", "no-cache")
+            .header("Pragma", "no-cache")
+
+        // Reuse only TikTok's anonymous device cookie when WebView has already
+        // acquired it. Never forward account/session cookies to this lookup.
+        val ttwid = runCatching {
+            TtwidCookieParser.fromCookieHeader(
+                CookieManager.getInstance().getCookie("https://www.tiktok.com/")
+            )
+        }.getOrNull()
+        if (!ttwid.isNullOrBlank()) builder.header("Cookie", "ttwid=$ttwid")
+        log("request", if (ttwid.isNullOrBlank()) "anonymous_cookie=absent" else "anonymous_cookie=ttwid")
+        return builder
+    }
 
     private fun normalizeUsername(username: String): String? {
         val clean = username.trim().removePrefix("@").substringBefore("/").trim()
