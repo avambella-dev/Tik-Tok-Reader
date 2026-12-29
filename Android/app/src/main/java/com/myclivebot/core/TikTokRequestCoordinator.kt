@@ -2,7 +2,6 @@ package com.myclivebot.core
 
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.Response
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 
@@ -26,11 +25,11 @@ object TikTokRequestCoordinator {
         .retryOnConnectionFailure(true)
         .build()
 
-    fun execute(request: Request): Response {
+    fun <T> execute(request: Request, consume: (Response) -> T): T {
         permits.acquireUninterruptibly()
         try {
             paceRequestStart()
-            return httpClient.newCall(request).execute()
+            return httpClient.newCall(request).execute().use(consume)
         } finally {
             permits.release()
         }
