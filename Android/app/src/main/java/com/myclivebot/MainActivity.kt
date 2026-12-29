@@ -699,7 +699,10 @@ private fun BotApp(
     val cachedProfileAvatar = cachedTikTokAvatar(recentAvatarUrls, normalizedProfileUsername)
         ?: normalizedProfileUsername.takeIf { it.isNotBlank() }?.let { prefs.getString("profile_avatar_cache_$it", null) }
     val selectedProfileAvatar = cachedTikTokAvatar(recentAvatarUrls, selectedProfileUsername)
-        ?: selectedProfileUsername.takeIf { it.isNotBlank() }?.let { prefs.getString("profile_avatar_cache_$it", null) }
+        ?: selectedProfileUsername.takeIf { it.isNotBlank() }?.let { profile ->
+            prefs.getString("profile_avatar_cache_$profile", null)
+                ?.takeIf { prefs.getLong("profile_avatar_cache_time_$profile", 0L) > System.currentTimeMillis() - 900_000L }
+        }
     val selectedProfileLive = recentLiveStatuses[selectedProfileUsername]
     LaunchedEffect(startupWorkEnabled, selectedProfileUsername) {
         if (!startupWorkEnabled) return@LaunchedEffect
@@ -712,7 +715,10 @@ private fun BotApp(
     LaunchedEffect(startupWorkEnabled, normalizedProfileUsername, profileSearchNonce) {
         if (!startupWorkEnabled) return@LaunchedEffect
         profileAvatarUrl = cachedProfileAvatar
-            ?: normalizedProfileUsername.takeIf { it.isNotBlank() }?.let { prefs.getString("profile_avatar_cache_$it", null) }
+            ?: normalizedProfileUsername.takeIf { it.isNotBlank() }?.let { profile ->
+                prefs.getString("profile_avatar_cache_$profile", null)
+                    ?.takeIf { prefs.getLong("profile_avatar_cache_time_$profile", 0L) > System.currentTimeMillis() - 900_000L }
+            }
         profileIsLive = null
         if (normalizedProfileUsername.isBlank()) {
             profileLookupBusy = false
@@ -724,22 +730,25 @@ private fun BotApp(
                     TikTokProfileLookup.fetchLiveStatus(normalizedProfileUsername)
                 }
             }
-            val fetchedAvatar = profileLookupSemaphore.withPermit {
-                TikTokProfileLookup.fetchAvatarUrl(normalizedProfileUsername)
-            }
-            if (!fetchedAvatar.isNullOrBlank()) {
-                profileAvatarUrl = fetchedAvatar
-                prefs.edit().putString("profile_avatar_cache_$normalizedProfileUsername", fetchedAvatar)
-                    .putLong("profile_avatar_cache_time_$normalizedProfileUsername", System.currentTimeMillis()).apply()
-                if (recentUsernames.any { it.equals(normalizedProfileUsername, true) }) {
-                    recentAvatarUrls = recentAvatarUrls + (normalizedProfileUsername to fetchedAvatar)
-                    prefs.edit().putStringSet(
-                        "recent_user_avatars",
-                        recentAvatarUrls.map { (name, avatar) -> "$name\t$avatar" }.toSet()
-                    ).apply()
+            try {
+                val fetchedAvatar = profileLookupSemaphore.withPermit {
+                    TikTokProfileLookup.fetchAvatarUrl(normalizedProfileUsername)
                 }
+                if (!fetchedAvatar.isNullOrBlank()) {
+                    profileAvatarUrl = fetchedAvatar
+                    prefs.edit().putString("profile_avatar_cache_$normalizedProfileUsername", fetchedAvatar)
+                        .putLong("profile_avatar_cache_time_$normalizedProfileUsername", System.currentTimeMillis()).apply()
+                    if (recentUsernames.any { it.equals(normalizedProfileUsername, true) }) {
+                        recentAvatarUrls = recentAvatarUrls + (normalizedProfileUsername to fetchedAvatar)
+                        prefs.edit().putStringSet(
+                            "recent_user_avatars",
+                            recentAvatarUrls.map { (name, avatar) -> "$name\t$avatar" }.toSet()
+                        ).apply()
+                    }
+                }
+            } finally {
+                profileLookupBusy = false
             }
-            profileLookupBusy = false
         }
     }
     LaunchedEffect(startupWorkEnabled, recentUsernames, selectedProfileUsername) {
@@ -1431,7 +1440,7 @@ private fun BotApp(
                                         DropdownMenuItem(
                                             text = {
                                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                                                    AsyncImage(model = tikTokAvatarImageRequest(context, recentAvatarUrls[recent]), contentDescription = null, modifier = Modifier.size(34.dp).clip(CircleShape).background(appTheme.surfaceVariant), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                                    AsyncImage(model = tikTokAvatarImageRequest(context, cachedTikTokAvatar(recentAvatarUrls, recent)), contentDescription = null, modifier = Modifier.size(34.dp).clip(CircleShape).background(appTheme.surfaceVariant), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                                                     Column(Modifier.weight(1f)) {
                                                         Text("@$recent", fontWeight = if (recent.equals(selectedProfileUsername, true)) FontWeight.Bold else FontWeight.Normal)
                                                         Text(if (recentLiveStatuses[recent] == true) "EN LIVE" else if (recentLiveStatuses[recent] == false) "FUERA DE LIVE" else "Estado sin consultar", style = MaterialTheme.typography.labelSmall, color = appTheme.muted)
@@ -1522,7 +1531,7 @@ private fun BotApp(
                                     Surface(onClick = { if (!connected) { selectedProfileUsername = profileName; username = ""; showConnectionProfiles = false } }, modifier = Modifier.fillMaxWidth().height(62.dp), shape = RoundedCornerShape(15.dp), color = if (selected) Color(0xFF161616) else Color.Transparent, border = androidx.compose.foundation.BorderStroke(if (selected) 1.dp else 0.dp, if (selected) Color.White else Color.Transparent)) {
                                         Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                             Box(Modifier.size(42.dp).clip(CircleShape).background(Color(0xFF1C1C1C)), contentAlignment = Alignment.Center) {
-                                                val avatar = recentAvatarUrls[profileName]
+                                                val avatar = cachedTikTokAvatar(recentAvatarUrls, profileName)
                                                 if (!avatar.isNullOrBlank()) AsyncImage(model = tikTokAvatarImageRequest(context, avatar), contentDescription = null, modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                                                 else Text(profileName.firstOrNull()?.uppercase() ?: "?", color = Color.White, fontWeight = FontWeight.Bold)
                                             }
