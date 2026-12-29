@@ -5,7 +5,7 @@ import com.chaquo.python.Python
 import com.chaquo.python.android.AndroidPlatform
 import com.myclivebot.TikTokReaderApplication
 
-/** Lazy bridge: Python extracts candidates; Kotlin owns all network and cache work. */
+/** Lazy bridge: Python extracts candidates; Kotlin owns all network and cache work. Python is never started by application startup. */
 internal object TikTokPythonAvatarEngine {
     private const val TAG = "TikTokAvatarPython"
     private val lock = Any()
