@@ -21,11 +21,10 @@ class TikTokProfileLookupTest {
     }
 
     @Test
-    fun returnsNullWhenProfileHtmlDoesNotContainAvatar() {
+    fun returnsNullWhenProfilePayloadDoesNotContainAvatar() {
         assertNull(TikTokProfileLookup.extractAvatarUrl("<html>profile unavailable</html>"))
     }
 
-    
     @Test
     fun fallsBackToMediumAndThumbAvatarFields() {
         assertEquals(
@@ -38,7 +37,6 @@ class TikTokProfileLookupTest {
         )
     }
 
-
     @Test
     fun skipsUntrustedLargerAvatarAndUsesTrustedMediumAvatar() {
         val profile = """{"avatarLarger":"https://evil.example/avatar.jpg","avatarMedium":"https://p16-sign.tiktokcdn-us.com/medium.jpeg"}"""
@@ -48,4 +46,27 @@ class TikTokProfileLookupTest {
         )
     }
 
+    @Test
+    fun extractsSnakeCaseAvatarAndUrlListFromNestedApiResponse() {
+        val payload = """{"userInfo":{"user":{"avatar_larger":{"url_list":["https://p16-sign.tiktokcdn-us.com/avatar.jpeg"]}}}}"""
+        assertEquals(
+            "https://p16-sign.tiktokcdn-us.com/avatar.jpeg",
+            TikTokProfileLookup.extractAvatarUrl(payload)
+        )
+    }
+
+    @Test
+    fun supportsAvatarUrlFieldAndHtmlEscaping() {
+        val payload = """<script>{"avatar_url":"https:\/\/p16-sign.tiktokcdn-us.com\/avatar.jpeg?x=1&amp;y=2"}</script>"""
+        assertEquals(
+            "https://p16-sign.tiktokcdn-us.com/avatar.jpeg?x=1&y=2",
+            TikTokProfileLookup.extractAvatarUrl(payload)
+        )
+    }
+
+    @Test
+    fun rejectsUntrustedUrlInsideNestedAvatarObject() {
+        val payload = """{"avatar":{"url_list":["https://evil.example/avatar.jpeg"]}}"""
+        assertNull(TikTokProfileLookup.extractAvatarUrl(payload))
+    }
 }
