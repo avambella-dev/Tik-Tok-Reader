@@ -101,6 +101,14 @@ def extract_avatar_urls(payload):
     except Exception:
         pass
 
+    # API endpoints may return JSON directly instead of HTML.
+    # Walk the complete document so nested userInfo.user.avatar_larger.url_list
+    # structures are handled by the same bounded recursive extractor.
+    try:
+        _walk_json(json.loads(payload), candidates)
+    except (ValueError, TypeError):
+        pass
+
     scripts = re.findall(r"<script\b[^>]*>(.*?)</script\s*>", payload,
                          flags=re.IGNORECASE | re.DOTALL)
     decoder = json.JSONDecoder()
