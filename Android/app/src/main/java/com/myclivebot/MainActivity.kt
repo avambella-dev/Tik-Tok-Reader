@@ -158,9 +158,18 @@ private fun DesignSvgIcon(
     }
 }
 
-private fun cachedTikTokAvatar(avatars: Map<String, String>, username: String): String? =
-    avatars.entries.firstOrNull { it.key.equals(username, ignoreCase = true) }
-        ?.value?.takeIf { it.startsWith("https://") }
+private fun cachedTikTokAvatar(
+    avatars: Map<String, String>,
+    username: String,
+    prefs: android.content.SharedPreferences
+): String? {
+    val entry = avatars.entries.firstOrNull { it.key.equals(username, ignoreCase = true) } ?: return null
+    val savedAt = prefs.getLong("profile_avatar_cache_time_${entry.key}", 0L)
+    return entry.value.takeIf {
+        it.startsWith("https://") && savedAt > 0L &&
+            System.currentTimeMillis() - savedAt in 0 until 600_000L
+    }
+}
 
 private fun isReaderConnectedStatus(status: String): Boolean =
     status.contains("conectado", ignoreCase = true) &&
@@ -696,12 +705,12 @@ private fun BotApp(
     val recentLiveStatuses = remember { mutableStateMapOf<String, Boolean?>() }
     val profileLookupSemaphore = remember { Semaphore(2) }
     val normalizedProfileUsername = username.trim().removePrefix("@").substringBefore("/").trim()
-    val cachedProfileAvatar = cachedTikTokAvatar(recentAvatarUrls, normalizedProfileUsername)
+    val cachedProfileAvatar = cachedTikTokAvatar(recentAvatarUrls, normalizedProfileUsername, prefs)
         ?: normalizedProfileUsername.takeIf { it.isNotBlank() }?.let { profile ->
             prefs.getString("profile_avatar_cache_$profile", null)
                 ?.takeIf { prefs.getLong("profile_avatar_cache_time_$profile", 0L) > System.currentTimeMillis() - 600_000L }
         }
-    val selectedProfileAvatar = cachedTikTokAvatar(recentAvatarUrls, selectedProfileUsername)
+    val selectedProfileAvatar = cachedTikTokAvatar(recentAvatarUrls, selectedProfileUsername, prefs)
         ?: selectedProfileUsername.takeIf { it.isNotBlank() }?.let { profile ->
             prefs.getString("profile_avatar_cache_$profile", null)
                 ?.takeIf { prefs.getLong("profile_avatar_cache_time_$profile", 0L) > System.currentTimeMillis() - 600_000L }
@@ -767,8 +776,9 @@ private fun BotApp(
         // Recover older per-profile avatar entries first, then fetch missing
         // images concurrently and publish the completed cache in one state update.
         val missingAvatarProfiles = recentUsernames.filter { recent ->
-            cachedTikTokAvatar(recentAvatarUrls, recent) == null &&
-                prefs.getString("profile_avatar_cache_$recent", null).isNullOrBlank()
+            cachedTikTokAvatar(recentAvatarUrls, recent, prefs) == null &&
+                (prefs.getString("profile_avatar_cache_$recent", null).isNullOrBlank() ||
+                    prefs.getLong("profile_avatar_cache_time_$recent", 0L) <= System.currentTimeMillis() - 600_000L)
         }
         val fetchedAvatars = coroutineScope {
             missingAvatarProfiles.map { recent ->
@@ -1443,7 +1453,7 @@ private fun BotApp(
                                         DropdownMenuItem(
                                             text = {
                                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                                                    AsyncImage(model = tikTokAvatarImageRequest(context, cachedTikTokAvatar(recentAvatarUrls, recent)), contentDescription = null, modifier = Modifier.size(34.dp).clip(CircleShape).background(appTheme.surfaceVariant), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                                    AsyncImage(model = tikTokAvatarImageRequest(context, cachedTikTokAvatar(recentAvatarUrls, recent, prefs)), contentDescription = null, modifier = Modifier.size(34.dp).clip(CircleShape).background(appTheme.surfaceVariant), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                                                     Column(Modifier.weight(1f)) {
                                                         Text("@$recent", fontWeight = if (recent.equals(selectedProfileUsername, true)) FontWeight.Bold else FontWeight.Normal)
                                                         Text(if (recentLiveStatuses[recent] == true) "EN LIVE" else if (recentLiveStatuses[recent] == false) "FUERA DE LIVE" else "Estado sin consultar", style = MaterialTheme.typography.labelSmall, color = appTheme.muted)
@@ -1534,7 +1544,7 @@ private fun BotApp(
                                     Surface(onClick = { if (!connected) { selectedProfileUsername = profileName; username = ""; showConnectionProfiles = false } }, modifier = Modifier.fillMaxWidth().height(62.dp), shape = RoundedCornerShape(15.dp), color = if (selected) Color(0xFF161616) else Color.Transparent, border = androidx.compose.foundation.BorderStroke(if (selected) 1.dp else 0.dp, if (selected) Color.White else Color.Transparent)) {
                                         Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                             Box(Modifier.size(42.dp).clip(CircleShape).background(Color(0xFF1C1C1C)), contentAlignment = Alignment.Center) {
-                                                val avatar = cachedTikTokAvatar(recentAvatarUrls, profileName)
+                                                val avatar = cachedTikTokAvatar(recentAvatarUrls, profileName, prefs)
                                                 if (!avatar.isNullOrBlank()) AsyncImage(model = tikTokAvatarImageRequest(context, avatar), contentDescription = null, modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                                                 else Text(profileName.firstOrNull()?.uppercase() ?: "?", color = Color.White, fontWeight = FontWeight.Bold)
                                             }
@@ -1808,7 +1818,7 @@ private fun BotApp(
                                                         border = androidx.compose.foundation.BorderStroke(if (isSelected) 2.dp else 1.dp, if (isSelected) Color.White else Color(0xFF2A2A2A))
                                                     ) {
                                                         Box(contentAlignment = Alignment.Center) {
-                                                            val avatar = cachedTikTokAvatar(recentAvatarUrls, profileName)
+                                                            val avatar = cachedTikTokAvatar(recentAvatarUrls, profileName, prefs)
                                                                 ?: prefs.getString("profile_avatar_cache_$profileName", null)
                                                                     ?.takeIf { prefs.getLong("profile_avatar_cache_time_$profileName", 0L) > System.currentTimeMillis() - 600_000L }
                                                             if (!avatar.isNullOrBlank()) AsyncImage(model = tikTokAvatarImageRequest(context, avatar), contentDescription = "Perfil " + profileName, modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
