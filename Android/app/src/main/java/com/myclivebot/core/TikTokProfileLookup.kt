@@ -21,74 +21,146 @@ object TikTokProfileLookup {
 
     internal fun extractAvatarUrl(payload: String): String? = extractAvatarUrls(payload).firstOrNull()
 
-    /** Returns every trusted avatar candidate in TikTok's preferred field order. */
+    /**
+     * Extracts profile images from TikTok's HTML metadata and embedded user JSON.
+     * Handles direct strings and avatar objects containing urlList/url_list/uri/url.
+     */
     internal fun extractAvatarUrls(payload: String): List<String> {
-        // TikTok may return HTML-embedded JSON, escaped JSON, or nested user
-        // objects. Normalize transport escaping before examining avatar fields.
-        val normalized = payload
-            .replace("\\\\u002F", "/")
-            .replace("\\u002F", "/")
-            .replace("\\\\u0026", "&")
-            .replace("\\u0026", "&")
-            .replace("\\\\u003D", "=")
-            .replace("\\u003D", "=")
-            .replace("\\\\u003F", "?")
-            .replace("\\u003F", "?")
-            .replace("\\\\/", "/")
-            .replace("\\/", "/")
-            .replace("\\\\\"", "\"")
-            .replace("\\\"", "\"")
-            .replace("&amp;", "&")
-
-        val avatarFields = listOf(
-            "avatarLarger", "avatarMedium", "avatarThumb",
-            "avatar_larger", "avatar_medium", "avatar_thumb",
-            "avatarUrl", "avatar_url", "avatar"
-        )
+        if (payload.isBlank()) return emptyList()
         val candidates = mutableListOf<String>()
-        avatarFields.forEach { field ->
-            val quotedValue = Regex(
-                "\"$field\"\\s*:\\s*\"((?:\\\\.|[^\"])*)\"",
-                RegexOption.IGNORE_CASE
-            ).findAll(normalized).forEach { match ->
-                match.groupValues.getOrNull(1)?.let(candidates::add)
+
+        // Public profile HTML can expose a usable image even when TikTok changes
+        // the shape or location of its embedded hydration JSON.
+        META_TAG.findAll(payload).forEach { match ->
+            val attributes = META_ATTRIBUTE.findAll(match.value).associate { attr ->
+                val value = attr.groups[2]?.value ?: attr.groups[3]?.value
+                    ?: attr.groups[4]?.value.orEmpty()
+                attr.groups[1]?.value.orEmpty().lowercase() to decodeTransportEscapes(value)
             }
-            val listValue = Regex(
-                "\"$field\"\\s*:\\s*\\{[\\s\\S]{0,3000}?\"(?:urlList|url_list)\"\\s*:\\s*\\[\\s*\"((?:\\\\.|[^\"])*)\"",
-                RegexOption.IGNORE_CASE
-            ).findAll(normalized).forEach { match ->
-                match.groupValues.getOrNull(1)?.let(candidates::add)
+            val key = (attributes["property"] ?: attributes["name"]).orEmpty().lowercase()
+            if (key in META_IMAGE_KEYS) attributes["content"]?.let(candidates::add)
+        }
+
+        AVATAR_FIELDS.forEach { field ->
+            AVATAR_FIELD.findAll(payload).filter { it.groupValues[1].equals(field, true) }.forEach { match ->
+                var index = match.range.last + 1
+                while (index < payload.length && payload[index].isWhitespace()) index++
+                when (payload.getOrNull(index)) {
+                    '"' -> readJsonString(payload, index)?.let(candidates::add)
+                    '{' -> {
+                        val objectEnd = findJsonObjectEnd(payload, index)
+                        if (objectEnd > index) {
+                            val avatarObject = payload.substring(index, objectEnd + 1)
+                            URL_LIST.findAll(avatarObject).forEach { listMatch ->
+                                QUOTED_VALUE.findAll(listMatch.groupValues[1]).forEach { value ->
+                                    candidates.add(decodeTransportEscapes(value.groupValues[1]))
+                                }
+                            }
+                            OBJECT_URL.findAll(avatarObject).forEach { value ->
+                                candidates.add(decodeTransportEscapes(value.groupValues[1]))
+                            }
+                        }
+                    }
+                }
             }
         }
 
-        val allowedDomains = listOf(
-            "tiktokcdn.com",
-            "tiktokcdn-us.com",
-            "tiktokcdn-eu.com",
-            "tiktokcdn-in.com",
-            "byteoversea.com",
-            "ibytedtos.com",
-            "byteimg.com",
-            "muscdn.com"
-        )
-        return candidates.mapNotNull { raw ->
-            val url = raw
-                .replace("\\\\u002F", "/")
-                .replace("\\u002F", "/")
-                .replace("\\\\u0026", "&")
-                .replace("\\u0026", "&")
-                .replace("\\\\/", "/")
-                .replace("\\/", "/")
-                .replace("\\\"", "\"")
-                .replace("\\\\", "")
-                .replace("\\", "")
-                .trim()
-            val parsed = runCatching { URI(url) }.getOrNull() ?: return@mapNotNull null
-            val host = parsed.host.orEmpty().lowercase()
-            url.takeIf {
-                parsed.scheme.equals("https", true) &&
-                    allowedDomains.any { domain -> host == domain || host.endsWith(".$domain") }
-            }
-        }.distinct()
+        return candidates.mapNotNull(::trustedAvatarUrl).distinct()
     }
+
+    private fun readJsonString(source: String, quoteIndex: Int): String? {
+        if (source.getOrNull(quoteIndex) != '"') return null
+        val result = StringBuilder()
+        var escaped = false
+        for (index in quoteIndex + 1 until source.length) {
+            val char = source[index]
+            if (escaped) {
+                result.append('\\').append(char)
+                escaped = false
+            } else when (char) {
+                '\\' -> escaped = true
+                '"' -> return decodeTransportEscapes(result.toString())
+                else -> result.append(char)
+            }
+        }
+        return null
+    }
+
+    /** Returns the closing brace while respecting quoted strings and escapes. */
+    private fun findJsonObjectEnd(source: String, start: Int): Int {
+        var depth = 0
+        var inString = false
+        var escaped = false
+        for (index in start until source.length) {
+            val char = source[index]
+            if (inString) {
+                if (escaped) escaped = false
+                else when (char) {
+                    '\\' -> escaped = true
+                    '"' -> inString = false
+                }
+            } else when (char) {
+                '"' -> inString = true
+                '{' -> depth++
+                '}' -> {
+                    depth--
+                    if (depth == 0) return index
+                }
+            }
+        }
+        return -1
+    }
+
+    private fun decodeTransportEscapes(value: String): String =
+        value.replace("\\\\u002F", "/", true)
+            .replace("\\u002F", "/", true)
+            .replace("\\\\u0026", "&", true)
+            .replace("\\u0026", "&", true)
+            .replace("\\\\u003D", "=", true)
+            .replace("\\u003D", "=", true)
+            .replace("\\\\u003F", "?", true)
+            .replace("\\u003F", "?", true)
+            .replace("\\\\/", "/")
+            .replace("\\/", "/")
+            .replace("\\\"", "\"")
+            .replace("&amp;", "&", true)
+
+    private fun trustedAvatarUrl(raw: String): String? {
+        val url = decodeTransportEscapes(raw).trim()
+        val parsed = runCatching { URI(url) }.getOrNull() ?: return null
+        val host = parsed.host.orEmpty().lowercase()
+        return url.takeIf {
+            parsed.scheme.equals("https", true) &&
+                ALLOWED_AVATAR_DOMAINS.any { domain -> host == domain || host.endsWith(".$domain") }
+        }
+    }
+
+    private val AVATAR_FIELDS = listOf(
+        "avatarLarger", "avatarMedium", "avatarThumb",
+        "avatar_larger", "avatar_medium", "avatar_thumb",
+        "avatarUrl", "avatar_url", "avatar"
+    )
+    private val META_IMAGE_KEYS = setOf("og:image", "twitter:image", "twitter:image:src")
+    private val META_TAG = Regex("<meta\\b[^>]*>", RegexOption.IGNORE_CASE)
+    private val META_ATTRIBUTE = Regex(
+        """([a-zA-Z_:][-a-zA-Z0-9_:.]*)\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))"""
+    )
+    private val AVATAR_FIELD = Regex(
+        """["'](avatarLarger|avatarMedium|avatarThumb|avatar_larger|avatar_medium|avatar_thumb|avatarUrl|avatar_url|avatar)["']\\s*:""",
+        RegexOption.IGNORE_CASE
+    )
+    private val URL_LIST = Regex(
+        """["'](?:urlList|url_list)["']\\s*:\\s*\\[([^\\]]*)\\]""",
+        RegexOption.IGNORE_CASE
+    )
+    private val OBJECT_URL = Regex(
+        """["'](?:uri|url)["']\\s*:\\s*["']((?:\\\\.|[^"'])*)["']""",
+        RegexOption.IGNORE_CASE
+    )
+    private val QUOTED_VALUE = Regex(""""((?:\\\\.|[^"])*)"""")
+    private val ALLOWED_AVATAR_DOMAINS = listOf(
+        "tiktokcdn.com", "tiktokcdn-us.com", "tiktokcdn-eu.com",
+        "tiktokcdn-in.com", "byteoversea.com", "ibytedtos.com",
+        "byteimg.com", "muscdn.com"
+    )
 }
