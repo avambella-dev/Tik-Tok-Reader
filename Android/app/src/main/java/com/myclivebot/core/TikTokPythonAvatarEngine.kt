@@ -15,7 +15,7 @@ internal object TikTokPythonAvatarEngine {
         return try {
             synchronized(lock) {
                 if (!Python.isStarted()) {
-                    Python.start(AndroidPlatform(TikTokReaderApplication.appContext))
+                    Python.start(AndroidPlatform(TikTokReaderApplication.appInstance))
                 }
                 Python.getInstance().getModule("avatar_engine")
                     .callAttr("extract_avatar_urls", payload)
