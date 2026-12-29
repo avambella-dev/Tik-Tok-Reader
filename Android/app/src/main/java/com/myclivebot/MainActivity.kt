@@ -887,6 +887,7 @@ private fun BotApp(
     }
     var apiVoiceMenuExpanded by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Detenido") }
+    var connectRequestPending by remember { mutableStateOf(false) }
     var voicePreviewPlaying by remember { mutableStateOf(false) }
     var voicePreviewRequest by remember { mutableIntStateOf(0) }
     LaunchedEffect(voicePreviewRequest) {
@@ -1133,7 +1134,16 @@ private fun BotApp(
         onDispose { updaterLifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    LaunchedEffect(externalStatus) { status = externalStatus }
+    LaunchedEffect(externalStatus) {
+        status = externalStatus
+        if (externalStatus != "Detenido") connectRequestPending = false
+    }
+    LaunchedEffect(connectRequestPending) {
+        if (connectRequestPending) {
+            delay(30_000)
+            connectRequestPending = false
+        }
+    }
     LaunchedEffect(startupWorkEnabled, selectedProfileUsername) {
         if (startupWorkEnabled) prefs.edit().putString("last_username", selectedProfileUsername).apply()
     }
@@ -1677,7 +1687,7 @@ private fun BotApp(
                                     val orbTransition = rememberInfiniteTransition(label = "connectionOrb")
                                     val orbPhase by orbTransition.animateFloat(0f, (Math.PI * 2).toFloat(), infiniteRepeatable(tween(2200, easing = LinearEasing)), label = "connectionOrbPhase")
                                     var connectSliderValue by remember { mutableFloatStateOf(0f) }
-                                    val connectingNow = status.contains("conectando", true) || status.contains("preparando", true)
+                                    val connectingNow = connectRequestPending || status.contains("conectando", true) || status.contains("preparando", true)
                                     val connectionError = status.contains("error", true) || status.contains("no se pudo", true) || status.contains("falló", true)
                                     Surface(
                                         modifier = Modifier.fillMaxWidth(),
@@ -1798,7 +1808,7 @@ private fun BotApp(
                                                 }
                                             }
                                             if (connected) {
-                                                Button(onClick = { onStop(); status = "Detenido"; connectSliderValue = 0f }, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(27.dp), colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) {
+                                                Button(onClick = { connectRequestPending = false; onStop(); status = "Detenido"; connectSliderValue = 0f }, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(27.dp), colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black)) {
                                                     Icon(Icons.Default.Stop, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(7.dp)); Text("Desconectar", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                                                 }
                                             } else {
@@ -1839,7 +1849,10 @@ private fun BotApp(
                                                                             when {
                                                                                 clean.isBlank() -> status = "Agrega y selecciona un perfil de TikTok"
                                                                                 !selectedProviderReady -> status = "Descarga primero la voz seleccionada"
-                                                                                else -> onStart(clean, buildReaderSettings())
+                                                                                else -> {
+                                                                                    connectRequestPending = true
+                                                                                    onStart(clean, buildReaderSettings())
+                                                                                }
                                                                             }
                                                                         }
                                                                         connectSliderValue = 0f
