@@ -109,6 +109,7 @@ import com.myclivebot.core.SherpaSpeechEngine
 import com.myclivebot.core.SherpaCustomVoiceStore
 import com.myclivebot.core.SherpaCustomVoiceProfile
 import com.myclivebot.core.TikTokProfileLookup
+import com.myclivebot.core.TikTokPublicProfileApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -192,6 +193,9 @@ private fun TikTokProfileAvatar(
     contentDescription: String? = null
 ) {
     val initial = username.trim().removePrefix("@").firstOrNull()?.uppercaseChar()?.toString() ?: "?"
+    var displayedUrl by remember(url) { mutableStateOf(url) }
+    var retryCount by remember(url) { mutableIntStateOf(0) }
+    val retryScope = rememberCoroutineScope()
     Box(
         modifier = modifier.clip(CircleShape).background(background),
         contentAlignment = Alignment.Center
@@ -199,12 +203,24 @@ private fun TikTokProfileAvatar(
         // Keep the fallback underneath the image so it remains visible while
         // loading and whenever Coil cannot fetch or decode the remote avatar.
         Text(initial, color = foreground, fontSize = fontSize, fontWeight = FontWeight.SemiBold)
-        if (!url.isNullOrBlank()) {
+        if (!displayedUrl.isNullOrBlank()) {
             AsyncImage(
-                model = tikTokAvatarImageRequest(context, url),
+                model = tikTokAvatarImageRequest(context, displayedUrl),
                 contentDescription = contentDescription,
                 modifier = Modifier.fillMaxSize().clip(CircleShape),
-                onError = { state -> logTikTokAvatarImageError(state.result.throwable) },
+                onError = { state ->
+                    logTikTokAvatarImageError(state.result.throwable)
+                    if (retryCount < 3 && !username.isBlank()) {
+                        val failedUrl = displayedUrl
+                        retryCount += 1
+                        retryScope.launch {
+                            val alternative = TikTokPublicProfileApi.retryAvatarUrl(username, failedUrl.orEmpty())
+                            displayedUrl = alternative
+                        }
+                    } else {
+                        displayedUrl = null
+                    }
+                },
                 contentScale = androidx.compose.ui.layout.ContentScale.Crop
             )
         }
