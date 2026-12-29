@@ -109,6 +109,9 @@ import com.myclivebot.core.SherpaCustomVoiceStore
 import com.myclivebot.core.SherpaCustomVoiceProfile
 import com.myclivebot.core.TikTokProfileLookup
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -154,6 +157,10 @@ private fun DesignSvgIcon(
         }
     }
 }
+
+private fun cachedTikTokAvatar(avatars: Map<String, String>, username: String): String? =
+    avatars.entries.firstOrNull { it.key.equals(username, ignoreCase = true) }
+        ?.value?.takeIf { it.startsWith("https://") }
 
 private fun tikTokAvatarImageRequest(context: Context, url: String?): ImageRequest? {
     val safeUrl = url?.trim()?.takeIf { it.startsWith("https://") } ?: return null
@@ -657,12 +664,16 @@ private fun BotApp(
         mutableStateOf(limitedProfiles)
     }
     var recentAvatarUrls by remember {
-        mutableStateOf(
-            prefs.getStringSet("recent_user_avatars", emptySet()).orEmpty().mapNotNull { entry ->
-                val parts = entry.split("\t", limit = 2)
-                if (parts.size == 2 && parts[0].isNotBlank() && parts[1].startsWith("https://")) parts[0] to parts[1] else null
-            }.toMap()
-        )
+        val storedAvatars = prefs.getStringSet("recent_user_avatars", emptySet()).orEmpty().mapNotNull { entry ->
+            val parts = entry.split("\t", limit = 2)
+            if (parts.size == 2 && parts[0].isNotBlank() && parts[1].startsWith("https://")) parts[0] to parts[1] else null
+        }.toMap()
+        val legacyAvatars = limitedProfiles.mapNotNull { profile ->
+            prefs.getString("profile_avatar_cache_$profile", null)
+                ?.takeIf { it.startsWith("https://") }
+                ?.let { profile to it }
+        }.toMap()
+        mutableStateOf(legacyAvatars + storedAvatars)
     }
     var selectedProfileUsername by remember {
         mutableStateOf(prefs.getString("selected_profile", "").orEmpty().ifBlank { recentUsernames.firstOrNull().orEmpty() })
@@ -676,8 +687,10 @@ private fun BotApp(
     val recentLiveStatuses = remember { mutableStateMapOf<String, Boolean?>() }
     val profileLookupSemaphore = remember { Semaphore(2) }
     val normalizedProfileUsername = username.trim().removePrefix("@").substringBefore("/").trim()
-    val cachedProfileAvatar = recentAvatarUrls[normalizedProfileUsername]
-    val selectedProfileAvatar = recentAvatarUrls[selectedProfileUsername]
+    val cachedProfileAvatar = cachedTikTokAvatar(recentAvatarUrls, normalizedProfileUsername)
+        ?: normalizedProfileUsername.takeIf { it.isNotBlank() }?.let { prefs.getString("profile_avatar_cache_$it", null) }
+    val selectedProfileAvatar = cachedTikTokAvatar(recentAvatarUrls, selectedProfileUsername)
+        ?: selectedProfileUsername.takeIf { it.isNotBlank() }?.let { prefs.getString("profile_avatar_cache_$it", null) }
     val selectedProfileLive = recentLiveStatuses[selectedProfileUsername]
     LaunchedEffect(startupWorkEnabled, selectedProfileUsername) {
         if (!startupWorkEnabled) return@LaunchedEffect
@@ -726,20 +739,36 @@ private fun BotApp(
                 recentLiveStatuses[recent] = profileLookupSemaphore.withPermit {
                     TikTokProfileLookup.fetchLiveStatus(recent)
                 }
-                // Load the selected profile too: it was previously skipped here,
-                // so profiles restored from preferences could remain without an avatar.
-                if (recentAvatarUrls.entries.none { (name, url) ->
-                        name.equals(recent, ignoreCase = true) && url.isNotBlank()
-                    }) {
-                    val avatar = profileLookupSemaphore.withPermit {
+            }
+        }
+
+        // Recover older per-profile avatar entries first, then fetch missing
+        // images concurrently and publish the completed cache in one state update.
+        val missingAvatarProfiles = recentUsernames.filter { recent ->
+            cachedTikTokAvatar(recentAvatarUrls, recent) == null &&
+                prefs.getString("profile_avatar_cache_$recent", null).isNullOrBlank()
+        }
+        val fetchedAvatars = coroutineScope {
+            missingAvatarProfiles.map { recent ->
+                async {
+                    recent to profileLookupSemaphore.withPermit {
                         TikTokProfileLookup.fetchAvatarUrl(recent)
                     }
-                    if (!avatar.isNullOrBlank()) {
-                        recentAvatarUrls = recentAvatarUrls + (recent to avatar)
-                        prefs.edit().putStringSet("recent_user_avatars", recentAvatarUrls.map { (name, url) -> "$name\t$url" }.toSet()).apply()
-                    }
                 }
+            }.awaitAll()
+        }.filter { (_, avatar) -> !avatar.isNullOrBlank() }
+
+        if (fetchedAvatars.isNotEmpty()) {
+            val updatedAvatars = recentAvatarUrls + fetchedAvatars.mapNotNull { (name, avatar) ->
+                avatar?.let { name to it }
+            }.toMap()
+            recentAvatarUrls = updatedAvatars
+            val editor = prefs.edit()
+                .putStringSet("recent_user_avatars", updatedAvatars.map { (name, url) -> "$name\t$url" }.toSet())
+            fetchedAvatars.forEach { (name, avatar) ->
+                if (!avatar.isNullOrBlank()) editor.putString("profile_avatar_cache_$name", avatar)
             }
+            editor.apply()
         }
     }
     fun saveRecentProfile(cleanUsername: String, avatarUrl: String? = profileAvatarUrl) {
@@ -1740,7 +1769,8 @@ private fun BotApp(
                                                         border = androidx.compose.foundation.BorderStroke(if (isSelected) 2.dp else 1.dp, if (isSelected) Color.White else Color(0xFF2A2A2A))
                                                     ) {
                                                         Box(contentAlignment = Alignment.Center) {
-                                                            val avatar = recentAvatarUrls[profileName]
+                                                            val avatar = cachedTikTokAvatar(recentAvatarUrls, profileName)
+                                                                ?: prefs.getString("profile_avatar_cache_$profileName", null)
                                                             if (!avatar.isNullOrBlank()) AsyncImage(model = tikTokAvatarImageRequest(context, avatar), contentDescription = "Perfil " + profileName, modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                                                             else Text(profileName.firstOrNull()?.uppercase() ?: "?", color = if (isSelected) Color.Black else Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                                         }
@@ -2719,7 +2749,6 @@ private fun BotApp(
                                     shape = RoundedCornerShape(15.dp)
                                 )
                             }
-                            Text("Cada proveedor conserva su propia voz seleccionada. Todos utilizan la misma cola FIFO; Piper mantiene sus modelos y ajustes locales independientes.", color = LocalAppThemeColors.current.muted, style = MaterialTheme.typography.bodySmall)
                         }
                     }
                     }
