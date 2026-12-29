@@ -4,7 +4,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 import okhttp3.Response
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ExecutionException
 
 /**
  * Resolves public TikTok LIVE rooms independently from public profile/avatar lookups.
@@ -19,12 +21,13 @@ object TikTokLiveDiscovery {
 
     private data class LiveRoomCacheEntry(val roomId: String, val expiresAtMs: Long)
 
-    // Same-profile lookups collapse into one operation; different profiles do not block each other.
-    private val profileLocks = ConcurrentHashMap<String, Any>()
+    // Concurrent lookups for one profile share a single future. Other profiles proceed independently.
+    private val inFlight = ConcurrentHashMap<String, CompletableFuture<String>>()
     private val cacheLock = Any()
     private val pacingLock = Any()
     private val liveRoomCache = LinkedHashMap<String, LiveRoomCacheEntry>()
     private var lastLiveRoomRequestAt = 0L
+    private const val MAX_CACHED_PROFILES = 100
 
     /**
      * Shared LIVE-room lookup for both Home indicators and the actual connector.
@@ -35,79 +38,123 @@ object TikTokLiveDiscovery {
             it.matches(Regex("[A-Za-z0-9._]{1,24}"))
         } ?: throw java.io.IOException("Escribe un usuario público de TikTok válido.")
 
-        val profileLock = profileLocks.getOrPut(clean) { Any() }
-        return synchronized(profileLock) {
-            val now = System.currentTimeMillis()
-            val cachedRoomId = synchronized(cacheLock) {
-                liveRoomCache[clean]?.takeIf { now < it.expiresAtMs }?.roomId
+        cachedRoomId(clean)?.let { return it }
+
+        val promise = CompletableFuture<String>()
+        val active = inFlight.putIfAbsent(clean, promise)
+        if (active != null) return awaitSharedLookup(active)
+
+        try {
+            // A previous operation may have populated the cache just before this one registered.
+            cachedRoomId(clean)?.let {
+                promise.complete(it)
+                return it
             }
-            if (cachedRoomId != null) return@synchronized cachedRoomId
+            val roomId = fetchLiveRoomId(clean)
+            promise.complete(roomId)
+            return roomId
+        } catch (error: Throwable) {
+            promise.completeExceptionally(error)
+            throw error
+        } finally {
+            inFlight.remove(clean, promise)
+        }
+    }
 
-            var attempt = 0
-            while (true) {
-                // Pace only request starts. Never hold a global lock while waiting for TikTok's response.
-                synchronized(pacingLock) {
-                    val requestNow = System.currentTimeMillis()
-                    val waitMs = (LIVE_ROOM_REQUEST_INTERVAL_MS - (requestNow - lastLiveRoomRequestAt)).coerceAtLeast(0L)
-                    if (waitMs > 0L) Thread.sleep(waitMs)
-                    lastLiveRoomRequestAt = System.currentTimeMillis()
-                }
-                val url = okhttp3.HttpUrl.Builder()
-                    .scheme("https")
-                    .host("www.tiktok.com")
-                    .addPathSegments("api-live/user/room/")
-                    .addQueryParameter("aid", "1988")
-                    .addQueryParameter("app_name", "tiktok_web")
-                    .addQueryParameter("device_platform", "web_pc")
-                    .addQueryParameter("uniqueId", clean)
-                    .addQueryParameter("sourceType", "54")
-                    .build()
-                val request = Request.Builder()
-                    .url(url)
-                    .header("User-Agent", "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/130.0 Mobile Safari/537.36")
-                    .header("Accept", "application/json")
-                    .header("Accept-Language", "es-MX,es;q=0.9,en;q=0.8")
-                    .header("Referer", "https://www.tiktok.com/@$clean/live")
-                    .build()
+    private fun cachedRoomId(username: String): String? {
+        val now = System.currentTimeMillis()
+        return synchronized(cacheLock) {
+            liveRoomCache.entries.removeAll { now >= it.value.expiresAtMs }
+            liveRoomCache[username]?.roomId
+        }
+    }
 
-                val (httpCode, body) = TikTokRequestCoordinator.execute(request) { response ->
-                    response.code to response.body?.string().orEmpty()
-                }
-                if (httpCode == 403 || httpCode == 429) {
-                    if (attempt < LIVE_ROOM_TRANSIENT_RETRIES) {
-                        Thread.sleep(LIVE_ROOM_RETRY_BASE_MS shl attempt)
-                        attempt++
-                        continue
-                    }
-                    throw java.io.IOException("TikTok respondió HTTP $httpCode al buscar el LIVE.")
-                }
-                if (httpCode !in 200..299) {
-                    throw java.io.IOException("TikTok respondió HTTP $httpCode al buscar el LIVE.")
-                }
-                if (body.isBlank()) throw java.io.IOException("TikTok devolvió una respuesta vacía.")
-
-                val json = org.json.JSONObject(body)
-                val statusCode = json.optInt("statusCode", 0)
-                if (statusCode != 0) {
-                    throw java.io.IOException(json.optString("message", "TikTok rechazó la consulta."))
-                }
-                val data = json.optJSONObject("data")
-                    ?: throw java.io.IOException("TikTok no devolvió datos del usuario.")
-                val user = data.optJSONObject("user")
-                    ?: throw java.io.IOException("No se encontró ese usuario o no puede transmitir.")
-                val liveRoom = data.optJSONObject("liveRoom")
-                val roomId = user.optString("roomId")
-                    .takeIf { it.isNotBlank() && it != "0" && liveRoom?.optInt("status", 4) == 2 }
-                    .orEmpty()
-
-                val ttl = if (roomId.isBlank()) LIVE_ROOM_OFFLINE_CACHE_TTL_MS else LIVE_ROOM_CACHE_TTL_MS
-                synchronized(cacheLock) {
-                    liveRoomCache[clean] = LiveRoomCacheEntry(roomId, System.currentTimeMillis() + ttl)
-                }
-                return@synchronized roomId
+    private fun awaitSharedLookup(promise: CompletableFuture<String>): String {
+        try {
+            return promise.get()
+        } catch (error: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw java.io.IOException("La consulta LIVE fue interrumpida.", error)
+        } catch (error: ExecutionException) {
+            val cause = error.cause ?: error
+            when (cause) {
+                is java.io.IOException -> throw cause
+                is RuntimeException -> throw cause
+                else -> throw java.io.IOException("No se pudo completar la consulta LIVE.", cause)
             }
-            @Suppress("UNREACHABLE_CODE")
-            ""
+        }
+    }
+
+    private fun fetchLiveRoomId(clean: String): String {
+        var attempt = 0
+        while (true) {
+            // Pace only request starts. Never hold a global lock while waiting for TikTok's response.
+            synchronized(pacingLock) {
+                val requestNow = System.currentTimeMillis()
+                val waitMs = (LIVE_ROOM_REQUEST_INTERVAL_MS - (requestNow - lastLiveRoomRequestAt)).coerceAtLeast(0L)
+                if (waitMs > 0L) Thread.sleep(waitMs)
+                lastLiveRoomRequestAt = System.currentTimeMillis()
+            }
+            val url = okhttp3.HttpUrl.Builder()
+                .scheme("https")
+                .host("www.tiktok.com")
+                .addPathSegments("api-live/user/room/")
+                .addQueryParameter("aid", "1988")
+                .addQueryParameter("app_name", "tiktok_web")
+                .addQueryParameter("device_platform", "web_pc")
+                .addQueryParameter("uniqueId", clean)
+                .addQueryParameter("sourceType", "54")
+                .build()
+            val request = Request.Builder()
+                .url(url)
+                .header("User-Agent", "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/130.0 Mobile Safari/537.36")
+                .header("Accept", "application/json")
+                .header("Accept-Language", "es-MX,es;q=0.9,en;q=0.8")
+                .header("Referer", "https://www.tiktok.com/@$clean/live")
+                .build()
+
+            val (httpCode, body) = TikTokRequestCoordinator.execute(request) { response ->
+                response.code to response.body?.string().orEmpty()
+            }
+            if (httpCode == 403 || httpCode == 429) {
+                if (attempt < LIVE_ROOM_TRANSIENT_RETRIES) {
+                    Thread.sleep(LIVE_ROOM_RETRY_BASE_MS shl attempt)
+                    attempt++
+                    continue
+                }
+                throw java.io.IOException("TikTok respondió HTTP $httpCode al buscar el LIVE.")
+            }
+            if (httpCode !in 200..299) {
+                throw java.io.IOException("TikTok respondió HTTP $httpCode al buscar el LIVE.")
+            }
+            if (body.isBlank()) throw java.io.IOException("TikTok devolvió una respuesta vacía.")
+
+            val json = org.json.JSONObject(body)
+            val statusCode = json.optInt("statusCode", 0)
+            if (statusCode != 0) {
+                throw java.io.IOException(json.optString("message", "TikTok rechazó la consulta."))
+            }
+            val data = json.optJSONObject("data")
+                ?: throw java.io.IOException("TikTok no devolvió datos del usuario.")
+            val user = data.optJSONObject("user")
+                ?: throw java.io.IOException("No se encontró ese usuario o no puede transmitir.")
+            val liveRoom = data.optJSONObject("liveRoom")
+            val roomId = user.optString("roomId")
+                .takeIf { it.isNotBlank() && it != "0" && liveRoom?.optInt("status", 4) == 2 }
+                .orEmpty()
+
+            val ttl = if (roomId.isBlank()) LIVE_ROOM_OFFLINE_CACHE_TTL_MS else LIVE_ROOM_CACHE_TTL_MS
+            synchronized(cacheLock) {
+                liveRoomCache[clean] = LiveRoomCacheEntry(roomId, System.currentTimeMillis() + ttl)
+                while (liveRoomCache.size > MAX_CACHED_PROFILES) {
+                    val eldest = liveRoomCache.entries.iterator()
+                    if (eldest.hasNext()) {
+                        eldest.next()
+                        eldest.remove()
+                    } else break
+                }
+            }
+            return roomId
         }
     }
 
