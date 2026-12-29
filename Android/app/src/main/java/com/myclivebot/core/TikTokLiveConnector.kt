@@ -49,12 +49,7 @@ class TikTokLiveConnector(
         private const val MAX_SEEN_MESSAGE_IDS = 10_000
     }
 
-    private val http = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(0, TimeUnit.MILLISECONDS)
-        .pingInterval(HEARTBEAT_SECONDS, TimeUnit.SECONDS)
-        .retryOnConnectionFailure(true)
-        .build()
+    private val http = TikTokRequestCoordinator.webSocketClient()
 
     @Volatile private var socket: WebSocket? = null
     @Volatile private var scheduler: ScheduledExecutorService? = null
@@ -152,7 +147,7 @@ class TikTokLiveConnector(
         var lastHost: String? = null
         var lastRedirectCount = 0
         repeat(4) { attempt ->
-            http.newCall(request).execute().use { response ->
+            TikTokRequestCoordinator.execute(request).use { response ->
                 lastHttpCode = response.code
                 lastContentType = response.header("Content-Type")
                 lastHost = response.request.url.host
