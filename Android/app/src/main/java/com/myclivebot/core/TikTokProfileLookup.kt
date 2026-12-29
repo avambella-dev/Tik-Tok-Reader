@@ -19,11 +19,10 @@ object TikTokProfileLookup {
     internal fun parseLiveStatus(body: String): Boolean? =
         TikTokLiveDiscovery.parseLiveStatus(body)
 
-    internal fun extractAvatarUrl(html: String): String? {
-        // TikTok serves avatar fields in several shapes: plain strings, escaped
-        // JSON strings, or objects containing urlList. Normalize escaped HTML
-        // payloads before extracting the highest-resolution available image.
-        val normalized = html
+    internal fun extractAvatarUrl(payload: String): String? {
+        // TikTok may return HTML-embedded JSON, escaped JSON, or nested user
+        // objects. Normalize transport escaping before examining avatar fields.
+        val normalized = payload
             .replace("\\\\u002F", "/")
             .replace("\\u002F", "/")
             .replace("\\\\u0026", "&")
@@ -38,14 +37,25 @@ object TikTokProfileLookup {
             .replace("\\\"", "\"")
             .replace("&amp;", "&")
 
-        val fields = listOf("avatarLarger", "avatarMedium", "avatarThumb")
-        val candidates = fields.flatMap { field ->
-            val stringValue = Regex("\"$field\"\\s*:\\s*\"((?:\\\\.|[^\"])*)\"")
-                .find(normalized)?.groupValues?.getOrNull(1)
-            val urlListValue = Regex(
-                "\"$field\"\\s*:\\s*\\{[\\s\\S]{0,1800}?\"(?:urlList|url_list)\"\\s*:\\s*\\[\\s*\"((?:\\\\.|[^\"])*)\""
-            ).find(normalized)?.groupValues?.getOrNull(1)
-            listOfNotNull(stringValue, urlListValue)
+        val avatarFields = listOf(
+            "avatarLarger", "avatarMedium", "avatarThumb",
+            "avatar_larger", "avatar_medium", "avatar_thumb",
+            "avatarUrl", "avatar_url", "avatar"
+        )
+        val candidates = mutableListOf<String>()
+        avatarFields.forEach { field ->
+            val quotedValue = Regex(
+                "\"$field\"\\s*:\\s*\"((?:\\\\.|[^\"])*)\"",
+                RegexOption.IGNORE_CASE
+            ).findAll(normalized).forEach { match ->
+                match.groupValues.getOrNull(1)?.let(candidates::add)
+            }
+            val listValue = Regex(
+                "\"$field\"\\s*:\\s*\\{[\\s\\S]{0,3000}?\"(?:urlList|url_list)\"\\s*:\\s*\\[\\s*\"((?:\\\\.|[^\"])*)\"",
+                RegexOption.IGNORE_CASE
+            ).findAll(normalized).forEach { match ->
+                match.groupValues.getOrNull(1)?.let(candidates::add)
+            }
         }
 
         val allowedDomains = listOf(
@@ -73,7 +83,7 @@ object TikTokProfileLookup {
             val parsed = runCatching { URI(url) }.getOrNull() ?: return@firstNotNullOfOrNull null
             val host = parsed.host.orEmpty().lowercase()
             url.takeIf {
-                parsed.scheme == "https" &&
+                parsed.scheme.equals("https", true) &&
                     allowedDomains.any { domain -> host == domain || host.endsWith(".$domain") }
             }
         }
