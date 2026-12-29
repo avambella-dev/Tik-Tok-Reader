@@ -143,21 +143,21 @@ object TikTokProfileLookup {
     private val META_IMAGE_KEYS = setOf("og:image", "twitter:image", "twitter:image:src")
     private val META_TAG = Regex("<meta\\b[^>]*>", RegexOption.IGNORE_CASE)
     private val META_ATTRIBUTE = Regex(
-        """([a-zA-Z_:][-a-zA-Z0-9_:.]*)\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))"""
+        """([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))"""
     )
     private val AVATAR_FIELD = Regex(
-        """["'](avatarLarger|avatarMedium|avatarThumb|avatar_larger|avatar_medium|avatar_thumb|avatarUrl|avatar_url|avatar)["']\\s*:""",
+        """["'](avatarLarger|avatarMedium|avatarThumb|avatar_larger|avatar_medium|avatar_thumb|avatarUrl|avatar_url|avatar)["']\s*:""",
         RegexOption.IGNORE_CASE
     )
     private val URL_LIST = Regex(
-        """["'](?:urlList|url_list)["']\\s*:\\s*\\[([^\\]]*)\\]""",
+        """["'](?:urlList|url_list)["']\s*:\s*\[([^\]]*)\]""",
         RegexOption.IGNORE_CASE
     )
     private val OBJECT_URL = Regex(
-        """["'](?:uri|url)["']\\s*:\\s*["']((?:\\\\.|[^"'])*)["']""",
+        """["'](?:uri|url)["']\s*:\s*["']((?:\\.|[^"'])*)["']""",
         RegexOption.IGNORE_CASE
     )
-    private val QUOTED_VALUE = Regex(""""((?:\\\\.|[^"])*)"""")
+    private val QUOTED_VALUE = Regex(""""((?:\\.|[^"])*)"""")
     private val ALLOWED_AVATAR_DOMAINS = listOf(
         "tiktokcdn.com", "tiktokcdn-us.com", "tiktokcdn-eu.com",
         "tiktokcdn-in.com", "byteoversea.com", "ibytedtos.com",
