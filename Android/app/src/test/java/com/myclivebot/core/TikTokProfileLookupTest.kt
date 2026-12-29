@@ -143,4 +143,17 @@ class TikTokProfileLookupTest {
     }
 
 
+    @Test
+    fun anonymousCookieStoreSharesOnlyValidatedTtwid() {
+        TikTokAnonymousCookieStore.clearForTests()
+        assertNull(TikTokAnonymousCookieStore.get())
+        assertNull(TikTokAnonymousCookieStore.remember("invalid cookie; session=secret"))
+        assertNull(TikTokAnonymousCookieStore.get())
+
+        val cookie = "0123456789abcdef0123456789abcdef"
+        assertEquals(cookie, TikTokAnonymousCookieStore.remember(cookie))
+        assertEquals(cookie, TikTokAnonymousCookieStore.get())
+        TikTokAnonymousCookieStore.clearForTests()
+    }
+
 }
