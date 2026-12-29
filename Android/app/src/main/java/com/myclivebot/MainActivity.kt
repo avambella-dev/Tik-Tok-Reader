@@ -19,6 +19,7 @@ import android.content.IntentFilter
 import android.os.Build
 import android.os.PowerManager
 import android.os.Bundle
+import android.util.Log
 import android.widget.ImageView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -174,6 +175,10 @@ private fun cachedTikTokAvatar(
 private fun isReaderConnectedStatus(status: String): Boolean =
     status.contains("conectado", ignoreCase = true) &&
         !status.contains("desconectado", ignoreCase = true)
+private fun logTikTokAvatarImageError(error: Throwable) {
+    Log.d("TikTokAvatar", "stage=coil result=error exception=" + error.javaClass.simpleName)
+}
+
 private fun tikTokAvatarImageRequest(context: Context, url: String?): ImageRequest? {
     val safeUrl = url?.trim()?.takeIf { it.startsWith("https://") } ?: return null
     return ImageRequest.Builder(context)
@@ -1453,7 +1458,7 @@ private fun BotApp(
                                         DropdownMenuItem(
                                             text = {
                                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                                                    AsyncImage(model = tikTokAvatarImageRequest(context, cachedTikTokAvatar(recentAvatarUrls, recent, prefs)), contentDescription = null, modifier = Modifier.size(34.dp).clip(CircleShape).background(appTheme.surfaceVariant), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                                    AsyncImage(model = tikTokAvatarImageRequest(context, cachedTikTokAvatar(recentAvatarUrls, recent, prefs)), contentDescription = null, modifier = Modifier.size(34.dp).clip(CircleShape).background(appTheme.surfaceVariant), onError = { state -> logTikTokAvatarImageError(state.result.throwable) }, contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                                                     Column(Modifier.weight(1f)) {
                                                         Text("@$recent", fontWeight = if (recent.equals(selectedProfileUsername, true)) FontWeight.Bold else FontWeight.Normal)
                                                         Text(if (recentLiveStatuses[recent] == true) "EN LIVE" else if (recentLiveStatuses[recent] == false) "FUERA DE LIVE" else "Estado sin consultar", style = MaterialTheme.typography.labelSmall, color = appTheme.muted)
@@ -1583,7 +1588,7 @@ private fun BotApp(
                                 if (normalizedProfileUsername.isNotBlank()) {
                                     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(15.dp), color = Color(0xFF161616), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF292929))) {
                                         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                            SubcomposeAsyncImage(model = tikTokAvatarImageRequest(context, profileAvatarUrl), contentDescription = "Avatar de " + normalizedProfileUsername, modifier = Modifier.size(46.dp).clip(CircleShape).background(Color(0xFF1C1C1C)), contentScale = androidx.compose.ui.layout.ContentScale.Crop, loading = { Icon(Icons.Default.AccountCircle, null, tint = Color(0xFF8E8E93), modifier = Modifier.fillMaxSize()) }, error = { Icon(Icons.Default.AccountCircle, null, tint = Color(0xFF8E8E93), modifier = Modifier.fillMaxSize()) })
+                                            SubcomposeAsyncImage(model = tikTokAvatarImageRequest(context, profileAvatarUrl), contentDescription = "Avatar de " + normalizedProfileUsername, modifier = Modifier.size(46.dp).clip(CircleShape).background(Color(0xFF1C1C1C)), contentScale = androidx.compose.ui.layout.ContentScale.Crop, loading = { Icon(Icons.Default.AccountCircle, null, tint = Color(0xFF8E8E93), modifier = Modifier.fillMaxSize()) }, error = { Icon(Icons.Default.AccountCircle, null, tint = Color(0xFF8E8E93), modifier = Modifier.fillMaxSize()) }, onError = { state -> logTikTokAvatarImageError(state.result.throwable) })
                                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                                 Text("@" + normalizedProfileUsername, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                                 Text(when { profileLookupBusy -> "Buscando perfil…"; profileIsLive == true -> "EN LIVE AHORA"; profileIsLive == false -> "FUERA DE LIVE"; else -> "Perfil listo para agregar" }, color = Color(0xFF8E8E93), fontSize = 11.sp)
