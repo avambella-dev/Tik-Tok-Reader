@@ -62,10 +62,12 @@ object TikTokPublicProfileApi {
 
         val profileBody = fetchWithRetry(profileRequest, "profile_html")
         if (!profileBody.isNullOrBlank()) {
-            val candidate = TikTokProfileLookup.extractAvatarUrl(profileBody)
-            if (candidate != null) {
-                log("extract", "profile_html_candidate")
-                if (validateImage(candidate)) return candidate
+            val candidates = TikTokProfileLookup.extractAvatarUrls(profileBody)
+            if (candidates.isNotEmpty()) {
+                log("extract", "profile_html_candidates=" + candidates.size)
+                candidates.forEach { candidate ->
+                    if (validateImage(candidate)) return candidate
+                }
             } else log("extract", "profile_html_no_avatar")
         }
 
@@ -90,10 +92,12 @@ object TikTokPublicProfileApi {
 
         val detailBody = fetchWithRetry(detailRequest, "user_detail")
         if (!detailBody.isNullOrBlank()) {
-            val candidate = TikTokProfileLookup.extractAvatarUrl(detailBody)
-            if (candidate != null) {
-                log("extract", "user_detail_candidate")
-                if (validateImage(candidate)) return candidate
+            val candidates = TikTokProfileLookup.extractAvatarUrls(detailBody)
+            if (candidates.isNotEmpty()) {
+                log("extract", "user_detail_candidates=" + candidates.size)
+                candidates.forEach { candidate ->
+                    if (validateImage(candidate)) return candidate
+                }
             } else log("extract", "user_detail_no_avatar")
         }
         return null
