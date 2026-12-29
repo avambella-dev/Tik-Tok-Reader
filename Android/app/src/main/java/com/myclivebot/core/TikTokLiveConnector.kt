@@ -411,9 +411,11 @@ class TikTokLiveConnector(
                                     id = deduplicationKey.ifBlank { UUID.randomUUID().toString() },
                                     profileUsername = user?.string(38)?.trim().orEmpty(),
                                     avatarUrl = user?.let { sender ->
+                                        // TikTok's Webcast User protobuf uses fields 9, 10 and 11
+                                        // for avatarThumb, avatarMedium and avatarLarge.
                                         sender.message(9)?.strings(1)?.firstOrNull()
-                                            ?: sender.message(16)?.strings(1)?.firstOrNull()
-                                            ?: sender.message(17)?.strings(1)?.firstOrNull()
+                                            ?: sender.message(10)?.strings(1)?.firstOrNull()
+                                            ?: sender.message(11)?.strings(1)?.firstOrNull()
                                     },
                                     isModerator = identity?.bool(5) == true,
                                     replyToDisplayName = replyToUser?.let(::displayName)
