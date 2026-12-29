@@ -71,4 +71,23 @@ class SingleFlightTest {
             executor.shutdownNow()
         }
     }
+    @Test
+    fun failedOperationIsNotCachedAndCanBeRetried() {
+        val singleFlight = SingleFlight<String, String>()
+        var attempts = 0
+
+        runCatching {
+            singleFlight.execute("profile") {
+                attempts++
+                throw java.io.IOException("temporary failure")
+            }
+        }
+
+        assertEquals("recovered", singleFlight.execute("profile") {
+            attempts++
+            "recovered"
+        })
+        assertEquals(2, attempts)
+    }
+
 }
