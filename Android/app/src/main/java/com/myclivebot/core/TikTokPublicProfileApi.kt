@@ -112,8 +112,7 @@ object TikTokPublicProfileApi {
         return null
     }
 
-
-    /** Python extraction is primary; the existing Kotlin parser remains a safe fallback. */
+    /** All avatar payload parsing is handled by the local Python engine. */
     private fun extractAvatarCandidates(payload: String): List<String> {
         return TikTokPythonAvatarEngine.extractAvatarUrls(payload).distinct()
     }
