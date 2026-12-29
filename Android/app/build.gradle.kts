@@ -58,6 +58,7 @@ chaquopy {
     defaultConfig {
         // Runtime is initialized only on the first avatar lookup.
         version = "3.11"
+        buildPython("python3.11")
     }
 }
 
