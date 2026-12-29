@@ -208,13 +208,16 @@ object TikTokPublicProfileApi {
 
         // Reuse only TikTok's anonymous device cookie when WebView has already
         // acquired it. Never forward account/session cookies to this lookup.
-        val ttwid = runCatching {
-            TtwidCookieParser.fromCookieHeader(
-                CookieManager.getInstance().getCookie("https://www.tiktok.com/")
-            )
-        }.getOrNull()
+        // Prefer the shared anonymous cookie acquired by the LIVE connector.
+        // Fall back to WebView's cookie jar, and share that validated value as well.
+        val ttwid = TikTokAnonymousCookieStore.get()
+            ?: runCatching {
+                TtwidCookieParser.fromCookieHeader(
+                    CookieManager.getInstance().getCookie("https://www.tiktok.com/")
+                )?.let(TikTokAnonymousCookieStore::remember)
+            }.getOrNull()
         if (!ttwid.isNullOrBlank()) builder.header("Cookie", "ttwid=$ttwid")
-        log("request", if (ttwid.isNullOrBlank()) "anonymous_cookie=absent" else "anonymous_cookie=ttwid")
+        log("request", if (ttwid.isNullOrBlank()) "anonymous_cookie=absent" else "anonymous_cookie=shared")
         return builder
     }
 
