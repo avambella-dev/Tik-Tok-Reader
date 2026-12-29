@@ -1,7 +1,6 @@
 package com.myclivebot.core
 
 import okhttp3.HttpUrl
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
@@ -147,7 +146,7 @@ class TikTokLiveConnector(
         var lastHost: String? = null
         var lastRedirectCount = 0
         repeat(4) { attempt ->
-            TikTokRequestCoordinator.execute(request).use { response ->
+            TikTokRequestCoordinator.execute(request) { response ->
                 lastHttpCode = response.code
                 lastContentType = response.header("Content-Type")
                 lastHost = response.request.url.host
