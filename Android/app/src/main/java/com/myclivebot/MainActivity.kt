@@ -162,6 +162,9 @@ private fun cachedTikTokAvatar(avatars: Map<String, String>, username: String): 
     avatars.entries.firstOrNull { it.key.equals(username, ignoreCase = true) }
         ?.value?.takeIf { it.startsWith("https://") }
 
+private fun isReaderConnectedStatus(status: String): Boolean =
+    status.contains("conectado", ignoreCase = true) &&
+        !status.contains("desconectado", ignoreCase = true)
 private fun tikTokAvatarImageRequest(context: Context, url: String?): ImageRequest? {
     val safeUrl = url?.trim()?.takeIf { it.startsWith("https://") } ?: return null
     return ImageRequest.Builder(context)
@@ -1202,7 +1205,7 @@ private fun BotApp(
     }
     val selectedApiVoiceId = when (speechProvider) { "edge" -> edgeVoiceId; "tiktok" -> tikTokVoiceId; else -> apiVoiceId }
     val selectedApiVoiceName = apiVoiceItems.firstOrNull { it.first == selectedApiVoiceId }?.second ?: apiVoiceItems.first().second
-    val connected = status.contains("Conectado", true) && !status.contains("no se pudo", true)
+    val connected = isReaderConnectedStatus(status)
     LaunchedEffect(
         connected, readUsername, readAccountUsername, onlyUsername, ignoreEmojis, ignoreSymbols, followerOnlyChat,
         readFollows, readGifts, readShares, shareFollowerOnly, readJoins, joinFollowerOnly, readLikes,
