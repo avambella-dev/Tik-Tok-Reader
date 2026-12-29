@@ -1550,7 +1550,7 @@ private fun BotApp(
                                         Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                             Box(Modifier.size(42.dp).clip(CircleShape).background(Color(0xFF1C1C1C)), contentAlignment = Alignment.Center) {
                                                 val avatar = cachedTikTokAvatar(recentAvatarUrls, profileName, prefs)
-                                                if (!avatar.isNullOrBlank()) AsyncImage(model = tikTokAvatarImageRequest(context, avatar), contentDescription = null, modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                                if (!avatar.isNullOrBlank()) AsyncImage(model = tikTokAvatarImageRequest(context, avatar), contentDescription = null, modifier = Modifier.fillMaxSize().clip(CircleShape), onError = { state -> logTikTokAvatarImageError(state.result.throwable) }, contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                                                 else Text(profileName.firstOrNull()?.uppercase() ?: "?", color = Color.White, fontWeight = FontWeight.Bold)
                                             }
                                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -1780,7 +1780,7 @@ private fun BotApp(
                                                     }
                                                     Box(Modifier.size(54.dp).clip(CircleShape).background(Color(0xFF101010)).border(3.dp, Color.Black, CircleShape), contentAlignment = Alignment.Center) {
                                                         if (!selectedProfileAvatar.isNullOrBlank()) {
-                                                            AsyncImage(model = tikTokAvatarImageRequest(context, selectedProfileAvatar), contentDescription = "Avatar de " + selectedProfileUsername, modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                                            AsyncImage(model = tikTokAvatarImageRequest(context, selectedProfileAvatar), contentDescription = "Avatar de " + selectedProfileUsername, modifier = Modifier.fillMaxSize().clip(CircleShape), onError = { state -> logTikTokAvatarImageError(state.result.throwable) }, contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                                                         } else {
                                                             Text(selectedProfileUsername.firstOrNull()?.uppercase() ?: "T", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
                                                         }
@@ -1826,7 +1826,7 @@ private fun BotApp(
                                                             val avatar = cachedTikTokAvatar(recentAvatarUrls, profileName, prefs)
                                                                 ?: prefs.getString("profile_avatar_cache_$profileName", null)
                                                                     ?.takeIf { prefs.getLong("profile_avatar_cache_time_$profileName", 0L) > System.currentTimeMillis() - 600_000L }
-                                                            if (!avatar.isNullOrBlank()) AsyncImage(model = tikTokAvatarImageRequest(context, avatar), contentDescription = "Perfil " + profileName, modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                                            if (!avatar.isNullOrBlank()) AsyncImage(model = tikTokAvatarImageRequest(context, avatar), contentDescription = "Perfil " + profileName, modifier = Modifier.fillMaxSize().clip(CircleShape), onError = { state -> logTikTokAvatarImageError(state.result.throwable) }, contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                                                             else Text(profileName.firstOrNull()?.uppercase() ?: "?", color = if (isSelected) Color.Black else Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                                         }
                                                     }
@@ -1989,7 +1989,7 @@ private fun BotApp(
                                                     else entries.forEachIndexed { index, comment ->
                                                         Row(Modifier.fillMaxWidth().height(56.dp).padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                                             Box(Modifier.size(36.dp).clip(CircleShape).background(Color(0xFF1C1C1C)), contentAlignment = Alignment.Center) {
-                                                                if (!comment.avatarUrl.isNullOrBlank()) AsyncImage(model = tikTokAvatarImageRequest(context, comment.avatarUrl), contentDescription = null, modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                                                if (!comment.avatarUrl.isNullOrBlank()) AsyncImage(model = tikTokAvatarImageRequest(context, comment.avatarUrl), contentDescription = null, modifier = Modifier.fillMaxSize().clip(CircleShape), onError = { state -> logTikTokAvatarImageError(state.result.throwable) }, contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                                                                 else Text(comment.username.trim().firstOrNull()?.uppercase() ?: "?", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                                                             }
                                                             Column(Modifier.weight(1f).fillMaxHeight().padding(end = 14.dp), verticalArrangement = Arrangement.Center) {
