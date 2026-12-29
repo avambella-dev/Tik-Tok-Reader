@@ -27,10 +27,21 @@ object TikTokRequestCoordinator {
         .build()
 
     fun <T> execute(request: Request, consume: (Response) -> T): T {
-        permits.acquireUninterruptibly()
+        try {
+            permits.acquire()
+        } catch (error: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw java.io.IOException("La solicitud de TikTok fue cancelada antes de comenzar.", error)
+        }
         try {
             paceRequestStart()
+            if (Thread.currentThread().isInterrupted) {
+                throw java.io.IOException("La solicitud de TikTok fue cancelada.")
+            }
             return httpClient.newCall(request).execute().use(consume)
+        } catch (error: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw java.io.IOException("La solicitud de TikTok fue cancelada durante la espera.", error)
         } finally {
             permits.release()
         }
