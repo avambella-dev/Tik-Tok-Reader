@@ -71,7 +71,7 @@ object TikTokPublicProfileApi {
 
         val profileBody = fetchWithRetry(profileRequest, "profile_html")
         if (!profileBody.isNullOrBlank()) {
-            val candidates = TikTokProfileLookup.extractAvatarUrls(profileBody)
+            val candidates = extractAvatarCandidates(profileBody)
             if (candidates.isNotEmpty()) {
                 log("extract", "profile_html_candidates=" + candidates.size)
                 candidates.forEach { candidate ->
@@ -101,7 +101,7 @@ object TikTokPublicProfileApi {
 
         val detailBody = fetchWithRetry(detailRequest, "user_detail")
         if (!detailBody.isNullOrBlank()) {
-            val candidates = TikTokProfileLookup.extractAvatarUrls(detailBody)
+            val candidates = extractAvatarCandidates(detailBody)
             if (candidates.isNotEmpty()) {
                 log("extract", "user_detail_candidates=" + candidates.size)
                 candidates.forEach { candidate ->
@@ -110,6 +110,14 @@ object TikTokPublicProfileApi {
             } else log("extract", "user_detail_no_avatar")
         }
         return null
+    }
+
+
+    /** Python extraction is primary; the existing Kotlin parser remains a safe fallback. */
+    private fun extractAvatarCandidates(payload: String): List<String> {
+        val pythonCandidates = TikTokPythonAvatarEngine.extractAvatarUrls(payload)
+        val nativeCandidates = TikTokProfileLookup.extractAvatarUrls(payload)
+        return (pythonCandidates + nativeCandidates).distinct()
     }
 
     private fun fetchWithRetry(request: Request, source: String): String? {
