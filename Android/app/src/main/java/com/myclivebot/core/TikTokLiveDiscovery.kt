@@ -48,22 +48,6 @@ object TikTokLiveDiscovery {
         }
     }
 
-    private fun awaitSharedLookup(promise: CompletableFuture<String>): String {
-        try {
-            return promise.get()
-        } catch (error: InterruptedException) {
-            Thread.currentThread().interrupt()
-            throw java.io.IOException("La consulta LIVE fue interrumpida.", error)
-        } catch (error: ExecutionException) {
-            val cause = error.cause ?: error
-            when (cause) {
-                is java.io.IOException -> throw cause
-                is RuntimeException -> throw cause
-                else -> throw java.io.IOException("No se pudo completar la consulta LIVE.", cause)
-            }
-        }
-    }
-
     private fun fetchLiveRoomId(clean: String): String {
         var attempt = 0
         while (true) {
