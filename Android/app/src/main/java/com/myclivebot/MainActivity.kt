@@ -697,7 +697,10 @@ private fun BotApp(
     val profileLookupSemaphore = remember { Semaphore(2) }
     val normalizedProfileUsername = username.trim().removePrefix("@").substringBefore("/").trim()
     val cachedProfileAvatar = cachedTikTokAvatar(recentAvatarUrls, normalizedProfileUsername)
-        ?: normalizedProfileUsername.takeIf { it.isNotBlank() }?.let { prefs.getString("profile_avatar_cache_$it", null) }
+        ?: normalizedProfileUsername.takeIf { it.isNotBlank() }?.let { profile ->
+            prefs.getString("profile_avatar_cache_$profile", null)
+                ?.takeIf { prefs.getLong("profile_avatar_cache_time_$profile", 0L) > System.currentTimeMillis() - 600_000L }
+        }
     val selectedProfileAvatar = cachedTikTokAvatar(recentAvatarUrls, selectedProfileUsername)
         ?: selectedProfileUsername.takeIf { it.isNotBlank() }?.let { profile ->
             prefs.getString("profile_avatar_cache_$profile", null)
@@ -1807,6 +1810,7 @@ private fun BotApp(
                                                         Box(contentAlignment = Alignment.Center) {
                                                             val avatar = cachedTikTokAvatar(recentAvatarUrls, profileName)
                                                                 ?: prefs.getString("profile_avatar_cache_$profileName", null)
+                                                                    ?.takeIf { prefs.getLong("profile_avatar_cache_time_$profileName", 0L) > System.currentTimeMillis() - 600_000L }
                                                             if (!avatar.isNullOrBlank()) AsyncImage(model = tikTokAvatarImageRequest(context, avatar), contentDescription = "Perfil " + profileName, modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                                                             else Text(profileName.firstOrNull()?.uppercase() ?: "?", color = if (isSelected) Color.Black else Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                                         }
