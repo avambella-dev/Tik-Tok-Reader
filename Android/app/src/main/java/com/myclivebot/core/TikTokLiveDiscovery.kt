@@ -55,7 +55,7 @@ object TikTokLiveDiscovery {
             synchronized(pacingLock) {
                 val requestNow = System.currentTimeMillis()
                 val waitMs = (LIVE_ROOM_REQUEST_INTERVAL_MS - (requestNow - lastLiveRoomRequestAt)).coerceAtLeast(0L)
-                if (waitMs > 0L) Thread.sleep(waitMs)
+                if (waitMs > 0L) sleepInterruptibly(waitMs)
                 lastLiveRoomRequestAt = System.currentTimeMillis()
             }
             val url = okhttp3.HttpUrl.Builder()
@@ -81,7 +81,7 @@ object TikTokLiveDiscovery {
             }
             if (httpCode == 403 || httpCode == 429) {
                 if (attempt < LIVE_ROOM_TRANSIENT_RETRIES) {
-                    Thread.sleep(LIVE_ROOM_RETRY_BASE_MS shl attempt)
+                    sleepInterruptibly(LIVE_ROOM_RETRY_BASE_MS shl attempt)
                     attempt++
                     continue
                 }
@@ -118,6 +118,16 @@ object TikTokLiveDiscovery {
                 }
             }
             return roomId
+        }
+    }
+
+
+    private fun sleepInterruptibly(durationMs: Long) {
+        try {
+            Thread.sleep(durationMs)
+        } catch (error: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw java.io.IOException("La búsqueda LIVE fue cancelada.", error)
         }
     }
 
