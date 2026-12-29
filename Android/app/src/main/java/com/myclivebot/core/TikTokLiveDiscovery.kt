@@ -9,6 +9,12 @@ import okhttp3.Request
  * Home indicators and the LIVE connector share this cache and request path.
  */
 object TikTokLiveDiscovery {
+    private const val LIVE_ROOM_CACHE_TTL_MS = 6_000L
+    private const val LIVE_ROOM_OFFLINE_CACHE_TTL_MS = 2_000L
+    private const val LIVE_ROOM_REQUEST_INTERVAL_MS = 900L
+    private const val LIVE_ROOM_TRANSIENT_RETRIES = 2
+    private const val LIVE_ROOM_RETRY_BASE_MS = 900L
+
     private data class LiveRoomCacheEntry(val roomId: String, val expiresAtMs: Long)
 
     private val liveRoomLock = Any()
