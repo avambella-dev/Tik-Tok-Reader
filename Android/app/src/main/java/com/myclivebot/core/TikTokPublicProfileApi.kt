@@ -13,7 +13,7 @@ import java.util.concurrent.ConcurrentHashMap
 /** Public TikTok avatar lookup. Only CDN-validated image URLs are cached. */
 object TikTokPublicProfileApi {
     private data class CachedAvatar(val url: String, val storedAt: Long)
-    private data class HttpResult(val code: Int, val retryAfter: String?, val body: String?)
+    private data class HttpResult(val code: Int, val retryAfter: String?, val body: String?, val contentType: String?, val contentLength: Long, val finalHost: String)
     private data class LookupResult(val url: String?)
 
     private val cache = ConcurrentHashMap<String, CachedAvatar>()
@@ -108,8 +108,15 @@ object TikTokPublicProfileApi {
         repeat(MAX_ATTEMPTS) { attempt ->
             val result = try {
                 TikTokRequestCoordinator.execute(request) { response ->
-                    HttpResult(response.code, response.header("Retry-After"),
-                        if (response.isSuccessful) response.body?.string() else null)
+                    val body = response.body
+                    HttpResult(
+                        response.code,
+                        response.header("Retry-After"),
+                        if (response.isSuccessful) body?.string() else null,
+                        response.header("Content-Type"),
+                        body?.contentLength() ?: -1L,
+                        response.request.url.host
+                    )
                 }
             } catch (error: IOException) {
                 log(source, "network_error=" + error.javaClass.simpleName)
@@ -119,7 +126,12 @@ object TikTokPublicProfileApi {
                 log(source, "interrupted")
                 return null
             }
-            log(source, "http=" + result.code)
+            val responseType = result.contentType?.substringBefore(';')?.lowercase() ?: "missing"
+            log(
+                source,
+                "http=" + result.code + "_type=" + responseType +
+                    "_length=" + result.contentLength + "_final_host=" + result.finalHost
+            )
             if (result.code in 200..299 && !result.body.isNullOrBlank()) return result.body
             val transient = result.code == 429 || result.code in 500..599
             if (!transient || attempt == MAX_ATTEMPTS - 1) return null
