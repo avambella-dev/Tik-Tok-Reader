@@ -109,6 +109,12 @@ jobs:
           echo "ANDROID_KEY_ALIAS=$ANDROID_KEY_ALIAS" >> "$GITHUB_ENV"
           echo "ANDROID_KEY_PASSWORD=$ANDROID_KEY_PASSWORD" >> "$GITHUB_ENV"
 
+      - name: Test local Python avatar engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s Android/app/src/main/python -p 'test_*.py'
+
       - name: Run unit tests and build debug APK (pull requests)
         if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main') }}
         shell: bash
