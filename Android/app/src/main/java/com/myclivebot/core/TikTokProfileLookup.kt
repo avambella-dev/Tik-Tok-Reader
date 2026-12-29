@@ -19,7 +19,10 @@ object TikTokProfileLookup {
     internal fun parseLiveStatus(body: String): Boolean? =
         TikTokLiveDiscovery.parseLiveStatus(body)
 
-    internal fun extractAvatarUrl(payload: String): String? {
+    internal fun extractAvatarUrl(payload: String): String? = extractAvatarUrls(payload).firstOrNull()
+
+    /** Returns every trusted avatar candidate in TikTok's preferred field order. */
+    internal fun extractAvatarUrls(payload: String): List<String> {
         // TikTok may return HTML-embedded JSON, escaped JSON, or nested user
         // objects. Normalize transport escaping before examining avatar fields.
         val normalized = payload
@@ -68,7 +71,7 @@ object TikTokProfileLookup {
             "byteimg.com",
             "muscdn.com"
         )
-        return candidates.firstNotNullOfOrNull { raw ->
+        return candidates.mapNotNull { raw ->
             val url = raw
                 .replace("\\\\u002F", "/")
                 .replace("\\u002F", "/")
@@ -80,12 +83,12 @@ object TikTokProfileLookup {
                 .replace("\\\\", "")
                 .replace("\\", "")
                 .trim()
-            val parsed = runCatching { URI(url) }.getOrNull() ?: return@firstNotNullOfOrNull null
+            val parsed = runCatching { URI(url) }.getOrNull() ?: return@mapNotNull null
             val host = parsed.host.orEmpty().lowercase()
             url.takeIf {
                 parsed.scheme.equals("https", true) &&
                     allowedDomains.any { domain -> host == domain || host.endsWith(".$domain") }
             }
-        }
+        }.distinct()
     }
 }
