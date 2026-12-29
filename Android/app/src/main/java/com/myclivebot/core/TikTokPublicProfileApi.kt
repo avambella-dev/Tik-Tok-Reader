@@ -13,9 +13,10 @@ import java.util.concurrent.ConcurrentHashMap
 object TikTokPublicProfileApi {
     private data class CachedAvatar(val url: String, val storedAt: Long)
     private data class HttpResult(val code: Int, val retryAfter: String?, val body: String?)
+    private data class LookupResult(val url: String?)
 
     private val cache = ConcurrentHashMap<String, CachedAvatar>()
-    private val singleFlight = SingleFlight<String, String?>()
+    private val singleFlight = SingleFlight<String, LookupResult>()
 
     suspend fun fetchAvatarUrl(username: String): String? = withContext(Dispatchers.IO) {
         val clean = normalizeUsername(username) ?: run {
@@ -32,16 +33,16 @@ object TikTokPublicProfileApi {
                 val current = cache[key]
                 if (current != null && System.currentTimeMillis() - current.storedAt in 0 until CACHE_TTL_MS) {
                     log("cache", "singleflight_hit")
-                    current.url
+                    LookupResult(current.url)
                 } else {
                     val avatar = fetchFromPublicSources(clean)
                     if (!avatar.isNullOrBlank()) {
                         cache[key] = CachedAvatar(avatar, System.currentTimeMillis())
                         log("lookup", "success")
                     } else log("lookup", "not_found_or_blocked")
-                    avatar
+                    LookupResult(avatar)
                 }
-            }
+            }.url
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {

@@ -674,12 +674,12 @@ private fun BotApp(
             val parts = entry.split("\t", limit = 2)
             val savedAt = parts.firstOrNull()?.let { prefs.getLong("profile_avatar_cache_time_$it", 0L) } ?: 0L
             if (parts.size == 2 && parts[0].isNotBlank() && parts[1].startsWith("https://") &&
-                savedAt > 0L && avatarCacheNow - savedAt in 0 until 900_000L) parts[0] to parts[1] else null
+                savedAt > 0L && avatarCacheNow - savedAt in 0 until 600_000L) parts[0] to parts[1] else null
         }.toMap()
         val legacyAvatars = storedRecentProfiles.distinctBy { it.lowercase() }.take(3).mapNotNull { profile ->
             val savedAt = prefs.getLong("profile_avatar_cache_time_$profile", 0L)
             prefs.getString("profile_avatar_cache_$profile", null)
-                ?.takeIf { it.startsWith("https://") && savedAt > 0L && avatarCacheNow - savedAt in 0 until 900_000L }
+                ?.takeIf { it.startsWith("https://") && savedAt > 0L && avatarCacheNow - savedAt in 0 until 600_000L }
                 ?.let { profile to it }
         }.toMap()
         mutableStateOf(legacyAvatars + storedAvatars)
@@ -701,7 +701,7 @@ private fun BotApp(
     val selectedProfileAvatar = cachedTikTokAvatar(recentAvatarUrls, selectedProfileUsername)
         ?: selectedProfileUsername.takeIf { it.isNotBlank() }?.let { profile ->
             prefs.getString("profile_avatar_cache_$profile", null)
-                ?.takeIf { prefs.getLong("profile_avatar_cache_time_$profile", 0L) > System.currentTimeMillis() - 900_000L }
+                ?.takeIf { prefs.getLong("profile_avatar_cache_time_$profile", 0L) > System.currentTimeMillis() - 600_000L }
         }
     val selectedProfileLive = recentLiveStatuses[selectedProfileUsername]
     LaunchedEffect(startupWorkEnabled, selectedProfileUsername) {
@@ -717,7 +717,7 @@ private fun BotApp(
         profileAvatarUrl = cachedProfileAvatar
             ?: normalizedProfileUsername.takeIf { it.isNotBlank() }?.let { profile ->
                 prefs.getString("profile_avatar_cache_$profile", null)
-                    ?.takeIf { prefs.getLong("profile_avatar_cache_time_$profile", 0L) > System.currentTimeMillis() - 900_000L }
+                    ?.takeIf { prefs.getLong("profile_avatar_cache_time_$profile", 0L) > System.currentTimeMillis() - 600_000L }
             }
         profileIsLive = null
         if (normalizedProfileUsername.isBlank()) {
