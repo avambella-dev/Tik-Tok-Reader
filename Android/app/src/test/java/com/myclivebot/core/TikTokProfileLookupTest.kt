@@ -70,3 +70,19 @@ class TikTokProfileLookupTest {
         assertNull(TikTokProfileLookup.extractAvatarUrl(payload))
     }
 }
+
+    @Test
+    fun rejectsAvatarUrlOnLookalikeHost() {
+        assertNull(TikTokProfileLookup.extractAvatarUrl(
+            """{"avatarLarger":"https://p16-sign.tiktokcdn-us.com.evil.example/avatar.jpeg"}"""
+        ))
+    }
+
+    @Test
+    fun extractsAvatarFromHtmlEmbeddedUserModule() {
+        val payload = """<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__">{"user":{"avatarMedium":{"urlList":["https://p16-sign.tiktokcdn-us.com/avatar.webp"]}}}</script>"""
+        assertEquals(
+            "https://p16-sign.tiktokcdn-us.com/avatar.webp",
+            TikTokProfileLookup.extractAvatarUrl(payload)
+        )
+    }

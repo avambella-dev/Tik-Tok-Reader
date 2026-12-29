@@ -1,55 +1,57 @@
 package com.myclivebot.core
 
+import android.util.Log
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.Request
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
-import kotlinx.coroutines.CancellationException
 
-/**
- * Resilient, read-only client for public TikTok profile avatars.
- *
- * Profile HTML and the public user-detail endpoint are independent sources:
- * failure of one source must never prevent trying the other.
- */
+/** Public TikTok avatar lookup. Only CDN-validated image URLs are cached. */
 object TikTokPublicProfileApi {
     private data class CachedAvatar(val url: String, val storedAt: Long)
-    private data class LookupResult(val url: String?)
+    private data class HttpResult(val code: Int, val retryAfter: String?, val body: String?)
 
     private val cache = ConcurrentHashMap<String, CachedAvatar>()
-    private val singleFlight = SingleFlight<String, LookupResult>()
+    private val singleFlight = SingleFlight<String, String?>()
 
     suspend fun fetchAvatarUrl(username: String): String? = withContext(Dispatchers.IO) {
-        val clean = normalizeUsername(username) ?: return@withContext null
+        val clean = normalizeUsername(username) ?: run {
+            log("lookup", "invalid_username")
+            return@withContext null
+        }
         val key = clean.lowercase()
-        val now = System.currentTimeMillis()
-        cache[key]?.takeIf { now - it.storedAt < CACHE_TTL_MS }?.let {
+        cache[key]?.takeIf { System.currentTimeMillis() - it.storedAt in 0 until CACHE_TTL_MS }?.let {
+            log("cache", "memory_hit")
             return@withContext it.url
         }
-
         try {
             singleFlight.execute(key) {
-                val cached = cache[key]
-                if (cached != null && System.currentTimeMillis() - cached.storedAt < CACHE_TTL_MS) {
-                    LookupResult(cached.url)
+                val current = cache[key]
+                if (current != null && System.currentTimeMillis() - current.storedAt in 0 until CACHE_TTL_MS) {
+                    log("cache", "singleflight_hit")
+                    current.url
                 } else {
                     val avatar = fetchFromPublicSources(clean)
                     if (!avatar.isNullOrBlank()) {
                         cache[key] = CachedAvatar(avatar, System.currentTimeMillis())
-                    }
-                    LookupResult(avatar)
+                        log("lookup", "success")
+                    } else log("lookup", "not_found_or_blocked")
+                    avatar
                 }
-            }.url
+            }
         } catch (error: CancellationException) {
             throw error
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            log("lookup", "exception=" + error.javaClass.simpleName)
             null
         }
     }
 
     private fun fetchFromPublicSources(username: String): String? {
-        val profileUrl = "https://www.tiktok.com/@$username"
+        val profileUrl = "https://www.tiktok.com/@" + username
         val profileRequest = baseRequest(profileUrl)
             .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
             .header("Sec-Fetch-Dest", "document")
@@ -57,9 +59,13 @@ object TikTokPublicProfileApi {
             .header("Sec-Fetch-Site", "none")
             .build()
 
-        // Do not let a profile-page exception short-circuit the API fallback.
-        fetchWithRetry(profileRequest)?.let { body ->
-            TikTokProfileLookup.extractAvatarUrl(body)?.let { return it }
+        val profileBody = fetchWithRetry(profileRequest, "profile_html")
+        if (!profileBody.isNullOrBlank()) {
+            val candidate = TikTokProfileLookup.extractAvatarUrl(profileBody)
+            if (candidate != null) {
+                log("extract", "profile_html_candidate")
+                if (validateImage(candidate)) return candidate
+            } else log("extract", "profile_html_no_avatar")
         }
 
         val detailUrl = HttpUrl.Builder()
@@ -81,42 +87,97 @@ object TikTokPublicProfileApi {
             .header("Sec-Fetch-Site", "same-origin")
             .build()
 
-        fetchWithRetry(detailRequest)?.let { body ->
-            TikTokProfileLookup.extractAvatarUrl(body)?.let { return it }
+        val detailBody = fetchWithRetry(detailRequest, "user_detail")
+        if (!detailBody.isNullOrBlank()) {
+            val candidate = TikTokProfileLookup.extractAvatarUrl(detailBody)
+            if (candidate != null) {
+                log("extract", "user_detail_candidate")
+                if (validateImage(candidate)) return candidate
+            } else log("extract", "user_detail_no_avatar")
         }
         return null
     }
 
-    /**
-     * Returns a response body only for successful HTTP responses. Transient
-     * throttling/server errors get one bounded retry; other failures return null
-     * so the caller can continue with the next public source.
-     */
-    private fun fetchWithRetry(request: Request): String? {
+    private fun fetchWithRetry(request: Request, source: String): String? {
         repeat(MAX_ATTEMPTS) { attempt ->
-            val result = runCatching {
+            val result = try {
                 TikTokRequestCoordinator.execute(request) { response ->
-                    val retryAfter = response.header("Retry-After")
-                    val body = if (response.isSuccessful) response.body?.string() else null
-                    Triple(response.code, retryAfter, body)
+                    HttpResult(response.code, response.header("Retry-After"),
+                        if (response.isSuccessful) response.body?.string() else null)
                 }
-            }.getOrNull() ?: return null
-
-            if (!result.third.isNullOrBlank()) return result.third
-            val transient = result.first == 403 || result.first == 429 ||
-                result.first in 500..599
+            } catch (error: IOException) {
+                log(source, "network_error=" + error.javaClass.simpleName)
+                return null
+            } catch (error: InterruptedException) {
+                Thread.currentThread().interrupt()
+                log(source, "interrupted")
+                return null
+            }
+            log(source, "http=" + result.code)
+            if (result.code in 200..299 && !result.body.isNullOrBlank()) return result.body
+            val transient = result.code == 429 || result.code in 500..599
             if (!transient || attempt == MAX_ATTEMPTS - 1) return null
-
-            val retryAfterMs = result.second?.toLongOrNull()
+            val retryAfterMs = result.retryAfter?.toLongOrNull()
                 ?.coerceIn(0L, MAX_RETRY_AFTER_SECONDS)?.times(1_000L)
             try {
                 Thread.sleep(retryAfterMs ?: RETRY_DELAY_MS)
             } catch (error: InterruptedException) {
                 Thread.currentThread().interrupt()
+                log(source, "retry_interrupted")
                 return null
             }
         }
         return null
+    }
+
+    /** Confirms the CDN response is an image and checks common file signatures. */
+    private fun validateImage(url: String): Boolean {
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", USER_AGENT)
+            .header("Referer", "https://www.tiktok.com/")
+            .header("Accept", "image/avif,image/webp,image/apng,image/*,*/*;q=0.8")
+            .build()
+        return try {
+            TikTokRequestCoordinator.execute(request) { response ->
+                val mime = response.body?.contentType()?.toString()?.substringBefore(';')?.lowercase().orEmpty()
+                if (!response.isSuccessful || !mime.startsWith("image/")) {
+                    log("cdn", "http=" + response.code + "_mime=" + mime.ifBlank { "missing" })
+                    return@execute false
+                }
+                val prefix = ByteArray(16)
+                var count = 0
+                response.body?.byteStream()?.use { input ->
+                    while (count < prefix.size) {
+                        val read = input.read(prefix, count, prefix.size - count)
+                        if (read <= 0) break
+                        count += read
+                    }
+                }
+                val valid = isKnownImageSignature(prefix, count)
+                log("cdn", if (valid) "image_signature_valid" else "invalid_image_signature")
+                valid
+            }
+        } catch (error: IOException) {
+            log("cdn", "network_error=" + error.javaClass.simpleName)
+            false
+        } catch (error: InterruptedException) {
+            Thread.currentThread().interrupt()
+            log("cdn", "interrupted")
+            false
+        }
+    }
+
+    private fun isKnownImageSignature(bytes: ByteArray, count: Int): Boolean {
+        if (count >= 3 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte() && bytes[2] == 0xFF.toByte()) return true
+        if (count >= 8 && bytes.copyOfRange(0, 8).contentEquals(
+                byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+            )) return true
+        if (count >= 6 && String(bytes, 0, 6, Charsets.US_ASCII) in setOf("GIF87a", "GIF89a")) return true
+        if (count >= 12 && String(bytes, 0, 4, Charsets.US_ASCII) == "RIFF" &&
+            String(bytes, 8, 4, Charsets.US_ASCII) == "WEBP") return true
+        if (count >= 12 && String(bytes, 4, 8, Charsets.US_ASCII).startsWith("ftypavif")) return true
+        return false
     }
 
     private fun baseRequest(url: String): Request.Builder = Request.Builder()
@@ -131,11 +192,16 @@ object TikTokPublicProfileApi {
         return clean.takeIf { it.matches(USERNAME_REGEX) }
     }
 
+    private fun log(stage: String, detail: String) {
+        Log.d(TAG, "stage=" + stage + " detail=" + detail)
+    }
+
+    private const val TAG = "TikTokAvatar"
     private const val USER_AGENT =
-        "Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+        "Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36"
     private val USERNAME_REGEX = Regex("[A-Za-z0-9._]{1,24}")
-    private const val CACHE_TTL_MS = 30 * 60 * 1_000L
+    private const val CACHE_TTL_MS = 10 * 60 * 1_000L
     private const val MAX_ATTEMPTS = 2
-    private const val RETRY_DELAY_MS = 1_200L
+    private const val RETRY_DELAY_MS = 1_500L
     private const val MAX_RETRY_AFTER_SECONDS = 4L
 }

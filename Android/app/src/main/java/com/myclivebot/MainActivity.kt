@@ -669,13 +669,17 @@ private fun BotApp(
         mutableStateOf(limitedProfiles)
     }
     var recentAvatarUrls by remember {
+        val avatarCacheNow = System.currentTimeMillis()
         val storedAvatars = prefs.getStringSet("recent_user_avatars", emptySet()).orEmpty().mapNotNull { entry ->
             val parts = entry.split("\t", limit = 2)
-            if (parts.size == 2 && parts[0].isNotBlank() && parts[1].startsWith("https://")) parts[0] to parts[1] else null
+            val savedAt = parts.firstOrNull()?.let { prefs.getLong("profile_avatar_cache_time_$it", 0L) } ?: 0L
+            if (parts.size == 2 && parts[0].isNotBlank() && parts[1].startsWith("https://") &&
+                savedAt > 0L && avatarCacheNow - savedAt in 0 until 900_000L) parts[0] to parts[1] else null
         }.toMap()
         val legacyAvatars = storedRecentProfiles.distinctBy { it.lowercase() }.take(3).mapNotNull { profile ->
+            val savedAt = prefs.getLong("profile_avatar_cache_time_$profile", 0L)
             prefs.getString("profile_avatar_cache_$profile", null)
-                ?.takeIf { it.startsWith("https://") }
+                ?.takeIf { it.startsWith("https://") && savedAt > 0L && avatarCacheNow - savedAt in 0 until 900_000L }
                 ?.let { profile to it }
         }.toMap()
         mutableStateOf(legacyAvatars + storedAvatars)
@@ -725,7 +729,8 @@ private fun BotApp(
             }
             if (!fetchedAvatar.isNullOrBlank()) {
                 profileAvatarUrl = fetchedAvatar
-                prefs.edit().putString("profile_avatar_cache_$normalizedProfileUsername", fetchedAvatar).apply()
+                prefs.edit().putString("profile_avatar_cache_$normalizedProfileUsername", fetchedAvatar)
+                    .putLong("profile_avatar_cache_time_$normalizedProfileUsername", System.currentTimeMillis()).apply()
                 if (recentUsernames.any { it.equals(normalizedProfileUsername, true) }) {
                     recentAvatarUrls = recentAvatarUrls + (normalizedProfileUsername to fetchedAvatar)
                     prefs.edit().putStringSet(
@@ -771,7 +776,10 @@ private fun BotApp(
             val editor = prefs.edit()
                 .putStringSet("recent_user_avatars", updatedAvatars.map { (name, url) -> "$name\t$url" }.toSet())
             fetchedAvatars.forEach { (name, avatar) ->
-                if (!avatar.isNullOrBlank()) editor.putString("profile_avatar_cache_$name", avatar)
+                if (!avatar.isNullOrBlank()) {
+                    editor.putString("profile_avatar_cache_$name", avatar)
+                    editor.putLong("profile_avatar_cache_time_$name", System.currentTimeMillis())
+                }
             }
             editor.apply()
         }
@@ -782,13 +790,17 @@ private fun BotApp(
         if (!avatarUrl.isNullOrBlank()) recentAvatarUrls = recentAvatarUrls + (cleanUsername to avatarUrl)
         selectedProfileUsername = cleanUsername
         username = ""
-        prefs.edit()
-            .putStringSet("recent_usernames", recentUsernames.toSet())
+        prefs.edit().apply {
+            if (!avatarUrl.isNullOrBlank()) {
+                putString("profile_avatar_cache_$cleanUsername", avatarUrl)
+                putLong("profile_avatar_cache_time_$cleanUsername", System.currentTimeMillis())
+            }
+            putStringSet("recent_usernames", recentUsernames.toSet())
             .putString("recent_usernames_order", recentUsernames.joinToString("|"))
             .putStringSet("recent_user_avatars", recentAvatarUrls.map { (name, url) -> "$name\t$url" }.toSet())
             .putString("selected_profile", cleanUsername)
             .putString("last_username", cleanUsername)
-            .apply()
+        }.apply()
     }
     fun removeRecentProfile(cleanUsername: String) {
         recentUsernames = recentUsernames.filterNot { it.equals(cleanUsername, true) }
