@@ -44,6 +44,7 @@ class TikTokLiveConnector(
         private val WS_HOSTS = listOf("webcast-ws.tiktok.com", "webcast-ws.us.tiktok.com")
         @Volatile private var cachedTtwid: String? = null
         @Volatile private var cachedTtwidAt: Long = 0L
+        private val ttwidSingleFlight = SingleFlight<String, String>()
         private const val TTWID_CACHE_TTL_MS = 4 * 60 * 60 * 1_000L
         private const val MAX_SEEN_MESSAGE_IDS = 10_000
     }
@@ -127,7 +128,10 @@ class TikTokLiveConnector(
         }
     }
 
-    private fun fetchAnonymousDeviceCookie(): String {
+    private fun fetchAnonymousDeviceCookie(): String =
+        ttwidSingleFlight.execute("anonymous-ttwid") { fetchAnonymousDeviceCookieUnshared() }
+
+    private fun fetchAnonymousDeviceCookieUnshared(): String {
         val now = System.currentTimeMillis()
         cachedTtwid?.takeIf {
             it.isNotBlank() && now - cachedTtwidAt in 0 until TTWID_CACHE_TTL_MS
