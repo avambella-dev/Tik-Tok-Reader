@@ -48,8 +48,8 @@ object TikTokProfileLookup {
         AVATAR_FIELDS.forEach { field ->
             AVATAR_FIELD.findAll(normalizedPayload).filter { it.groupValues[1].equals(field, true) }.forEach { match ->
                 var index = match.range.last + 1
-                while (index < payload.length && payload[index].isWhitespace()) index++
-                when (payload.getOrNull(index)) {
+                while (index < normalizedPayload.length && normalizedPayload[index].isWhitespace()) index++
+                when (normalizedPayload.getOrNull(index)) {
                     '"' -> readJsonString(normalizedPayload, index)?.let(candidates::add)
                     '{' -> {
                         val objectEnd = findJsonObjectEnd(normalizedPayload, index)
