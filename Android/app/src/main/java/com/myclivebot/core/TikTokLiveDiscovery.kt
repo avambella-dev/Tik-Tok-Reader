@@ -38,9 +38,10 @@ object TikTokLiveDiscovery {
         val profileLock = profileLocks.getOrPut(clean) { Any() }
         return synchronized(profileLock) {
             val now = System.currentTimeMillis()
-            synchronized(cacheLock) {
-                liveRoomCache[clean]?.takeIf { now < it.expiresAtMs }?.let { return@synchronized it.roomId }
+            val cachedRoomId = synchronized(cacheLock) {
+                liveRoomCache[clean]?.takeIf { now < it.expiresAtMs }?.roomId
             }
+            if (cachedRoomId != null) return@synchronized cachedRoomId
 
             var attempt = 0
             while (true) {
