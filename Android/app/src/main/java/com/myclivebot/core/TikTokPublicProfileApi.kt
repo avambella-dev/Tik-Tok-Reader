@@ -1,12 +1,11 @@
 package com.myclivebot.core
 
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.Request
-import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CancellationException
 
 /**
  * Resilient, read-only client for public TikTok profile avatars.
@@ -29,7 +28,7 @@ object TikTokPublicProfileApi {
             return@withContext it.url
         }
 
-        val result = runCatching {
+        try {
             singleFlight.execute(key) {
                 val cached = cache[key]
                 if (cached != null && System.currentTimeMillis() - cached.storedAt < CACHE_TTL_MS) {
@@ -42,11 +41,14 @@ object TikTokPublicProfileApi {
                     LookupResult(avatar)
                 }
             }.url
-        }.getOrNull()
-        result
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            null
+        }
     }
 
-    private suspend fun fetchFromPublicSources(username: String): String? {
+    private fun fetchFromPublicSources(username: String): String? {
         val profileUrl = "https://www.tiktok.com/@$username"
         val profileRequest = baseRequest(profileUrl)
             .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
@@ -90,7 +92,7 @@ object TikTokPublicProfileApi {
      * throttling/server errors get one bounded retry; other failures return null
      * so the caller can continue with the next public source.
      */
-    private suspend fun fetchWithRetry(request: Request): String? {
+    private fun fetchWithRetry(request: Request): String? {
         repeat(MAX_ATTEMPTS) { attempt ->
             val result = runCatching {
                 TikTokRequestCoordinator.execute(request) { response ->
@@ -107,7 +109,12 @@ object TikTokPublicProfileApi {
 
             val retryAfterMs = result.second?.toLongOrNull()
                 ?.coerceIn(0L, MAX_RETRY_AFTER_SECONDS)?.times(1_000L)
-            delay(retryAfterMs ?: RETRY_DELAY_MS)
+            try {
+                Thread.sleep(retryAfterMs ?: RETRY_DELAY_MS)
+            } catch (error: InterruptedException) {
+                Thread.currentThread().interrupt()
+                return null
+            }
         }
         return null
     }
