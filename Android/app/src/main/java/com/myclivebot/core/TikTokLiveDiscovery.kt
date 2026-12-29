@@ -4,6 +4,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 import okhttp3.Response
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Resolves public TikTok LIVE rooms independently from public profile/avatar lookups.
@@ -18,7 +19,10 @@ object TikTokLiveDiscovery {
 
     private data class LiveRoomCacheEntry(val roomId: String, val expiresAtMs: Long)
 
-    private val liveRoomLock = Any()
+    // Same-profile lookups collapse into one operation; different profiles do not block each other.
+    private val profileLocks = ConcurrentHashMap<String, Any>()
+    private val cacheLock = Any()
+    private val pacingLock = Any()
     private val liveRoomCache = LinkedHashMap<String, LiveRoomCacheEntry>()
     private var lastLiveRoomRequestAt = 0L
 
@@ -31,16 +35,22 @@ object TikTokLiveDiscovery {
             it.matches(Regex("[A-Za-z0-9._]{1,24}"))
         } ?: throw java.io.IOException("Escribe un usuario público de TikTok válido.")
 
-        return synchronized(liveRoomLock) {
+        val profileLock = profileLocks.getOrPut(clean) { Any() }
+        return synchronized(profileLock) {
             val now = System.currentTimeMillis()
-            liveRoomCache[clean]?.takeIf { now < it.expiresAtMs }?.let { return@synchronized it.roomId }
-
-            val waitMs = (LIVE_ROOM_REQUEST_INTERVAL_MS - (now - lastLiveRoomRequestAt)).coerceAtLeast(0L)
-            if (waitMs > 0L) Thread.sleep(waitMs)
+            synchronized(cacheLock) {
+                liveRoomCache[clean]?.takeIf { now < it.expiresAtMs }?.let { return@synchronized it.roomId }
+            }
 
             var attempt = 0
             while (true) {
-                lastLiveRoomRequestAt = System.currentTimeMillis()
+                // Pace only request starts. Never hold a global lock while waiting for TikTok's response.
+                synchronized(pacingLock) {
+                    val requestNow = System.currentTimeMillis()
+                    val waitMs = (LIVE_ROOM_REQUEST_INTERVAL_MS - (requestNow - lastLiveRoomRequestAt)).coerceAtLeast(0L)
+                    if (waitMs > 0L) Thread.sleep(waitMs)
+                    lastLiveRoomRequestAt = System.currentTimeMillis()
+                }
                 val url = okhttp3.HttpUrl.Builder()
                     .scheme("https")
                     .host("www.tiktok.com")
@@ -90,7 +100,9 @@ object TikTokLiveDiscovery {
                     .orEmpty()
 
                 val ttl = if (roomId.isBlank()) LIVE_ROOM_OFFLINE_CACHE_TTL_MS else LIVE_ROOM_CACHE_TTL_MS
-                liveRoomCache[clean] = LiveRoomCacheEntry(roomId, System.currentTimeMillis() + ttl)
+                synchronized(cacheLock) {
+                    liveRoomCache[clean] = LiveRoomCacheEntry(roomId, System.currentTimeMillis() + ttl)
+                }
                 return@synchronized roomId
             }
             @Suppress("UNREACHABLE_CODE")
