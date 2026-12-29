@@ -19,6 +19,12 @@ object TikTokProfileLookup {
         .followRedirects(true)
         .build()
 
+    private const val LIVE_ROOM_CACHE_TTL_MS = 6_000L
+    private const val LIVE_ROOM_OFFLINE_CACHE_TTL_MS = 2_000L
+    private const val LIVE_ROOM_REQUEST_INTERVAL_MS = 900L
+    private const val LIVE_ROOM_TRANSIENT_RETRIES = 2
+    private const val LIVE_ROOM_RETRY_BASE_MS = 900L
+
     suspend fun fetchAvatarUrl(username: String): String? = withContext(Dispatchers.IO) {
         val clean = username.trim().removePrefix("@").substringBefore("/").takeIf {
             it.matches(Regex("[A-Za-z0-9._]{1,24}"))
@@ -61,34 +67,90 @@ object TikTokProfileLookup {
         }.getOrNull()
     }
 
-    suspend fun fetchLiveStatus(username: String): Boolean? = withContext(Dispatchers.IO) {
+    private data class LiveRoomCacheEntry(val roomId: String, val expiresAtMs: Long)
+
+    private val liveRoomLock = Any()
+    private val liveRoomCache = LinkedHashMap<String, LiveRoomCacheEntry>()
+    private var lastLiveRoomRequestAt = 0L
+
+    /**
+     * Shared LIVE-room lookup for both Home indicators and the actual connector.
+     * Recent results are reused so profile checks do not race connection startup.
+     */
+    internal fun resolveLiveRoomIdBlocking(username: String): String {
         val clean = username.trim().removePrefix("@").substringBefore("/").takeIf {
             it.matches(Regex("[A-Za-z0-9._]{1,24}"))
-        } ?: return@withContext null
+        } ?: throw java.io.IOException("Escribe un usuario público de TikTok válido.")
 
-        runCatching {
-            val url = okhttp3.HttpUrl.Builder()
-                .scheme("https")
-                .host("www.tiktok.com")
-                .addPathSegments("api-live/user/room/")
-                .addQueryParameter("aid", "1988")
-                .addQueryParameter("app_name", "tiktok_web")
-                .addQueryParameter("device_platform", "web_pc")
-                .addQueryParameter("uniqueId", clean)
-                .addQueryParameter("sourceType", "54")
-                .build()
-            val request = Request.Builder()
-                .url(url)
-                .header("User-Agent", "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/130.0 Mobile Safari/537.36")
-                .header("Accept", "application/json")
-                .header("Accept-Language", "es-MX,es;q=0.9,en;q=0.8")
-                .header("Referer", "https://www.tiktok.com/@$clean/live")
-                .build()
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return@use null
-                response.body?.string()?.let(::parseLiveStatus)
+        return synchronized(liveRoomLock) {
+            val now = System.currentTimeMillis()
+            liveRoomCache[clean]?.takeIf { now < it.expiresAtMs }?.let { return@synchronized it.roomId }
+
+            val waitMs = (LIVE_ROOM_REQUEST_INTERVAL_MS - (now - lastLiveRoomRequestAt)).coerceAtLeast(0L)
+            if (waitMs > 0L) Thread.sleep(waitMs)
+
+            var attempt = 0
+            while (true) {
+                lastLiveRoomRequestAt = System.currentTimeMillis()
+                val url = okhttp3.HttpUrl.Builder()
+                    .scheme("https")
+                    .host("www.tiktok.com")
+                    .addPathSegments("api-live/user/room/")
+                    .addQueryParameter("aid", "1988")
+                    .addQueryParameter("app_name", "tiktok_web")
+                    .addQueryParameter("device_platform", "web_pc")
+                    .addQueryParameter("uniqueId", clean)
+                    .addQueryParameter("sourceType", "54")
+                    .build()
+                val request = Request.Builder()
+                    .url(url)
+                    .header("User-Agent", "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/130.0 Mobile Safari/537.36")
+                    .header("Accept", "application/json")
+                    .header("Accept-Language", "es-MX,es;q=0.9,en;q=0.8")
+                    .header("Referer", "https://www.tiktok.com/@$clean/live")
+                    .build()
+
+                val (httpCode, body) = client.newCall(request).execute().use { response ->
+                    response.code to response.body?.string().orEmpty()
+                }
+                if (httpCode == 403 || httpCode == 429) {
+                    if (attempt < LIVE_ROOM_TRANSIENT_RETRIES) {
+                        Thread.sleep(LIVE_ROOM_RETRY_BASE_MS shl attempt)
+                        attempt++
+                        continue
+                    }
+                    throw java.io.IOException("TikTok respondió HTTP $httpCode al buscar el LIVE.")
+                }
+                if (httpCode !in 200..299) {
+                    throw java.io.IOException("TikTok respondió HTTP $httpCode al buscar el LIVE.")
+                }
+                if (body.isBlank()) throw java.io.IOException("TikTok devolvió una respuesta vacía.")
+
+                val json = org.json.JSONObject(body)
+                val statusCode = json.optInt("statusCode", 0)
+                if (statusCode != 0) {
+                    throw java.io.IOException(json.optString("message", "TikTok rechazó la consulta."))
+                }
+                val data = json.optJSONObject("data")
+                    ?: throw java.io.IOException("TikTok no devolvió datos del usuario.")
+                val user = data.optJSONObject("user")
+                    ?: throw java.io.IOException("No se encontró ese usuario o no puede transmitir.")
+                val liveRoom = data.optJSONObject("liveRoom")
+                val roomId = user.optString("roomId")
+                    .takeIf { it.isNotBlank() && it != "0" && liveRoom?.optInt("status", 4) == 2 }
+                    .orEmpty()
+
+                val ttl = if (roomId.isBlank()) LIVE_ROOM_OFFLINE_CACHE_TTL_MS else LIVE_ROOM_CACHE_TTL_MS
+                liveRoomCache[clean] = LiveRoomCacheEntry(roomId, System.currentTimeMillis() + ttl)
+                return@synchronized roomId
             }
-        }.getOrNull()
+            @Suppress("UNREACHABLE_CODE")
+            ""
+        }
+    }
+
+    suspend fun fetchLiveStatus(username: String): Boolean? = withContext(Dispatchers.IO) {
+        runCatching { resolveLiveRoomIdBlocking(username).isNotBlank() }.getOrNull()
     }
 
     internal fun parseLiveStatus(body: String): Boolean? = runCatching {
