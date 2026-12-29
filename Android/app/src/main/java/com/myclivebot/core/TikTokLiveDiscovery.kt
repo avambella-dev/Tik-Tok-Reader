@@ -3,9 +3,6 @@ package com.myclivebot.core
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Request
-import java.util.concurrent.CompletableFuture
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.ExecutionException
 
 /**
  * Resolves public TikTok LIVE rooms independently from public profile/avatar lookups.
@@ -21,7 +18,7 @@ object TikTokLiveDiscovery {
     private data class LiveRoomCacheEntry(val roomId: String, val expiresAtMs: Long)
 
     // Concurrent lookups for one profile share a single future. Other profiles proceed independently.
-    private val inFlight = ConcurrentHashMap<String, CompletableFuture<String>>()
+    private val singleFlight = SingleFlight<String, String>()
     private val cacheLock = Any()
     private val pacingLock = Any()
     private val liveRoomCache = LinkedHashMap<String, LiveRoomCacheEntry>()
@@ -37,26 +34,9 @@ object TikTokLiveDiscovery {
             it.matches(Regex("[A-Za-z0-9._]{1,24}"))
         } ?: throw java.io.IOException("Escribe un usuario público de TikTok válido.")
 
-        cachedRoomId(clean)?.let { return it }
-
-        val promise = CompletableFuture<String>()
-        val active = inFlight.putIfAbsent(clean, promise)
-        if (active != null) return awaitSharedLookup(active)
-
-        try {
-            // A previous operation may have populated the cache just before this one registered.
-            cachedRoomId(clean)?.let {
-                promise.complete(it)
-                return it
-            }
-            val roomId = fetchLiveRoomId(clean)
-            promise.complete(roomId)
-            return roomId
-        } catch (error: Throwable) {
-            promise.completeExceptionally(error)
-            throw error
-        } finally {
-            inFlight.remove(clean, promise)
+        return singleFlight.execute(clean) {
+            // Recheck after joining the keyed operation; a previous request may have filled the cache.
+            cachedRoomId(clean) ?: fetchLiveRoomId(clean)
         }
     }
 
