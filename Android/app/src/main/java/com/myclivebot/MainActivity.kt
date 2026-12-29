@@ -110,6 +110,7 @@ import com.myclivebot.core.SherpaCustomVoiceStore
 import com.myclivebot.core.SherpaCustomVoiceProfile
 import com.myclivebot.core.TikTokProfileLookup
 import com.myclivebot.core.TikTokPublicProfileApi
+import com.myclivebot.core.TikTokAvatarFailureRegistry
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -160,6 +161,21 @@ private fun DesignSvgIcon(
     }
 }
 
+private fun cachedTikTokAvatarUrl(
+    username: String,
+    prefs: android.content.SharedPreferences
+): String? {
+    val cleanUsername = username.trim().removePrefix("@").substringBefore("/").trim()
+    if (cleanUsername.isBlank()) return null
+    val url = prefs.getString("profile_avatar_cache_$cleanUsername", null) ?: return null
+    val savedAt = prefs.getLong("profile_avatar_cache_time_$cleanUsername", 0L)
+    return url.takeIf {
+        it.startsWith("https://") && savedAt > 0L &&
+            System.currentTimeMillis() - savedAt in 0 until 600_000L &&
+            !TikTokAvatarFailureRegistry.isFailed(cleanUsername, it)
+    }
+}
+
 private fun cachedTikTokAvatar(
     avatars: Map<String, String>,
     username: String,
@@ -169,7 +185,8 @@ private fun cachedTikTokAvatar(
     val savedAt = prefs.getLong("profile_avatar_cache_time_${entry.key}", 0L)
     return entry.value.takeIf {
         it.startsWith("https://") && savedAt > 0L &&
-            System.currentTimeMillis() - savedAt in 0 until 600_000L
+            System.currentTimeMillis() - savedAt in 0 until 600_000L &&
+            !TikTokAvatarFailureRegistry.isFailed(entry.key, it)
     }
 }
 
@@ -760,13 +777,11 @@ private fun BotApp(
     val normalizedProfileUsername = username.trim().removePrefix("@").substringBefore("/").trim()
     val cachedProfileAvatar = cachedTikTokAvatar(recentAvatarUrls, normalizedProfileUsername, prefs)
         ?: normalizedProfileUsername.takeIf { it.isNotBlank() }?.let { profile ->
-            prefs.getString("profile_avatar_cache_$profile", null)
-                ?.takeIf { prefs.getLong("profile_avatar_cache_time_$profile", 0L) > System.currentTimeMillis() - 600_000L }
+            cachedTikTokAvatarUrl(profile, prefs)
         }
     val selectedProfileAvatar = cachedTikTokAvatar(recentAvatarUrls, selectedProfileUsername, prefs)
         ?: selectedProfileUsername.takeIf { it.isNotBlank() }?.let { profile ->
-            prefs.getString("profile_avatar_cache_$profile", null)
-                ?.takeIf { prefs.getLong("profile_avatar_cache_time_$profile", 0L) > System.currentTimeMillis() - 600_000L }
+            cachedTikTokAvatarUrl(profile, prefs)
         }
     val selectedProfileLive = recentLiveStatuses[selectedProfileUsername]
     LaunchedEffect(startupWorkEnabled, selectedProfileUsername) {
@@ -830,8 +845,7 @@ private fun BotApp(
         // images concurrently and publish the completed cache in one state update.
         val missingAvatarProfiles = recentUsernames.filter { recent ->
             cachedTikTokAvatar(recentAvatarUrls, recent, prefs) == null &&
-                (prefs.getString("profile_avatar_cache_$recent", null).isNullOrBlank() ||
-                    prefs.getLong("profile_avatar_cache_time_$recent", 0L) <= System.currentTimeMillis() - 600_000L)
+                cachedTikTokAvatarUrl(recent, prefs) == null
         }
         val fetchedAvatars = coroutineScope {
             missingAvatarProfiles.map { recent ->
@@ -862,11 +876,13 @@ private fun BotApp(
     fun saveRecentProfile(cleanUsername: String, avatarUrl: String? = profileAvatarUrl) {
         val exists = recentUsernames.any { it.equals(cleanUsername, true) }
         recentUsernames = if (exists) recentUsernames else (recentUsernames + cleanUsername).take(3)
-        if (!avatarUrl.isNullOrBlank()) recentAvatarUrls = recentAvatarUrls + (cleanUsername to avatarUrl)
+        if (!avatarUrl.isNullOrBlank() && !TikTokAvatarFailureRegistry.isFailed(cleanUsername, avatarUrl)) {
+            recentAvatarUrls = recentAvatarUrls + (cleanUsername to avatarUrl)
+        }
         selectedProfileUsername = cleanUsername
         username = ""
         prefs.edit().apply {
-            if (!avatarUrl.isNullOrBlank()) {
+            if (!avatarUrl.isNullOrBlank() && !TikTokAvatarFailureRegistry.isFailed(cleanUsername, avatarUrl)) {
                 putString("profile_avatar_cache_$cleanUsername", avatarUrl)
                 putLong("profile_avatar_cache_time_$cleanUsername", System.currentTimeMillis())
             }
@@ -1863,8 +1879,7 @@ private fun BotApp(
                                                     ) {
                                                         Box(contentAlignment = Alignment.Center) {
                                                             val avatar = cachedTikTokAvatar(recentAvatarUrls, profileName, prefs)
-                                                                ?: prefs.getString("profile_avatar_cache_$profileName", null)
-                                                                    ?.takeIf { prefs.getLong("profile_avatar_cache_time_$profileName", 0L) > System.currentTimeMillis() - 600_000L }
+                                                                ?: cachedTikTokAvatarUrl(profileName, prefs)
                                                             TikTokProfileAvatar(context, avatar, profileName, Modifier.fillMaxSize(), if (isSelected) Color.White else Color(0xFF0F0F0F), if (isSelected) Color.Black else Color.White, 15.sp, "Perfil " + profileName)
                                                         }
                                                     }
