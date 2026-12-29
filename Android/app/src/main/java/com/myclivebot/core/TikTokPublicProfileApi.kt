@@ -115,9 +115,7 @@ object TikTokPublicProfileApi {
 
     /** Python extraction is primary; the existing Kotlin parser remains a safe fallback. */
     private fun extractAvatarCandidates(payload: String): List<String> {
-        val pythonCandidates = TikTokPythonAvatarEngine.extractAvatarUrls(payload)
-        val nativeCandidates = TikTokProfileLookup.extractAvatarUrls(payload)
-        return (pythonCandidates + nativeCandidates).distinct()
+        return TikTokPythonAvatarEngine.extractAvatarUrls(payload).distinct()
     }
 
     private fun fetchWithRetry(request: Request, source: String): String? {
