@@ -1,6 +1,5 @@
 package com.myclivebot.core
 
-import okhttp3.Request
 import java.net.URI
 
 /**
@@ -8,12 +7,6 @@ import java.net.URI
  * It is independent from LIVE connection, authentication and reader services.
  */
 object TikTokProfileLookup {
-    private const val LIVE_ROOM_CACHE_TTL_MS = 6_000L
-    private const val LIVE_ROOM_OFFLINE_CACHE_TTL_MS = 2_000L
-    private const val LIVE_ROOM_REQUEST_INTERVAL_MS = 900L
-    private const val LIVE_ROOM_TRANSIENT_RETRIES = 2
-    private const val LIVE_ROOM_RETRY_BASE_MS = 900L
-
     suspend fun fetchAvatarUrl(username: String): String? =
         TikTokPublicProfileApi.fetchAvatarUrl(username)
 
