@@ -103,7 +103,7 @@ class TikTokLiveConnector(
     }
 
     private fun resolveLiveRoom(username: String): String {
-        val roomId = TikTokProfileLookup.resolveLiveRoomIdBlocking(username)
+        val roomId = TikTokLiveDiscovery.resolveLiveRoomIdBlocking(username)
         if (roomId.isBlank()) {
             throw IOException("@$username no está transmitiendo en LIVE en este momento.")
         }
