@@ -85,4 +85,16 @@ class TikTokProfileLookupTest {
             TikTokProfileLookup.extractAvatarUrl(payload)
         )
     }
+    @Test
+    fun returnsAllTrustedAvatarCandidatesInPreferredOrder() {
+        val payload = """{"avatarLarger":"https://p16-sign.tiktokcdn-us.com/large.jpeg","avatarMedium":"https://p16-sign.tiktokcdn-us.com/medium.jpeg","avatarThumb":"https://evil.example/thumb.jpeg"}"""
+        assertEquals(
+            listOf(
+                "https://p16-sign.tiktokcdn-us.com/large.jpeg",
+                "https://p16-sign.tiktokcdn-us.com/medium.jpeg"
+            ),
+            TikTokProfileLookup.extractAvatarUrls(payload)
+        )
+    }
+
 }
