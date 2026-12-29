@@ -133,4 +133,13 @@ class TikTokProfileLookupTest {
         assertNull(TikTokProfileLookup.extractAvatarUrl(html))
     }
 
+    @Test
+    fun extractsAvatarFromEscapedEmbeddedJson() {
+        val payload = """<script>\\"avatarLarger\\":\\"https:\\/\\/p16-sign.tiktokcdn-us.com\\/avatar.jpeg\\"</script>"""
+        assertEquals(
+            "https://p16-sign.tiktokcdn-us.com/avatar.jpeg",
+            TikTokProfileLookup.extractAvatarUrl(payload)
+        )
+    }
+
 }
