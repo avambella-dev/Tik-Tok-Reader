@@ -33,6 +33,12 @@ object TikTokPublicProfileApi {
             return@withContext null
         }
         val key = clean.lowercase()
+        TikTokAvatarFileStore.existingFile(clean)?.let { file ->
+            val localUri = android.net.Uri.fromFile(file).toString()
+            cache[key] = CachedAvatar(localUri, System.currentTimeMillis())
+            log("cache", "disk_hit")
+            return@withContext localUri
+        }
         cache[key]?.takeIf { System.currentTimeMillis() - it.storedAt in 0 until CACHE_TTL_MS }?.let {
             log("cache", "memory_hit")
             return@withContext it.url
@@ -84,7 +90,7 @@ object TikTokPublicProfileApi {
             if (candidates.isNotEmpty()) {
                 log("extract", "profile_html_candidates=" + candidates.size)
                 candidates.forEach { candidate ->
-                    if (!TikTokAvatarFailureRegistry.isFailed(username, candidate) && validateImage(candidate)) return candidate
+                    if (!TikTokAvatarFailureRegistry.isFailed(username, candidate) && validateImage(candidate)) return persistCandidate(username, candidate)
                 }
             } else log("extract", "profile_html_no_avatar")
         }
@@ -119,6 +125,13 @@ object TikTokPublicProfileApi {
             } else log("extract", "user_detail_no_avatar")
         }
         return null
+    }
+
+    private fun persistCandidate(username: String, candidate: String): String {
+        val file = TikTokAvatarFileStore.downloadAndStore(username, candidate)
+        if (file != null) return android.net.Uri.fromFile(file).toString()
+        log("store", "download_failed_using_remote_candidate")
+        return candidate
     }
 
     /** All avatar payload parsing is handled by the local Python engine. */
