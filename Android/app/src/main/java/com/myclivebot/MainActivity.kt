@@ -187,8 +187,8 @@ private fun cachedTikTokAvatar(
     val entry = avatars.entries.firstOrNull { it.key.equals(username, ignoreCase = true) } ?: return null
     val savedAt = prefs.getLong("profile_avatar_cache_time_${entry.key}", 0L)
     return entry.value.takeIf {
-        it.startsWith("https://") && savedAt > 0L &&
-            System.currentTimeMillis() - savedAt in 0 until 600_000L &&
+        isUsableTikTokAvatarReference(it) && savedAt > 0L &&
+            (it.startsWith("file://") || System.currentTimeMillis() - savedAt in 0 until 600_000L) &&
             !TikTokAvatarFailureRegistry.isFailed(entry.key, it)
     }
 }
