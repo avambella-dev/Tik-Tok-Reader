@@ -63,12 +63,22 @@ internal object TikTokAvatarFileStore {
                 val dir = directory()
                 if (!dir.exists() && !dir.mkdirs()) return@execute null
                 val target = File(dir, "$key.avatar")
-                val temporary = File.createTempFile("$key-", ".tmp", dir)
+                val temporary = File.createTempFile("ava-$key-", ".tmp", dir)
                 try {
                     temporary.writeBytes(bytes)
-                    if (!temporary.renameTo(target)) {
-                        target.delete()
-                        if (!temporary.renameTo(target)) return@execute null
+                    try {
+                        java.nio.file.Files.move(
+                            temporary.toPath(),
+                            target.toPath(),
+                            java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                            java.nio.file.StandardCopyOption.ATOMIC_MOVE
+                        )
+                    } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+                        java.nio.file.Files.move(
+                            temporary.toPath(),
+                            target.toPath(),
+                            java.nio.file.StandardCopyOption.REPLACE_EXISTING
+                        )
                     }
                 } finally {
                     temporary.delete()
