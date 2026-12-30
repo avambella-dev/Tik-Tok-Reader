@@ -72,7 +72,7 @@ object TikTokPublicProfileApi {
         TikTokLiveDiscovery.fetchAvatarCandidatesBlocking(username).forEach { candidate ->
             if (!TikTokAvatarFailureRegistry.isFailed(username, candidate) && validateImage(candidate)) {
                 log("extract", "api_live_candidate_valid")
-                return candidate
+                return persistCandidate(username, candidate)
             }
         }
 
@@ -120,7 +120,7 @@ object TikTokPublicProfileApi {
             if (candidates.isNotEmpty()) {
                 log("extract", "user_detail_candidates=" + candidates.size)
                 candidates.forEach { candidate ->
-                    if (!TikTokAvatarFailureRegistry.isFailed(username, candidate) && validateImage(candidate)) return candidate
+                    if (!TikTokAvatarFailureRegistry.isFailed(username, candidate) && validateImage(candidate)) return persistCandidate(username, candidate)
                 }
             } else log("extract", "user_detail_no_avatar")
         }
