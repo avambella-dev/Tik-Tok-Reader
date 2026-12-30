@@ -161,6 +161,9 @@ private fun DesignSvgIcon(
     }
 }
 
+private fun isUsableTikTokAvatarReference(value: String): Boolean =
+    value.startsWith("https://") || value.startsWith("file://")
+
 private fun cachedTikTokAvatarUrl(
     username: String,
     prefs: android.content.SharedPreferences
@@ -170,8 +173,8 @@ private fun cachedTikTokAvatarUrl(
     val url = prefs.getString("profile_avatar_cache_$cleanUsername", null) ?: return null
     val savedAt = prefs.getLong("profile_avatar_cache_time_$cleanUsername", 0L)
     return url.takeIf {
-        it.startsWith("https://") && savedAt > 0L &&
-            System.currentTimeMillis() - savedAt in 0 until 600_000L &&
+        isUsableTikTokAvatarReference(it) && savedAt > 0L &&
+            (it.startsWith("file://") || System.currentTimeMillis() - savedAt in 0 until 600_000L) &&
             !TikTokAvatarFailureRegistry.isFailed(cleanUsername, it)
     }
 }
@@ -245,11 +248,15 @@ private fun TikTokProfileAvatar(
 }
 
 private fun tikTokAvatarImageRequest(context: Context, url: String?): ImageRequest? {
-    val safeUrl = url?.trim()?.takeIf { it.startsWith("https://") } ?: return null
+    val safeUrl = url?.trim()?.takeIf { isUsableTikTokAvatarReference(it) } ?: return null
     return ImageRequest.Builder(context)
         .data(safeUrl)
-        .setHeader("Referer", "https://www.tiktok.com/")
-        .setHeader("User-Agent", "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/130.0 Mobile Safari/537.36")
+        .apply {
+            if (safeUrl.startsWith("https://")) {
+                setHeader("Referer", "https://www.tiktok.com/")
+                setHeader("User-Agent", "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/130.0 Mobile Safari/537.36")
+            }
+        }
         .memoryCacheKey("tiktok-profile-avatar-v3:$safeUrl")
         .diskCacheKey("tiktok-profile-avatar-v3:$safeUrl")
         .memoryCachePolicy(CachePolicy.ENABLED)
@@ -752,7 +759,7 @@ private fun BotApp(
         val storedAvatars = prefs.getStringSet("recent_user_avatars", emptySet()).orEmpty().mapNotNull { entry ->
             val parts = entry.split("\t", limit = 2)
             val savedAt = parts.firstOrNull()?.let { prefs.getLong("profile_avatar_cache_time_$it", 0L) } ?: 0L
-            if (parts.size == 2 && parts[0].isNotBlank() && parts[1].startsWith("https://") &&
+            if (parts.size == 2 && parts[0].isNotBlank() && isUsableTikTokAvatarReference(parts[1]) &&
                  savedAt > 0L && avatarCacheNow - savedAt in 0 until 600_000L &&
                 !TikTokAvatarFailureRegistry.isFailed(parts[0], parts[1])) parts[0] to parts[1] else null
         }.toMap()
@@ -760,8 +767,8 @@ private fun BotApp(
             val savedAt = prefs.getLong("profile_avatar_cache_time_$profile", 0L)
             prefs.getString("profile_avatar_cache_$profile", null)
                 ?.takeIf {
-                    it.startsWith("https://") && savedAt > 0L &&
-                        avatarCacheNow - savedAt in 0 until 600_000L &&
+                    isUsableTikTokAvatarReference(it) && savedAt > 0L &&
+                        (it.startsWith("file://") || avatarCacheNow - savedAt in 0 until 600_000L) &&
                         !TikTokAvatarFailureRegistry.isFailed(profile, it)
                 }
                 ?.let { profile to it }
