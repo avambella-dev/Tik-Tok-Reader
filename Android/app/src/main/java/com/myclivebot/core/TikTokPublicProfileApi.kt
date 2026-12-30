@@ -61,6 +61,15 @@ object TikTokPublicProfileApi {
     }
 
     private fun fetchFromPublicSources(username: String): String? {
+        // The LIVE room endpoint already returns public user metadata on this app's normal lookup path.
+        // Reuse only candidates whose uniqueId was checked against the requested username.
+        TikTokLiveDiscovery.fetchAvatarCandidatesBlocking(username).forEach { candidate ->
+            if (!TikTokAvatarFailureRegistry.isFailed(username, candidate) && validateImage(candidate)) {
+                log("extract", "api_live_candidate_valid")
+                return candidate
+            }
+        }
+
         val profileUrl = "https://www.tiktok.com/@" + username
         val profileRequest = baseRequest(profileUrl)
             .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
