@@ -22,8 +22,18 @@ object TikTokLiveDiscovery {
     private val cacheLock = Any()
     private val pacingLock = Any()
     private val liveRoomCache = LinkedHashMap<String, LiveRoomCacheEntry>()
+    private val avatarCandidateCache = LinkedHashMap<String, List<String>>()
     private var lastLiveRoomRequestAt = 0L
     private const val MAX_CACHED_PROFILES = 100
+
+    /** Returns avatar candidates captured from the same identity-checked public LIVE response. */
+    internal fun fetchAvatarCandidatesBlocking(username: String): List<String> {
+        val clean = username.trim().removePrefix("@").substringBefore("/").takeIf {
+            it.matches(Regex("[A-Za-z0-9._]{1,24}"))
+        } ?: return emptyList()
+        runCatching { resolveLiveRoomIdBlocking(clean) }
+        return synchronized(cacheLock) { avatarCandidateCache[clean.lowercase()].orEmpty() }
+    }
 
     /**
      * Shared LIVE-room lookup for both Home indicators and the actual connector.
@@ -101,6 +111,30 @@ object TikTokLiveDiscovery {
                 ?: throw java.io.IOException("TikTok no devolvió datos del usuario.")
             val user = data.optJSONObject("user")
                 ?: throw java.io.IOException("No se encontró ese usuario o no puede transmitir.")
+            val returnedUsername = user.optString("uniqueId").trim()
+            if (returnedUsername.equals(clean, ignoreCase = true)) {
+                val avatarCandidates = listOf("avatarLarger", "avatarMedium", "avatarThumb")
+                    .flatMap { key ->
+                        val value = user.opt(key)
+                        when (value) {
+                            is org.json.JSONObject -> {
+                                val urls = value.optJSONArray("urlList") ?: value.optJSONArray("url_list")
+                                if (urls == null) emptyList() else (0 until urls.length()).mapNotNull { index ->
+                                    urls.optString(index).takeIf { it.isNotBlank() }
+                                }
+                            }
+                            is String -> listOf(value)
+                            else -> emptyList()
+                        }
+                    }
+                    .filter(::isTrustedAvatarUrl)
+                    .distinct()
+                synchronized(cacheLock) {
+                    val key = clean.lowercase()
+                    if (avatarCandidates.isNotEmpty()) avatarCandidateCache[key] = avatarCandidates
+                    else avatarCandidateCache.remove(key)
+                }
+            }
             val liveRoom = data.optJSONObject("liveRoom")
             val roomId = user.optString("roomId")
                 .takeIf { it.isNotBlank() && it != "0" && liveRoom?.optInt("status", 4) == 2 }
@@ -121,6 +155,14 @@ object TikTokLiveDiscovery {
         }
     }
 
+
+    private fun isTrustedAvatarUrl(value: String): Boolean = runCatching {
+        val url = okhttp3.HttpUrl.parse(value) ?: return@runCatching false
+        if (url.isHttps.not()) return@runCatching false
+        val host = url.host.lowercase()
+        listOf("tiktokcdn.com", "tiktokcdn-us.com", "tiktokcdn-eu.com", "tiktokcdn-in.com", "byteoversea.com", "ibytedtos.com", "byteimg.com", "muscdn.com")
+            .any { host == it || host.endsWith(".$it") }
+    }.getOrDefault(false)
 
     private fun sleepInterruptibly(durationMs: Long) {
         try {
