@@ -3,6 +3,7 @@ package com.myclivebot.core
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Request
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
  * Resolves public TikTok LIVE rooms independently from public profile/avatar lookups.
@@ -157,7 +158,7 @@ object TikTokLiveDiscovery {
 
 
     private fun isTrustedAvatarUrl(value: String): Boolean = runCatching {
-        val url = okhttp3.HttpUrl.parse(value) ?: return@runCatching false
+        val url = value.toHttpUrlOrNull() ?: return@runCatching false
         if (url.isHttps.not()) return@runCatching false
         val host = url.host.lowercase()
         listOf("tiktokcdn.com", "tiktokcdn-us.com", "tiktokcdn-eu.com", "tiktokcdn-in.com", "byteoversea.com", "ibytedtos.com", "byteimg.com", "muscdn.com")
