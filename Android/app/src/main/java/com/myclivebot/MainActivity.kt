@@ -1840,8 +1840,13 @@ private fun BotApp(
                                                             val wave = if (connected) kotlin.math.abs(kotlin.math.sin(index * 0.55f + orbPhase * 3f) * kotlin.math.sin(index * 0.17f - orbPhase))
                                                                 else if (connectingNow) kotlin.math.max(0f, kotlin.math.cos(angle - orbPhase * 3f)).let { it * it * it } else 0.08f
                                                             val length = size.minDimension * (0.025f + wave * 0.14f)
+                                                            val auraColor = when {
+                                                                connected || connectingNow -> Color.White
+                                                                selectedProfileLive == true -> Color(0xFFE53935)
+                                                                else -> Color(0xFF8E8E93)
+                                                            }
                                                             drawLine(
-                                                                Color.White.copy(alpha = if (connected || connectingNow) 0.45f + wave * 0.55f else 0.28f),
+                                                                auraColor.copy(alpha = if (connected || connectingNow) 0.45f + wave * 0.55f else 0.28f),
                                                                 androidx.compose.ui.geometry.Offset(center.x + kotlin.math.cos(angle) * radius, center.y + kotlin.math.sin(angle) * radius),
                                                                 androidx.compose.ui.geometry.Offset(center.x + kotlin.math.cos(angle) * (radius + length), center.y + kotlin.math.sin(angle) * (radius + length)),
                                                                 strokeWidth = 2.dp.toPx(),
@@ -1852,8 +1857,8 @@ private fun BotApp(
                                                     }
                                                     TikTokProfileAvatar(context, selectedProfileAvatar, selectedProfileUsername.ifBlank { "T" }, Modifier.size(54.dp).border(3.dp, Color.Black, CircleShape), Color(0xFF101010), Color.White, 23.sp, "Avatar de " + selectedProfileUsername)
                                                     if (connected) {
-                                                        Surface(Modifier.align(Alignment.BottomCenter).offset(y = 3.dp), shape = RoundedCornerShape(12.dp), color = Color.White, border = androidx.compose.foundation.BorderStroke(2.dp, Color.Black)) {
-                                                            Text("LIVE", color = Color.Black, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
+                                                        Surface(Modifier.align(Alignment.BottomCenter).offset(y = 3.dp), shape = RoundedCornerShape(12.dp), color = Color(0xFFE53935), border = androidx.compose.foundation.BorderStroke(2.dp, Color.Black)) {
+                                                            Text("LIVE", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
                                                         }
                                                     }
                                                 }
