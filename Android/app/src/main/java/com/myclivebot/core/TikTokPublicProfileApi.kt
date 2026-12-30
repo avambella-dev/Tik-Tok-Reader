@@ -10,7 +10,7 @@ import okhttp3.Request
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
-/** Public TikTok avatar lookup. Only CDN-validated image URLs are cached. */
+/** Public TikTok avatar lookup with validated remote candidates and a persistent local image cache. */
 object TikTokPublicProfileApi {
     private data class CachedAvatar(val url: String, val storedAt: Long)
     private data class HttpResult(val code: Int, val retryAfter: String?, val body: String?, val contentType: String?, val contentLength: Long, val finalHost: String)
