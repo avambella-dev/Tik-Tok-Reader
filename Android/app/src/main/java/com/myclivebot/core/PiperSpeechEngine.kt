@@ -1,9 +1,12 @@
 package com.myclivebot.core
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.os.SystemClock
+import android.util.Log
 import dev.ihorshevchuk.piper.engine.PiperCreateOptions
 import dev.ihorshevchuk.piper.engine.PiperEngine
 import dev.ihorshevchuk.piper.engine.PiperSynthesizeOptions
@@ -48,6 +51,7 @@ class PiperSpeechEngine(
 
     companion object {
         const val VOICE_ID = "es_MX-ald-medium"
+        private const val PERF_TAG = "TikTokReader-PiperPerf"
         private const val ALD_SHA256 = "019b3803293c93e34a206dd2e53a3889209a514e786fd7144f7b70196c579b63"
 
         fun modelFile(context: Context) = PiperVoiceCatalog.modelFile(context, VOICE_ID)
@@ -257,6 +261,7 @@ class PiperSpeechEngine(
 
     override suspend fun initialize() = withContext(Dispatchers.IO) {
         if (engine != null) return@withContext
+        val initializationStartedAt = SystemClock.elapsedRealtime()
         check(isVoiceInstalled(appContext, voiceId)) {
             "Primero descarga la voz seleccionada desde el catálogo."
         }
@@ -269,9 +274,13 @@ class PiperSpeechEngine(
         )
         engine = PiperEngine(options, appFilesDir = appContext.filesDir)
             .also { it.memoryThresholdBytes = 450L * 1024L * 1024L }
+        if (appContext.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+            Log.d(PERF_TAG, "engine_init voice=$voiceId elapsedMs=${SystemClock.elapsedRealtime() - initializationStartedAt}")
+        }
     }
 
     override suspend fun speak(text: String) = withContext(Dispatchers.IO) {
+        val utteranceStartedAt = SystemClock.elapsedRealtime()
         initialize()
         val piper = engine ?: error("Piper no está inicializado")
         val sampleRate = audioSampleRate
@@ -293,6 +302,9 @@ class PiperSpeechEngine(
             .setTransferMode(AudioTrack.MODE_STREAM)
             .build()
         val totalFrames = AtomicLong(0L)
+        var synthElapsedMs = 0L
+        var playbackDrainElapsedMs = 0L
+        var callbackElapsedMs = 0L
         currentTrack = track
         try {
             track.setVolume(if (muted) 0f else volume.coerceIn(0f, 1f))
@@ -301,8 +313,10 @@ class PiperSpeechEngine(
             val synthOptions = defaultOptions.copy(
                 lengthScale = (1f / speed.coerceIn(0.65f, 1.5f)).coerceIn(0.67f, 1.54f)
             )
+            val synthStartedAt = SystemClock.elapsedRealtime()
             piper.synthesize(text.take(500), synthOptions = synthOptions, onSamples = { samples ->
                 if (samples.isNotEmpty()) {
+                    val callbackStartedAt = SystemClock.elapsedRealtime()
                     totalFrames.addAndGet(samples.size.toLong())
                     val pcm = ShortArray(samples.size) { index ->
                         (samples[index].coerceIn(-1f, 1f) * Short.MAX_VALUE).toInt().toShort()
@@ -313,18 +327,30 @@ class PiperSpeechEngine(
                         if (written <= 0) throw IllegalStateException("AudioTrack no pudo escribir el audio ($written).")
                         offset += written
                     }
+                    callbackElapsedMs += SystemClock.elapsedRealtime() - callbackStartedAt
                 }
             })
+            synthElapsedMs = SystemClock.elapsedRealtime() - synthStartedAt
             val expectedFrames = totalFrames.get()
+            val drainStartedAt = SystemClock.elapsedRealtime()
             val deadline = System.currentTimeMillis() + 45_000L
             while (track.playState == AudioTrack.PLAYSTATE_PLAYING &&
                 track.playbackHeadPosition.toLong() < expectedFrames &&
                 System.currentTimeMillis() < deadline
             ) Thread.sleep(15)
+            playbackDrainElapsedMs = SystemClock.elapsedRealtime() - drainStartedAt
         } finally {
             runCatching { track.stop() }
             track.release()
             currentTrack = null
+            if (appContext.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+                Log.d(
+                    PERF_TAG,
+                    "utterance voice=$voiceId chars=${text.length} frames=${totalFrames.get()} " +
+                        "synthesisMs=$synthElapsedMs callbackConvertWriteMs=$callbackElapsedMs " +
+                        "playbackDrainMs=$playbackDrainElapsedMs totalMs=${SystemClock.elapsedRealtime() - utteranceStartedAt}"
+                )
+            }
         }
     }
 
