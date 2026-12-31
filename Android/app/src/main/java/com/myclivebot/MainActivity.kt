@@ -800,8 +800,15 @@ private fun BotApp(
         if (!startupWorkEnabled) return@LaunchedEffect
         prefs.edit().putString("selected_profile", selectedProfileUsername).apply()
         if (selectedProfileUsername.isNotBlank()) {
-            val live = profileLookupSemaphore.withPermit { TikTokProfileLookup.fetchLiveStatus(selectedProfileUsername) }
-            recentLiveStatuses[selectedProfileUsername] = live
+            // Keep the selected profile's LIVE state fresh so the connect slider
+            // unlocks when a broadcast starts and locks again when it ends.
+            while (kotlinx.coroutines.currentCoroutineContext().isActive) {
+                val live = profileLookupSemaphore.withPermit {
+                    TikTokProfileLookup.fetchLiveStatus(selectedProfileUsername)
+                }
+                recentLiveStatuses[selectedProfileUsername] = live
+                delay(30_000)
+            }
         }
     }
     LaunchedEffect(startupWorkEnabled, normalizedProfileUsername, profileSearchNonce) {
@@ -1921,7 +1928,8 @@ private fun BotApp(
                                                     Icon(Icons.Default.Stop, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(7.dp)); Text("Desconectar", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                                                 }
                                             } else {
-                                                val sliderEnabled = selectedProfileUsername.isNotBlank() && !downloading && !connectingNow
+                                                val sliderEnabled = selectedProfileUsername.isNotBlank() &&
+                                                    selectedProfileLive == true && !downloading && !connectingNow
                                                 val sliderShimmer by orbTransition.animateFloat(
                                                     initialValue = 0f,
                                                     targetValue = 1f,
@@ -1975,7 +1983,13 @@ private fun BotApp(
                                                             contentAlignment = Alignment.Center
                                                         ) {
                                                             Text(
-                                                                if (selectedProfileUsername.isBlank()) "Sin perfil" else if (downloading) "Preparando proveedor de voz…" else "Desliza para conectar",
+                                                                when {
+                                                                    selectedProfileUsername.isBlank() -> "Sin perfil"
+                                                                    downloading -> "Preparando proveedor de voz…"
+                                                                    selectedProfileLive == false -> "Esperando Live"
+                                                                    selectedProfileLive == null -> "Comprobando Live…"
+                                                                    else -> "Desliza para conectar"
+                                                                },
                                                                 modifier = Modifier.fillMaxWidth(),
                                                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                                                 fontSize = 14.sp,
