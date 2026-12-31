@@ -28,6 +28,48 @@ class DynamicPiperSpeechEngine(
     private val lock = Mutex()
     @Volatile private var muted: Boolean = false
 
+    // Random mode checks installed voices for every comment. Cache the expensive
+    // JSON/model validation and invalidate it whenever either file changes.
+    private data class FileStamp(
+        val isFile: Boolean,
+        val length: Long,
+        val lastModified: Long
+    )
+
+    private data class VoiceInstallCacheEntry(
+        val model: FileStamp,
+        val config: FileStamp,
+        val installed: Boolean
+    )
+
+    private val installedVoiceCache = ConcurrentHashMap<String, VoiceInstallCacheEntry>()
+
+    private fun fileStamp(file: java.io.File) = FileStamp(
+        isFile = file.isFile,
+        length = file.takeIf { it.isFile }?.length() ?: 0L,
+        lastModified = file.takeIf { it.isFile }?.lastModified() ?: 0L
+    )
+
+    private fun isVoiceInstalledCached(voiceId: String): Boolean {
+        val model = PiperVoiceCatalog.modelFile(appContext, voiceId)
+        val voiceConfig = PiperVoiceCatalog.configFile(appContext, voiceId)
+        val modelStamp = fileStamp(model)
+        val configStamp = fileStamp(voiceConfig)
+        val cached = installedVoiceCache[voiceId]
+
+        if (cached != null && cached.model == modelStamp && cached.config == configStamp) {
+            return cached.installed
+        }
+
+        val installed = PiperSpeechEngine.isVoiceInstalled(appContext, voiceId)
+        installedVoiceCache[voiceId] = VoiceInstallCacheEntry(
+            model = modelStamp,
+            config = configStamp,
+            installed = installed
+        )
+        return installed
+    }
+
     fun update(settings: ReaderSettings) {
         val next = toConfig(settings)
         config.set(next)
@@ -55,7 +97,7 @@ class DynamicPiperSpeechEngine(
                 val installed = PiperVoiceCatalog.voices.asSequence()
                     .filter { it.language == selectedLanguage }
                     .map { it.id }
-                    .filter { PiperSpeechEngine.isVoiceInstalled(appContext, it) }
+                    .filter { isVoiceInstalledCached(it) }
                     .toList()
                 if (installed.isNotEmpty()) installed[Random.nextInt(installed.size)] else current.voiceId
             } else current.voiceId
