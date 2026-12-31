@@ -802,7 +802,7 @@ private fun BotApp(
         if (selectedProfileUsername.isNotBlank()) {
             // Keep the selected profile's LIVE state fresh so the connect slider
             // unlocks when a broadcast starts and locks again when it ends.
-            while (kotlinx.coroutines.currentCoroutineContext().isActive) {
+            while (true) {
                 val live = profileLookupSemaphore.withPermit {
                     TikTokProfileLookup.fetchLiveStatus(selectedProfileUsername)
                 }
