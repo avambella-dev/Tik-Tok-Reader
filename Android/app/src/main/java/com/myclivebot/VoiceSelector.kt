@@ -92,6 +92,33 @@ private val acentosVoz = listOf(
 )
 private fun acentoDeVoz(v: Voz) = AzarVoz(v.id + "color").de(acentosVoz)
 
+/** Compact region mark matching the HTML reference (never render a full language name). */
+private fun marcaIdioma(idioma: String, idVoz: String): String {
+    val raw = idioma.trim().replace('_', '-')
+    val tag = when {
+        Regex("(?i)^es[- ]?mx$|méxico|mexico").containsMatchIn(raw) -> "es-MX"
+        Regex("(?i)^es[- ]?es$|españa|espana").containsMatchIn(raw) -> "es-ES"
+        Regex("(?i)^es[- ]?ar$|argentina").containsMatchIn(raw) -> "es-AR"
+        Regex("(?i)^es[- ]?co$|colombia").containsMatchIn(raw) -> "es-CO"
+        Regex("(?i)^pt[- ]?br$|portugu[eê]s|br_").containsMatchIn(raw + " " + idVoz) -> "pt-BR"
+        Regex("(?i)^en[- ]?us$|ingl[eé]s").containsMatchIn(raw) -> "en-US"
+        Regex("(?i)^ko[- ]?kr$|coreano").containsMatchIn(raw) -> "ko-KR"
+        Regex("(?i)^ja[- ]?jp$|japon[eé]s").containsMatchIn(raw) -> "ja-JP"
+        Regex("(?i)^fr[- ]?fr$|franc[eé]s").containsMatchIn(raw) -> "fr-FR"
+        Regex("(?i)^de[- ]?de$|alem[aá]n").containsMatchIn(raw) -> "de-DE"
+        Regex("(?i)^it[- ]?it$|italiano").containsMatchIn(raw) -> "it-IT"
+        else -> raw
+    }
+    val region = tag.substringAfter('-', "").uppercase()
+    if (region.isNotBlank() && region.length <= 3) return region
+    val language = tag.substringBefore('-').lowercase()
+    return when (language) {
+        "es" -> "ES"; "pt" -> "PT"; "en" -> "EN"; "ko" -> "KR"
+        "ja" -> "JP"; "fr" -> "FR"; "de" -> "DE"; "it" -> "IT"
+        else -> language.take(2).uppercase().ifBlank { "??" }
+    }
+}
+
 private data class RasgosVoz(
     val piel: Color, val pelo: Color, val ropa: Color, val estilo: String,
     val audifonos: Boolean, val lentes: Boolean, val barba: Boolean, val sexo: SexoVoz
@@ -144,7 +171,13 @@ private fun DrawScope.personajeVoz(r: RasgosVoz, apagar: Float, brazo: Float?, o
             } else if (r.estilo == "melena") {
                 drawOval(tono(r.pelo), androidx.compose.ui.geometry.Offset(45f, 25f), androidx.compose.ui.geometry.Size(110f, 120f))
             } else if (r.estilo == "chongo") circle(100f, 34f, 23f, r.pelo)
-            drawOval(tono(r.ropa), androidx.compose.ui.geometry.Offset(28f, 156f), androidx.compose.ui.geometry.Size(144f, 100f))
+            val torso = Path().apply {
+                moveTo(28f, 240f)
+                cubicTo(30f, 178f, 60f, 156f, 100f, 156f)
+                cubicTo(140f, 156f, 170f, 178f, 172f, 240f)
+                close()
+            }
+            drawPath(torso, tono(r.ropa))
             drawRoundRect(tono(r.piel), androidx.compose.ui.geometry.Offset(86f, 132f), androidx.compose.ui.geometry.Size(28f, 36f), androidx.compose.ui.geometry.CornerRadius(12f))
             path(listOf(80f to 160f, 90f to 172f, 110f to 172f, 120f to 160f), Color.White.copy(alpha = .7f), 6f)
             if (brazo != null) {
@@ -167,7 +200,10 @@ private fun DrawScope.personajeVoz(r: RasgosVoz, apagar: Float, brazo: Float?, o
                 if (r.barba) {
                     drawOval(tono(r.pelo), androidx.compose.ui.geometry.Offset(61f, 108f), androidx.compose.ui.geometry.Size(78f, 44f))
                 }
-                if (boca == null) path(listOf(86f to 122f, 100f to 132f, 114f to 122f), Color(0xFF3A1414), 4f)
+                if (boca == null) {
+                    val smile = Path().apply { moveTo(86f, 122f); quadraticTo(100f, 136f, 114f, 122f) }
+                    drawPath(smile, Color(0xFF3A1414), style = Stroke(4f, cap = StrokeCap.Round))
+                }
                 else scale(1f, boca, androidx.compose.ui.geometry.Offset(100f, 126f)) {
                     oval(100f, 126f, 12f, 11f, Color(0xFF3A1414))
                     oval(100f, 132f, 7f, 3.5f, Color(0xFFFF6B81))
@@ -240,7 +276,7 @@ fun SelectorVoces(
                 }
             }
         ) {
-            Text(voz.idioma.substringAfter('-', voz.idioma).uppercase(), modifier = Modifier.align(Alignment.TopCenter), style = TextStyle(color = Color(0x22FFFFFF), fontSize = 130.sp, fontWeight = FontWeight.ExtraBold, drawStyle = Stroke(3f)))
+            Text(marcaIdioma(voz.idioma, voz.id), modifier = Modifier.align(Alignment.TopCenter), style = TextStyle(color = Color(0x22FFFFFF), fontSize = 130.sp, fontWeight = FontWeight.ExtraBold, drawStyle = Stroke(3f)))
             HorizontalPager(
                 state = pager,
                 pageSize = PageSize.Fixed(180.dp),
